@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 
 import '../../../utils/Colors.dart';
-import '../Screens/login/login_screen.dart';
+
+import '../features/auth/login/login_screen.dart';
+
 
 class SplashScreen extends StatefulWidget {
 
@@ -89,12 +91,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           _showNewImage = true;
         });
 
-        // الانتقال لصفحة اللوجين بعد انتهاء كل شيء
-        Future.delayed(const Duration(seconds: 1), () {
-          if (mounted) {
-            Navigator.pushReplacementNamed(context, LoginScreen.route);
-          }
-        });
+        // // الانتقال لصفحة اللوجين بعد انتهاء كل شيء
+        // Future.delayed(const Duration(seconds: 1), () {
+        //   if (mounted) {
+        //     Navigator.pushReplacementNamed(context, LoginScreen.route);
+        //   }
+        // });
       }
     });
   }

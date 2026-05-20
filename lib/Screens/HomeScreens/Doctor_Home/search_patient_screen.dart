@@ -66,7 +66,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(25),
                     ),
-                    child: CustomTextField(
+                    child: CustomTextField(borderColor: AppColors.whiteColor,
                       controller: searchController,
                       hintText: "Search by username...",
                       prefixIcon: Icon(Icons.search, color: Colors.grey),
@@ -103,7 +103,13 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                     nameAr: index == 0 ? "سارة محمد" : "منى أحمد",
                     username: index == 0 ? "@sara_m" : "@mona_a",
                     age: index == 0 ? "28" : "39",
-                    onSelect: () {},
+                    onSelect: () {
+
+                      setState(() {
+
+                      });
+
+                    },
                   );
                 },
               ),
