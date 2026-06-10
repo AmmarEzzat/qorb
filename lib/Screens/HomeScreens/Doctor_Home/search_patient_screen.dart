@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../WritePrescription/WritePrescriptionScreen.dart';
+import '../../../features/view_model/search_cupit.dart';
+import '../../../features/view_model/search_state.dart' hide SearchCubit;
+
 import '../../../utils/Colors.dart';
 import '../../../utils/app_Styles.dart';
-import '../../../widget/custom_text_field.dart';
+
 
 class SearchPatientScreen extends StatefulWidget {
   static const String route = "SearchPatientScreen";
@@ -51,7 +55,6 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Back Button
                   InkWell(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.arrow_back, color: Colors.white),
@@ -60,16 +63,22 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                   Text("Search Patient", style: AppStyles.semi20white),
                   Text("ابحث عن مريض", style: AppStyles.w800white),
                   SizedBox(height: height * 0.015),
-                  // Search Bar
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(25),
                     ),
-                    child: CustomTextField(borderColor: AppColors.whiteColor,
+                    child: TextField(
                       controller: searchController,
-                      hintText: "Search by username...",
-                      prefixIcon: Icon(Icons.search, color: Colors.grey),
+                      onChanged: (value) {
+                        context.read<SearchCubit>().searchPatient(value);
+                      },
+                      decoration: InputDecoration(
+                        hintText: "Search by username...",
+                        prefixIcon: Icon(Icons.search, color: Colors.grey),
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(vertical: 15),
+                      ),
                     ),
                   ),
                 ],
@@ -78,38 +87,80 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
 
             SizedBox(height: height * 0.02),
 
-            // Results Count
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: width * 0.05),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  "Found 2 patients",
-                  style: AppStyles.w800grey,
-                ),
-              ),
-            ),
-
-            SizedBox(height: height * 0.01),
-
-            // Results List
+            // Results
             Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: width * 0.05),
-                itemCount: 2,
-                itemBuilder: (context, index) {
-                  return SearchPatientCard(
-                    name: index == 0 ? "Sara Mohamed" : "Mona Ahmed",
-                    nameAr: index == 0 ? "سارة محمد" : "منى أحمد",
-                    username: index == 0 ? "@sara_m" : "@mona_a",
-                    age: index == 0 ? "28" : "39",
-                    onSelect: () {
+              child: BlocBuilder<SearchCubit, SearchState>(
+                builder: (context, state) {
+                  if (state is SearchLoading) {
+                    return Center(child: CircularProgressIndicator());
+                  }
 
-                      setState(() {
+                  if (state is SearchEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off,
+                              size: 60, color: Colors.grey),
+                          SizedBox(height: 16),
+                          Text("لا يوجد مريض بهذا الاسم",
+                              style: AppStyles.w800grey),
+                        ],
+                      ),
+                    );
+                  }
 
-                      });
+                  if (state is SearchSuccess) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: width * 0.05),
+                          child: Text(
+                            "Found ${state.patients.length} patients",
+                            style: AppStyles.w800grey,
+                          ),
+                        ),
+                        SizedBox(height: height * 0.01),
+                        Expanded(
+                          child: ListView.builder(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: width * 0.05),
+                            itemCount: state.patients.length,
+                            itemBuilder: (context, index) {
+                              final patient = state.patients[index];
+                              return SearchPatientCard(
+                                name: patient.name,
+                                nameAr: patient.name,
+                                username: patient.username ?? '',
+                                age: patient.age,
+                                onSelect: () {
+                                  Navigator.pushNamed(
+                                    context,
+                                    WritePrescriptionScreen.route,
+                                    arguments: patient,
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    );
+                  }
 
-                    },
+                  // Initial State
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.search, size: 60, color: Colors.grey),
+                        SizedBox(height: 16),
+                        Text("ابحث عن مريض بالـ username",
+                            style: AppStyles.w800grey),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -149,14 +200,12 @@ class SearchPatientCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Avatar
           CircleAvatar(
             radius: 25,
             backgroundColor: Colors.grey.shade200,
             child: Icon(Icons.person, color: Colors.grey),
           ),
           SizedBox(width: 12),
-          // Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +232,6 @@ class SearchPatientCard extends StatelessWidget {
               ],
             ),
           ),
-          // Select Button
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.blueColor,
@@ -191,15 +239,14 @@ class SearchPatientCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            onPressed: (){
-              Navigator.pushNamed(context, WritePrescriptionScreen.route);
-
-            },
+            onPressed: onSelect,
             child: Text("Select",
                 style: TextStyle(color: Colors.white)),
           ),
+
         ],
       ),
     );
   }
+
 }

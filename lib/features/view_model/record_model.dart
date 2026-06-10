@@ -12,6 +12,8 @@ class RecordModel {
   final String notes;
   final String status;
   final DateTime date;
+  final bool isFamilyMember;
+  final String familyMemberId;
   final List<Map<String, dynamic>> medicines;
 
   RecordModel({
@@ -25,12 +27,16 @@ class RecordModel {
     required this.notes,
     required this.status,
     required this.date,
+    required this.isFamilyMember,
+    required this.familyMemberId,
     required this.medicines,
   });
 
   factory RecordModel.fromJson(Map<String, dynamic> json, String id) {
     return RecordModel(
       id: id,
+      isFamilyMember: json['isFamilyMember'] ?? false,
+      familyMemberId: json['familyMemberId'] ?? '',
       patientId: json['patientId'] ?? '',
       patientName: json['patientName'] ?? '',
       doctorId: json['doctorId'] ?? '',

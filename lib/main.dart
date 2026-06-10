@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -8,12 +7,19 @@ import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_home_screen.dart'
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart';
 import 'package:shafy/Screens/Selected_Role/selected_role_screen.dart';
 import 'package:shafy/Screens/complete_profile/complete_profile_screen.dart';
+import 'package:shafy/Screens/family/manage_family_screen.dart';
 import 'package:shafy/Screens/forget_password/forget_password_screen.dart';
+import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
+import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
+import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/features/view_model/family_cupit.dart';
+import 'package:shafy/features/view_model/medical_profile_state.dart';
+
 import 'package:shafy/splash_screen/splash_screen.dart';
-import 'Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
+
 import 'Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_profile_screen.dart';
 import 'Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
-import 'Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
+
 import 'Screens/HomeScreens/Patient_Home/patient_profile/patient_profile_screen.dart';
 import 'Screens/notification/notification_screen.dart';
 import 'WritePrescription/WritePrescriptionScreen.dart';
@@ -21,28 +27,29 @@ import 'package:firebase_core/firebase_core.dart';
 import 'features/auth/Register/register_screen.dart';
 import 'features/auth/login/login_screen.dart';
 import 'features/view_model/auth_cubit.dart';
-import 'features/view_model/prescription_state.dart';
 import 'features/view_model/record_state.dart';
 import 'features/view_model/search_cupit.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  await NotificationService.init();
 
   runApp(
     MultiBlocProvider(
       providers: [
         BlocProvider(create: (context) => AuthCubit()),
         BlocProvider(create: (context) => SearchCubit()),
-        BlocProvider(create: (context) => PrescriptionCubit()),
+        BlocProvider(create: (context) => MedicalProfileCubit()),
         BlocProvider(create: (context) => RecordsCubit()),
+        BlocProvider(create: (context) => FamilyCubit()),
       ],
       child: MyApp(),
     ),
-
   );
 }
 
@@ -55,7 +62,10 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       routes: {
         LoginScreen.route: (context) => LoginScreen(),
+        ManageFamilyScreen.route: (context) => ManageFamilyScreen(),
         RegisterScreen.route: (context) => RegisterScreen(),
+        MedicalProfileSetupScreen.route: (context) => MedicalProfileSetupScreen(),
+        DoctorViewPatientProfileScreen.route: (context) => DoctorViewPatientProfileScreen(),
         SelectedRoleScreen.route: (context) => SelectedRoleScreen(),
         DoctorHomeScreen.route: (context) => DoctorHomeScreen(),
         PatientHomeScreen.route: (context) => PatientHomeScreen(),
@@ -64,18 +74,32 @@ class MyApp extends StatelessWidget {
         ForgetPasswordScreen.route: (context) => ForgetPasswordScreen(),
         SplashScreen.route: (context) => SplashScreen(),
         WritePrescriptionScreen.route: (context) => WritePrescriptionScreen(),
-        MedicalRecordDetailsScreen.route: (context) => MedicalRecordDetailsScreen(),
+
         NotificationsScreen.route: (context) => NotificationsScreen(),
         PatientProfileScreen.route: (context) => PatientProfileScreen(),
         DoctorProfileScreen.route: (context) => DoctorProfileScreen(),
       },
+      onGenerateRoute: (settings) {
+        if (settings.name == MedicalRecordDetailsScreen.route) {
+          return MaterialPageRoute(
+            builder: (context) => MedicalRecordDetailsScreen(),
+            settings: settings,
+          );
+        }
+        if (settings.name == WritePrescriptionScreen.route) {
+          return MaterialPageRoute(
+            builder: (context) => WritePrescriptionScreen(),
+            settings: settings,
+          );
+        }
+        return null;
+      },
 
-      // ← شيل initialRoute وحط home
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return SplashScreen();
+            return const SplashScreen();
           }
           if (snapshot.hasData) {
             return FutureBuilder(
@@ -85,25 +109,15 @@ class MyApp extends StatelessWidget {
                   .get(),
               builder: (context, userSnapshot) {
                 if (userSnapshot.connectionState == ConnectionState.waiting) {
-                  return SplashScreen();
+                  return const SplashScreen();
                 }
-
-                final data = userSnapshot.data?.data();
-
-                // لو مفيش داتا خالص
-                if (data == null) return LoginScreen();
-
-                final role = data['role'] ?? '';
-
-                if (role == 'doctor') return DoctorHomeScreen();
-                if (role == 'patient') return PatientHomeScreen();
-
-                // لو role فاضي → محتاج يكمل التسجيل
+                final role = userSnapshot.data?.data()?['role'] ?? '';
+                if (role == 'doctor') return const DoctorHomeScreen();
+                if (role == 'patient') return const PatientHomeScreen();
                 return SelectedRoleScreen();
               },
             );
           }
-          // مفيش يوزر → Login
           return LoginScreen();
         },
       ),

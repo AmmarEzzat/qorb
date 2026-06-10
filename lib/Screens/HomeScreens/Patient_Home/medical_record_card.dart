@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
-
+import 'package:shafy/features/view_model/record_model.dart';
 import '../../../utils/Colors.dart';
 
 class MedicalRecordCard extends StatelessWidget {
@@ -8,6 +8,9 @@ class MedicalRecordCard extends StatelessWidget {
   final String type;
   final String doctor;
   final String date;
+  final RecordModel? record;
+  final bool showDelete; // ← جديد
+  final VoidCallback? onDelete; // ← جديد
 
   const MedicalRecordCard({
     super.key,
@@ -15,6 +18,9 @@ class MedicalRecordCard extends StatelessWidget {
     required this.type,
     required this.doctor,
     required this.date,
+    this.record,
+    this.showDelete = false, // ← default false
+    this.onDelete,
   });
 
   @override
@@ -22,12 +28,15 @@ class MedicalRecordCard extends StatelessWidget {
     bool isPrescription = type == "Prescription";
 
     return GestureDetector(
-
-      onTap:() {
-        Navigator.pushNamed(context, MedicalRecordDetailsScreen.route);
-
+      onTap: () {
+        if (record != null) {
+          Navigator.pushNamed(
+            context,
+            MedicalRecordDetailsScreen.route,
+            arguments: record,
+          );
+        }
       },
-
       child: Container(
         margin: EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.all(12),
@@ -37,7 +46,6 @@ class MedicalRecordCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Icon
             Container(
               padding: EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -48,19 +56,19 @@ class MedicalRecordCard extends StatelessWidget {
                   color: AppColors.blueColor, size: 20),
             ),
             SizedBox(width: 12),
-            // Info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Text(title,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          )),
-                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            )),
+                      ),
                       Container(
                         padding: EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2),
@@ -95,7 +103,20 @@ class MedicalRecordCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+
+            // ← Delete Button
+            if (showDelete && onDelete != null)
+              GestureDetector(
+                onTap: onDelete,
+                child: Container(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.delete_outline,
+                      color: Colors.red, size: 20),
+                ),
+              )
+            else
+              Icon(Icons.arrow_forward_ios,
+                  size: 14, color: Colors.grey),
           ],
         ),
       ),

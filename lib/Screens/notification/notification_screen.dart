@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
-import '../../../utils/Colors.dart';
-import '../../../utils/app_Styles.dart';
-import '../../widget/notification_card.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/features/view_model/record_state.dart';
+import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   static const String route = "NotificationsScreen";
 
   const NotificationsScreen({super.key});
 
   @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<RecordsCubit>().getPendingRecords();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    var width = MediaQuery.of(context).size.width;
     var height = MediaQuery.of(context).size.height;
+    var width = MediaQuery.of(context).size.width;
 
     return SafeArea(
       child: Scaffold(
@@ -26,97 +38,112 @@ class NotificationsScreen extends StatelessWidget {
               Text("الإشعارات", style: AppStyles.w800white),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {},
-              child: Text(
-                "Mark all read",
-                style: TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ),
-          ],
         ),
-        body: Column(
-          children: [
-            // Unread Count
-            Container(
-              width: double.infinity,
-              margin: EdgeInsets.all(16),
-              padding: EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                "You have 3 unread notifications",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.blueColor,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-
-            // Notifications List
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  // Medicine Notification
-                  NotificationCard(
-                    icon: Icons.medication_outlined,
-                    iconColor: AppColors.greenColor,
-                    title: "Time to take Paracetamol",
-                    titleAr: "موعد تناول الباراسيتامول",
-                    subtitle: "500mg - After meal",
-                    time: "10 minutes ago",
-                    isUnread: true,
-                    showMarkTaken: true,
+        body: BlocBuilder<RecordsCubit, RecordsState>(
+          builder: (context, state) {
+            if (state is RecordsLoading) {
+              return Center(child: CircularProgressIndicator());
+            }
+            if (state is RecordsSuccess) {
+              if (state.records.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.notifications_none,
+                          size: 60, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text("لا يوجد إشعارات",
+                          style: AppStyles.w800grey),
+                    ],
                   ),
-
-                  // Appointment Notification
-                  NotificationCard(
-                    icon: Icons.calendar_today_outlined,
-                    iconColor: Colors.blue,
-                    title: "Upcoming Appointment",
-                    titleAr: "موعد قادم",
-                    subtitle: "Dr. Ahmed - Tomorrow at 10:00 AM",
-                    time: "2 hours ago",
-                    isUnread: true,
-                    showMarkTaken: false,
-                  ),
-
-                  // Medicine Notification
-                  NotificationCard(
-                    icon: Icons.medication_outlined,
-                    iconColor: AppColors.greenColor,
-                    title: "Time to take Amoxicillin",
-                    titleAr: "موعد تناول الأموكسيسيلين",
-                    subtitle: "250mg - Before meal",
-                    time: "4 hours ago",
-                    isUnread: true,
-                    showMarkTaken: true,
-                  ),
-
-                  // New Record Notification
-                  NotificationCard(
-                    icon: Icons.description_outlined,
-                    iconColor: Colors.orange,
-                    title: "New Medical Record",
-                    titleAr: "سجل طبي جديد",
-                    subtitle: "Dr. Sara added a new prescription",
-                    time: "1 day ago",
-                    isUnread: false,
-                    showMarkTaken: false,
-                  ),
-                ],
-              ),
-            ),
-          ],
+                );
+              }
+              return ListView.builder(
+                padding: EdgeInsets.all(16),
+                itemCount: state.records.length,
+                itemBuilder: (context, index) {
+                  final record = state.records[index];
+                  return Container(
+                    margin: EdgeInsets.only(bottom: 12),
+                    padding: EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: Colors.orange.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.description_outlined,
+                                color: Colors.orange),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                "وصفة طبية جديدة من Dr. ${record.doctorName}",
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          "التشخيص: ${record.diagnosis}",
+                          style: TextStyle(
+                              color: Colors.grey, fontSize: 13),
+                        ),
+                        SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.greenColor,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  context.read<RecordsCubit>()
+                                      .acceptRecord(record.id);
+                                },
+                                child: Text("قبول ✅",
+                                    style: TextStyle(color: Colors.white)),
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(color: Colors.red),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  context.read<RecordsCubit>()
+                                      .rejectRecord(record.id);
+                                },
+                                child: Text("رفض ❌",
+                                    style: TextStyle(color: Colors.red)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            }
+            return SizedBox();
+          },
         ),
       ),
     );
   }
 }
-
-

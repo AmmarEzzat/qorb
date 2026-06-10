@@ -1,5 +1,4 @@
-// lib/features/auth/view_model/auth_cubit.dart
-
+import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +11,8 @@ class AuthCubit extends Cubit<AuthState> {
   final _auth = FirebaseAuth.instance;
   final _firestore = FirebaseFirestore.instance;
 
-  // Login
+  UserModel? currentUser;
+
   void login(String email, String password) async {
     emit(AuthLoading());
     try {
@@ -27,6 +27,7 @@ class AuthCubit extends Cubit<AuthState> {
           .get();
 
       final role = doc.data()?['role'] ?? '';
+      currentUser = UserModel.fromJson(doc.data()!, credential.user!.uid);
       emit(AuthSuccess(role));
 
     } on FirebaseAuthException catch (e) {
@@ -44,7 +45,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  // Register
   void register(String email, String password, String name) async {
     emit(AuthLoading());
     try {
@@ -63,9 +63,7 @@ class AuthCubit extends Cubit<AuthState> {
         'createdAt': Timestamp.now(),
       });
 
-      // ✅ بعد ما الـ Firestore يخلص
       emit(AuthSuccess(''));
-
     } on FirebaseAuthException catch (e) {
       if (e.code == 'weak-password') {
         emit(AuthError('كلمة المرور ضعيفة'));
@@ -78,13 +76,20 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthError(e.toString()));
     }
   }
-  // Logout
 
-  void logout() async {
-    await _auth.signOut();
-    emit(AuthInitial());
+  Future<void> logout() async {
+    try {
+      currentUser = null;
+
+      await _auth.signOut();
+
+      emit(AuthInitial());
+
+    } catch (e) {
+      emit(AuthError(e.toString()));
+    }
   }
-  //roleselection
+
   void saveRole(String role) async {
     emit(AuthLoading());
     try {
@@ -125,15 +130,11 @@ class AuthCubit extends Cubit<AuthState> {
       }
 
       await _firestore.collection('users').doc(uid).update(data);
-
-      // ✅ بدل AuthSuccess
       emit(ProfileSaved(role));
     } catch (e) {
       emit(AuthError(e.toString()));
     }
   }
-
-  UserModel? currentUser;
 
   void getCurrentUser() async {
     try {

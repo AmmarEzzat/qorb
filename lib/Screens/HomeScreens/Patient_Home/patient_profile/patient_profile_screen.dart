@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/features/auth/login/login_screen.dart';
 
+import '../../../../features/view_model/auth_cubit.dart';
 import '../../../../utils/Colors.dart';
 import '../../../../utils/app_Styles.dart';
 import '../../../../widget/custom_elevated_button.dart';
@@ -12,6 +15,7 @@ class PatientProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.read<AuthCubit>().currentUser;
     var height = MediaQuery.of(context).size.height;
     var width = MediaQuery.of(context).size.width;
 
@@ -52,8 +56,8 @@ class PatientProfileScreen extends StatelessWidget {
                           color: AppColors.greenColor, size: 50),
                     ),
                     SizedBox(height:  height*0.02),
-                    Text("Ammar Ezzat", style: AppStyles.semi20white),
-                    Text("عمار عزت", style: AppStyles.w800white),
+                    Text(user?.name ?? '', style: AppStyles.semi20white),
+                    Text(user?.email ?? '', style: AppStyles.w800white),
                     SizedBox(height: height*0.02),
                     Container(
                       padding: EdgeInsets.symmetric(
@@ -62,7 +66,7 @@ class PatientProfileScreen extends StatelessWidget {
                         color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text("@marzt",
+                      child: Text(user?.username ?? '',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 13,
@@ -82,7 +86,7 @@ class PatientProfileScreen extends StatelessWidget {
                     _buildInfoCard(
                       icon: Icons.email_outlined,
                       label: "Email / البريد",
-                      value: "ammar@gmail.com",
+                      value: user?.email ?? '',
                     ),
                     _buildInfoCard(
                       icon: Icons.phone_outlined,
@@ -92,12 +96,12 @@ class PatientProfileScreen extends StatelessWidget {
                     _buildInfoCard(
                       icon: Icons.cake_outlined,
                       label: "Age / العمر",
-                      value: "21",
+                      value: user?.age ?? '',
                     ),
                     _buildInfoCard(
                       icon: Icons.alternate_email,
                       label: "Username",
-                      value: "@marzt",
+                      value: user?.username ?? '',
                     ),
 
                     SizedBox(height: height*0.05),
@@ -106,9 +110,20 @@ class PatientProfileScreen extends StatelessWidget {
                     CustomElevatedButton(
                       text: "Logout / تسجيل الخروج",
                       backgroundColor: Colors.red,
-                      onbuttonClicked: () {
-                        // بعدين Firebase Auth signOut
-                      },
+                        onbuttonClicked: () async {
+
+                          await context.read<AuthCubit>().logout();
+
+                          if (context.mounted) {
+
+                            Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              LoginScreen.route,
+                                  (route) => false,
+                            );
+
+                          }
+                        }
                     ),
                   ],
                 ),

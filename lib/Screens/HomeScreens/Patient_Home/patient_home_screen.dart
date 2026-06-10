@@ -1,9 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image_picker/image_picker.dart';
+
 import 'dart:io';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
 import 'package:shafy/Screens/notification/notification_screen.dart';
+import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/features/view_model/record_state.dart';
+import 'package:shafy/utils/dialog_utils.dart';
 import '../../../features/view_model/auth_cubit.dart';
 import '../../../features/view_model/auth_state.dart';
 import '../../../utils/Colors.dart';
@@ -14,7 +19,6 @@ import 'medical_record_card.dart';
 
 class PatientHomeScreen extends StatefulWidget {
   static String route = "PatientHomeScreen";
-
   const PatientHomeScreen({super.key});
 
   @override
@@ -28,14 +32,99 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   void initState() {
     super.initState();
     context.read<AuthCubit>().getCurrentUser();
+    context.read<RecordsCubit>().getPatientRecords();
   }
 
-  Future<void> pickImage() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked != null) {
-      setState(() => _profileImage = File(picked.path));
-    }
+  // Future<void> pickImage() async {
+  //   final picker = ImagePicker();
+  //   final picked = await picker.pickImage(source: ImageSource.gallery);
+  //   if (picked != null) {
+  //     setState(() => _profileImage = File(picked.path));
+  //     context.read<AuthCubit>().uploadProfileImage(File(picked.path));
+  //   }
+  // }
+
+  void showSetReminderDialog(
+      BuildContext context,
+      String medicineName,
+      String dose,
+      int frequency,
+      ) {
+    List<TimeOfDay> times = List.generate(
+      frequency,
+          (i) => TimeOfDay(hour: 8 + (i * (24 ~/ frequency)), minute: 0),
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text("Set Reminder / تحديد مواعيد"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text("$medicineName - $frequency مرات يومياً"),
+              SizedBox(height: 16),
+              ...List.generate(
+                frequency,
+                    (i) => ListTile(
+                  title: Text("الجرعة ${i + 1}: ${times[i].format(context)}"),
+                  trailing: Icon(Icons.edit),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: times[i],
+                    );
+                    if (picked != null) {
+                      setState(() => times[i] = picked);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text("إلغاء"),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                // حفظ في Firestore
+                await FirebaseFirestore.instance
+                    .collection('reminders')
+                    .add({
+                  'patientId': FirebaseAuth.instance.currentUser!.uid,
+                  'medicineName': medicineName,
+                  'dose': dose,
+                  'frequency': frequency,
+                  'times': times.map((t) =>
+                  '${t.hour}:${t.minute.toString().padLeft(2, '0')}').toList(),
+                  'createdAt': Timestamp.now(),
+                });
+
+                // Schedule الـ notifications
+                for (int i = 0; i < times.length; i++) {
+                  await NotificationService.scheduleDailyNotification(
+                    id: (DateTime.now().millisecondsSinceEpoch % 2147483647) + i,
+                    medicineName: medicineName,
+                    dose: dose,
+                    hour: times[i].hour,
+                    minute: times[i].minute,
+                  );
+                }
+
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("تم تحديد مواعيد التذكير ✅")),
+                );
+              },
+              child: Text("حفظ"),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -84,80 +173,75 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                 color: Colors.white, size: 30),
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () => Navigator.pushNamed(
-                              context, NotificationsScreen.route),
-                          child: Stack(
-                            children: [
-                              Icon(Icons.notifications_outlined,
-                                  color: Colors.white, size: 30),
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: Container(
-                                  padding: EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text('9',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                      )),
-                                ),
+
+                        // Notification Icon مع Counter حقيقي
+                        StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('records')
+                              .where('patientId',
+                              isEqualTo: FirebaseAuth.instance.currentUser?.uid)
+                              .where('status', isEqualTo: 'pending')
+                              .snapshots(),
+                          builder: (context, snapshot) {
+                            final count = snapshot.data?.docs.length ?? 0;
+                            return GestureDetector(
+                              onTap: () async {
+                                await Navigator.pushNamed(
+                                    context, NotificationsScreen.route);
+                                if (context.mounted) {
+                                  context.read<RecordsCubit>().getPatientRecords();
+                                }
+                              },
+                              child: Stack(
+                                children: [
+                                  Icon(Icons.notifications_outlined,
+                                      color: Colors.white, size: 30),
+                                  if (count > 0)
+                                    Positioned(
+                                      right: 0,
+                                      top: 0,
+                                      child: Container(
+                                        padding: EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                            '$count',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                            )),
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ),
 
                     SizedBox(height: height * 0.024),
 
-                    // Profile
-                    // لفيت الـ Column بـ SizedBox.expand أو Container ممتد العرض عشان تضمن إن السنترة تشتغل على الشاشة كلها صح
                     Container(
-                      width: double.infinity, // يضمن السنترة في نص الشاشة بالظبط
-                      padding: const EdgeInsets.symmetric(vertical: 16.0), // مسافة أمان فوق وتحت
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 16.0),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // صورة البروفايل مع تأثير احترافي خفيف (Shadow) عشان تظهر بشكل أفضل على الخلفية الخضراء
-                          GestureDetector(
-                            onTap: pickImage,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: CircleAvatar(
-                                radius: 45, // كبرت الحجم سنة بسيطة عشان التوازن البصري (من 35 لـ 45)
-                                backgroundColor: Colors.white,
-                                backgroundImage: _profileImage != null
-                                    ? FileImage(_profileImage!) as ImageProvider
-                                    : null,
-                                child: _profileImage == null
-                                    ? Icon(
-                                  Icons.person_outline,
-                                  color: AppColors.greenColor,
-                                  size: 40,
-                                )
-                                    : null,
-                              ),
+                          CircleAvatar(
+                            radius: 45,
+                            backgroundColor: Colors.white,
+                            child: Icon(
+                              Icons.person,
+                              color: AppColors.blueColor,
+                              size: 40,
                             ),
                           ),
 
-
                           SizedBox(height: height * 0.02),
-
 
                           Text(
                             user?.name ?? 'Patient',
@@ -165,32 +249,18 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             textAlign: TextAlign.center,
                           ),
 
-
-                          if (user?.name != null && user!.name!.isNotEmpty) ...[
-                            SizedBox(height: height * 0.01),
-                            Text(
-                              user?.name ?? '',
-                              style: AppStyles.w800white.copyWith(
-                                color: Colors.white.withOpacity(0.9),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-
-                           SizedBox(height: height*0.01),
-
+                          SizedBox(height: height * 0.01),
 
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 4),
                             decoration: BoxDecoration(
                               color: Colors.white.withOpacity(0.15),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               "@${user?.username ?? ''}  •  age: ${user?.age ?? ''}",
-                              style: AppStyles.w800white.copyWith(
-                                fontSize: 14,
-                              ),
+                              style: AppStyles.w800white.copyWith(fontSize: 14),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -203,19 +273,24 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                 ),
               ),
 
-              Transform.translate(
-                offset: Offset(0, -40),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: width * 0.05),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      StatCard(number: "12", label: "Records"),
-                      StatCard(number: "8", label: "Visits"),
-                      StatCard(number: "5", label: "Reminders"),
-                    ],
-                  ),
-                ),
+              BlocBuilder<RecordsCubit, RecordsState>(
+                builder: (context, state) {
+                  final recordsCount = state is RecordsSuccess
+                      ? state.records.length.toString()
+                      : '0';
+
+                  return Padding(
+                    padding: EdgeInsets.symmetric(horizontal: width * 0.05),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        StatCard(number: recordsCount, label: "Records"),
+                        StatCard(number: "0", label: "Visits"),
+                        StatCard(number: "0", label: "Reminders"),
+                      ],
+                    ),
+                  );
+                },
               ),
 
               Expanded(
@@ -224,43 +299,98 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text("Today's Medications",
-                              style: AppStyles.semi16black),
-                        ],
-                      ),
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: NeverScrollableScrollPhysics(),
-                        itemCount: 5,
-                        itemBuilder: (context, index) => MedicineCard(
-                          name: "Paracetamol",
-                          dose: "500 باراسيتامول",
-                          time: "2:00 PM",
-                        ),
+                      // Today's Medications
+                      Text("Today's Medications",
+                          style: AppStyles.semi16black),
+                      SizedBox(height: 8),
+
+                      BlocBuilder<RecordsCubit, RecordsState>(
+                        builder: (context, recordState) {
+                          if (recordState is RecordsSuccess) {
+                            final allMedicines = recordState.records
+                                .expand((record) => record.medicines)
+                                .toList();
+
+                            if (allMedicines.isEmpty) {
+                              return Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Center(
+                                    child: Text("لا يوجد أدوية اليوم")),
+                              );
+                            }
+
+                            return ListView.builder(
+                              shrinkWrap: true,
+                              physics: NeverScrollableScrollPhysics(),
+                              itemCount: allMedicines.length,
+                              itemBuilder: (context, index) {
+                                final medicine = allMedicines[index];
+                                return MedicineCard(
+                                  name: medicine['name'] ?? '',
+                                  dose: medicine['dose'] ?? '',
+                                  time: medicine['timing'] ?? '',
+                                  onSetReminder: () => showSetReminderDialog(
+                                    context,
+                                    medicine['name'] ?? '',
+                                    medicine['dose'] ?? '',
+                                    int.tryParse(
+                                        medicine['frequency']?.toString() ?? '1'
+                                    ) ?? 1,
+                                  ),
+                                );
+                              },
+                            );
+                          }
+                          return SizedBox(height: height * 0.04);
+                        },
                       ),
 
-                      SizedBox(height: 16),
+                      SizedBox(height: height * 0.02),
 
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text("Medical Records",
-                              style: AppStyles.semi16black),
-                        ],
-                      ),
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: NeverScrollableScrollPhysics(),
-                        itemCount: 5,
-                        itemBuilder: (context, index) => MedicalRecordCard(
-                          title: "Common Cold",
-                          type: "Prescription",
-                          doctor: "Dr. Ahmed",
-                          date: "2024-03-28",
-                        ),
+                      // Medical Records
+                      Text("Medical Records",
+                          style: AppStyles.semi16black),
+                      SizedBox(height: 8),
+
+                      BlocBuilder<RecordsCubit, RecordsState>(
+                        builder: (context, recordState) {
+                          if (recordState is RecordsLoading) {
+                            return Center(child: CircularProgressIndicator());
+                          }
+                          if (recordState is RecordsSuccess) {
+                            if (recordState.records.isEmpty) {
+                              return Center(
+                                  child: Text("لا يوجد سجلات طبية"));
+                            }
+                            return ListView.builder(
+                              shrinkWrap: true,
+                              physics: NeverScrollableScrollPhysics(),
+                              itemCount: recordState.records.length,
+                              itemBuilder: (context, index) {
+                                final record = recordState.records[index];
+                                return
+                                  MedicalRecordCard(
+                                    title: record.diagnosis,
+                                    type: "Prescription",
+                                    doctor: "Dr. ${record.doctorName}",
+                                    date: record.date.toString().substring(0, 10),
+                                    record: record,
+                                    showDelete: true, // ← للمريض
+                                    onDelete: () {
+                                      DialogUtils.showDeleteConfirm(
+                                        context: context,
+                                        message: "هل تريد حذف هذا السجل الطبي؟\nلن تتمكن من استعادته.",
+                                        onConfirm: () {
+                                          context.read<RecordsCubit>().deletePatientRecord(record.id);
+                                        },
+                                      );
+                                    },
+                                  );
+                              },
+                            );
+                          }
+                          return SizedBox(height: height * 0.07);
+                        },
                       ),
                     ],
                   ),

@@ -9,7 +9,8 @@ class UserModel {
   final String? username;
   final String? photoUrl;
   final DateTime? birthDate;
-
+  final String? licenseNumber;
+  final bool? isVerified;
   UserModel({
     required this.uid,
     required this.name,
@@ -18,7 +19,7 @@ class UserModel {
     this.specialization,
     this.username,
     this.photoUrl,
-    this.birthDate,
+    this.birthDate, this.licenseNumber, this.isVerified,
   });
 
   // حساب العمر تلقائيًا
@@ -43,6 +44,8 @@ class UserModel {
       String uid,
       ) {
     return UserModel(
+      licenseNumber: json['licenseNumber'],
+      isVerified: json['isVerified'] ?? false,
       uid: uid,
       name: json['name'] ?? '',
       email: json['email'] ?? '',
@@ -66,9 +69,9 @@ class UserModel {
       'specialization': specialization,
       'username': username,
       'photoUrl': photoUrl,
-
-      // يتحول لـ Timestamp تلقائيًا
-      'birthDate': birthDate,
+      'birthDate': birthDate != null
+          ? Timestamp.fromDate(birthDate!)
+          : null,
     };
   }
 

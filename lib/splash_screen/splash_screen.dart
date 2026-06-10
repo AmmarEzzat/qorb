@@ -91,12 +91,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           _showNewImage = true;
         });
 
-        // // الانتقال لصفحة اللوجين بعد انتهاء كل شيء
-        // Future.delayed(const Duration(seconds: 1), () {
-        //   if (mounted) {
-        //     Navigator.pushReplacementNamed(context, LoginScreen.route);
-        //   }
-        // });
+
       }
     });
   }

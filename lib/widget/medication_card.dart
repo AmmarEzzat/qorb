@@ -5,17 +5,22 @@ class MedicineCard extends StatelessWidget {
   final String name;
   final String dose;
   final String time;
-
+  final VoidCallback? onSetReminder;
+  final bool showDelete; // ← جديد
+  final VoidCallback? onDelete; // ← جديد
   const MedicineCard({
     super.key,
     required this.name,
     required this.dose,
     required this.time,
+    this.onSetReminder,
+    this.showDelete = false, // ← default false
+    this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    var height=MediaQuery.of(context).size.height;
+    var height = MediaQuery.of(context).size.height;
     return Container(
       margin: EdgeInsets.only(bottom: 12),
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -25,7 +30,6 @@ class MedicineCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Pill Icon
           Container(
             padding: EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -35,7 +39,6 @@ class MedicineCard extends StatelessWidget {
             child: Icon(Icons.medication, color: Colors.red, size: 35),
           ),
           SizedBox(width: 10),
-          // Name + Dose
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,15 +48,13 @@ class MedicineCard extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     )),
-                SizedBox(height: height*0.004,),
-                Text("${dose} mg",
+                SizedBox(height: height * 0.004),
+                Text("$dose",
                     style: TextStyle(color: Colors.grey, fontSize: 12)),
               ],
             ),
           ),
-          // Time + Button
           Column(
-
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Row(
@@ -65,18 +66,41 @@ class MedicineCard extends StatelessWidget {
                 ],
               ),
               SizedBox(height: 6),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.greenColor,
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+              Row(
+                children: [
+                  // Mark Taken
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.greenColor,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      minimumSize: Size(0, 0),
+                    ),
+                    onPressed: () {},
+                    child: Text("Mark Taken",
+                        style: TextStyle(color: Colors.white, fontSize: 10)),
                   ),
-                  minimumSize: Size(0, 0),
-                ),
-                onPressed: () {},
-                child: Text("Mark Taken",
-                    style: TextStyle(color: Colors.white, fontSize: 11)),
+                  SizedBox(width: 4),
+                  // Set Reminder ← جديد
+                  if (onSetReminder != null)
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        minimumSize: Size(0, 0),
+                      ),
+                      onPressed: onSetReminder,
+                      child: Text("⏰",
+                          style: TextStyle(fontSize: 10)),
+                    ),
+                ],
               ),
             ],
           ),

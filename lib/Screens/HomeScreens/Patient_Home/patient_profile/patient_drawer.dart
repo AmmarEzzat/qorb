@@ -3,27 +3,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_profile_screen.dart';
+import 'package:shafy/Screens/family/manage_family_screen.dart';
+import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import '../../../../features/auth/login/login_screen.dart';
 import '../../../../utils/Colors.dart';
 import '../../../notification/notification_screen.dart';
 
 
-class PatientDrawer extends StatelessWidget {
-  static const String route ="PatientDrawer";
-
+class PatientDrawer extends StatefulWidget {
+  static const String route = "PatientDrawer";
   const PatientDrawer({super.key});
 
   @override
+  State<PatientDrawer> createState() => _PatientDrawerState();
+}
+
+class _PatientDrawerState extends State<PatientDrawer> {
+  @override
   Widget build(BuildContext context) {
+    final user = context.read<AuthCubit>().currentUser;
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
           DrawerHeader(
-            decoration: BoxDecoration(
-              color: AppColors.greenColor,
-            ),
+            decoration: BoxDecoration(color: AppColors.greenColor),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.end,
@@ -31,23 +37,28 @@ class PatientDrawer extends StatelessWidget {
                 CircleAvatar(
                   radius: 30,
                   backgroundColor: Colors.white,
-                  child: Icon(Icons.person,
-                      color: AppColors.greenColor, size: 35),
+                  backgroundImage: user?.photoUrl != null
+                      ? NetworkImage(user!.photoUrl!) as ImageProvider
+                      : null,
+                  child: user?.photoUrl == null
+                      ? Icon(Icons.person,
+                      color: AppColors.greenColor, size: 35)
+                      : null,
                 ),
                 SizedBox(height: 8),
-                Text("Ammar Ezzat",
+                Text(
+                    user?.name ?? '',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     )),
-                Text("@marzt",
+                Text(
+                    "@${user?.username ?? ''}",
                     style: TextStyle(color: Colors.white70)),
               ],
             ),
           ),
-
-          // Profile
           ListTile(
             leading: Icon(Icons.person_outline,
                 color: AppColors.greenColor),
@@ -57,8 +68,25 @@ class PatientDrawer extends StatelessWidget {
               Navigator.pushNamed(context, PatientProfileScreen.route);
             },
           ),
-
-          // Notifications
+          ListTile(
+            leading: Icon(Icons.medical_information_outlined,
+                color: AppColors.greenColor),
+            title: Text("الملف الطبي"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(
+                  context, MedicalProfileSetupScreen.route);
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.family_restroom,
+                color: AppColors.greenColor),
+            title: Text("إدارة الأسرة"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, ManageFamilyScreen.route);
+            },
+          ),
           ListTile(
             leading: Icon(Icons.notifications_outlined,
                 color: AppColors.greenColor),
@@ -68,17 +96,18 @@ class PatientDrawer extends StatelessWidget {
               Navigator.pushNamed(context, NotificationsScreen.route);
             },
           ),
-
           Divider(),
-
-          // Logout
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
             title: Text("Logout / تسجيل الخروج",
                 style: TextStyle(color: Colors.red)),
-            onTap: () {
-              context.read<AuthCubit>().logout();
-              Navigator.pushReplacementNamed(context, LoginScreen.route);
+            onTap: () async {
+              Navigator.pop(context);
+              await context.read<AuthCubit>().logout();
+              if (context.mounted) {
+                Navigator.pushNamedAndRemoveUntil(
+                    context, LoginScreen.route, (route) => false);
+              }
             },
           ),
         ],

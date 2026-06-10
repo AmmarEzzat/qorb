@@ -7,21 +7,26 @@ import 'package:shafy/features/view_model/auth_cubit.dart';
 import '../../../../utils/Colors.dart';
 import 'doctor_profile_screen.dart';
 
-
-class DoctorDrawer extends StatelessWidget {
-  static const String route ="DoctorDrawer";
+// DoctorDrawer
+class DoctorDrawer extends StatefulWidget {
+  static const String route = "DoctorDrawer";
   const DoctorDrawer({super.key});
 
   @override
+  State<DoctorDrawer> createState() => _DoctorDrawerState();
+}
+
+class _DoctorDrawerState extends State<DoctorDrawer> {
+  @override
   Widget build(BuildContext context) {
+    final user = context.read<AuthCubit>().currentUser;
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
           DrawerHeader(
-            decoration: BoxDecoration(
-              color: AppColors.blueColor,
-            ),
+            decoration: BoxDecoration(color: AppColors.blueColor),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.end,
@@ -29,23 +34,28 @@ class DoctorDrawer extends StatelessWidget {
                 CircleAvatar(
                   radius: 30,
                   backgroundColor: Colors.white,
-                  child: Icon(Icons.medical_services_outlined,
-                      color: AppColors.blueColor, size: 35),
+                  backgroundImage: user?.photoUrl != null
+                      ? NetworkImage(user!.photoUrl!) as ImageProvider
+                      : null,
+                  child: user?.photoUrl == null
+                      ? Icon(Icons.medical_services_outlined,
+                      color: AppColors.blueColor, size: 35)
+                      : null,
                 ),
                 SizedBox(height: 8),
-                Text("Ammar Ezzat",
+                Text(
+                    "Dr. ${user?.name ?? ''}",
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     )),
-                Text("@marzt",
+                Text(
+                    user?.specialization ?? '',
                     style: TextStyle(color: Colors.white70)),
               ],
             ),
           ),
-
-          // Profile
           ListTile(
             leading: Icon(Icons.medical_services_outlined,
                 color: AppColors.blueColor),
@@ -55,28 +65,18 @@ class DoctorDrawer extends StatelessWidget {
               Navigator.pushNamed(context, DoctorProfileScreen.route);
             },
           ),
-
-          // Notifications
-          // ListTile(
-          //   leading: Icon(Icons.notifications_outlined,
-          //       color: AppColors.blueColor),
-          //   title: Text("Notifications / الإشعارات"),
-          //   onTap: () {
-          //     Navigator.pop(context);
-          //     Navigator.pushNamed(context, NotificationsScreen.route);
-          //   },
-          // ),
-
           Divider(),
-
-          // Logout
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
             title: Text("Logout / تسجيل الخروج",
                 style: TextStyle(color: Colors.red)),
-            onTap: () {
-              context.read<AuthCubit>().logout();
-              Navigator.pushReplacementNamed(context, LoginScreen.route);
+            onTap: () async {
+              Navigator.pop(context);
+              await context.read<AuthCubit>().logout();
+              if (context.mounted) {
+                Navigator.pushNamedAndRemoveUntil(
+                    context, LoginScreen.route, (route) => false);
+              }
             },
           ),
         ],
@@ -84,3 +84,4 @@ class DoctorDrawer extends StatelessWidget {
     );
   }
 }
+

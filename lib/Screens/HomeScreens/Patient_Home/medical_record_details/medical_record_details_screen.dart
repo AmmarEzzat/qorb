@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:shafy/features/view_model/record_model.dart';
 import '../../../../utils/Colors.dart';
 import '../../../../utils/app_Styles.dart';
 
@@ -9,6 +11,10 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final record = ModalRoute.of(context)?.settings.arguments;
+    if (record == null || record is! RecordModel) {
+      return Scaffold(body: Center(child: Text("No record found")));
+    }
     var height = MediaQuery.of(context).size.height;
     var width = MediaQuery.of(context).size.width;
 
@@ -57,29 +63,28 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                     ),
                     Divider(height: 24),
 
-                    // Doctor
+                    // Doctor ← من الـ record
                     _buildInfoRow(
                       icon: Icons.person_outline,
                       label: "Doctor",
-                      value: "Dr. Ahmed Mohamed",
-                      subValue: "د. أحمد محمد",
-                      extra: "Cardiologist",
+                      value: "Dr. ${record.doctorName}",
+                      extra: record.doctorSpecialization,
                     ),
                     SizedBox(height: 16),
 
-                    // Date
+                    // Date ← من الـ record
                     _buildInfoRow(
                       icon: Icons.calendar_today_outlined,
                       label: "Date",
-                      value: "March 28, 2024",
+                      value: DateFormat('MMMM dd, yyyy').format(record.date),
                     ),
                     SizedBox(height: 16),
 
-                    // Time
+                    // Time ← من الـ record
                     _buildInfoRow(
                       icon: Icons.access_time,
                       label: "Time",
-                      value: "10:30 AM",
+                      value: DateFormat('hh:mm a').format(record.date),
                     ),
                   ],
                 ),
@@ -87,7 +92,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
 
               SizedBox(height: 16),
 
-              // Diagnosis Card
+              // Diagnosis Card ← من الـ record
               buildCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,7 +111,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        "Patient presents with symptoms of common cold including mild fever, sore throat, and runny nose. Recommended rest and prescribed medications.",
+                        record.diagnosis, // ← حقيقي
                         style: TextStyle(
                           color: Colors.blue.shade800,
                           fontSize: 13,
@@ -120,7 +125,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
 
               SizedBox(height: 16),
 
-              // Prescription Card
+              // Prescription Card ← من الـ record
               buildCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,41 +143,51 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                     ),
                     SizedBox(height: 12),
 
-                    // Medicine List
-                    _buildMedicineItem("Paracetamol", "باراسيتامول",
-                        "500mg", "3 times a day", "7 days"),
-                    _buildMedicineItem("Amoxicillin", "أموكسيسيلين",
-                        "250mg", "2 times a day", "5 days"),
-                    _buildMedicineItem("Vitamin C", "فيتامين سي",
-                        "1000mg", "Once daily", "14 days"),
+                    // Medicines ← من الـ record
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: NeverScrollableScrollPhysics(),
+                      itemCount: record.medicines.length,
+                      itemBuilder: (context, index) {
+                        final medicine = record.medicines[index];
+                        return _buildMedicineItem(
+                          medicine['name'] ?? '',
+                          medicine['name'] ?? '',
+                          medicine['dose'] ?? '',
+                          medicine['timing'] ?? '',
+                          medicine['duration'] ?? '',
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
 
               SizedBox(height: 16),
 
-              // Doctor's Notes Card
-              buildCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Doctor's Notes / ملاحظات الطبيب",
+              // Doctor's Notes ← من الـ record
+              if (record.notes.isNotEmpty)
+                buildCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("Doctor's Notes / ملاحظات الطبيب",
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          )),
+                      SizedBox(height: 12),
+                      Text(
+                        record.notes,
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        )),
-                    SizedBox(height: 12),
-                    Text(
-                      "Patient advised to drink plenty of fluids, get adequate rest, and avoid cold exposure. Return if fever exceeds 38.5°C or symptoms worsen.",
-                      style: TextStyle(
-                        color: Colors.grey.shade700,
-                        fontSize: 13,
-                        height: 1.5,
+                          color: Colors.grey.shade700,
+                          fontSize: 13,
+                          height: 1.5,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
               SizedBox(height: 16),
 
@@ -219,7 +234,6 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
     );
   }
 
-  // Helper Widgets
   Widget buildCard({required Widget child}) {
     return Container(
       width: double.infinity,
@@ -290,18 +304,8 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                     color: Colors.red, size: 16),
               ),
               SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                  Text(nameAr,
-                      style: TextStyle(
-                        color: AppColors.greenColor,
-                        fontSize: 12,
-                      )),
-                ],
-              ),
+              Text(name,
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ],
           ),
           SizedBox(height: 8),

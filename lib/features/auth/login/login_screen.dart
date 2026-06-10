@@ -133,6 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           vertical: height * 0.02,
                         ),
                         child: CustomTextField(
+
                           controller: passwordController,
                           hintText: "Enter your password",
                           maxLines: 1,

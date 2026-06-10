@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/features/auth/login/login_screen.dart';
+import 'package:shafy/features/view_model/auth_cubit.dart';
 import '../../../../utils/Colors.dart';
 import '../../../../utils/app_Styles.dart';
 import '../../../../widget/custom_elevated_button.dart';
-
 
 class DoctorProfileScreen extends StatelessWidget {
   static const String route = "DoctorProfileScreen";
@@ -11,8 +13,9 @@ class DoctorProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.read<AuthCubit>().currentUser;
     var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
+
     return SafeArea(
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
@@ -30,7 +33,6 @@ class DoctorProfileScreen extends StatelessWidget {
         body: SingleChildScrollView(
           child: Column(
             children: [
-              // Header
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.symmetric(vertical: 24),
@@ -49,10 +51,12 @@ class DoctorProfileScreen extends StatelessWidget {
                       child: Icon(Icons.medical_services_outlined,
                           color: AppColors.blueColor, size: 50),
                     ),
-                    SizedBox(height: height*0.02),
-                    Text("Dr. Ammar Ezzat", style: AppStyles.semi20white),
-                    Text("د. عمار عزت", style: AppStyles.w800white),
-                    SizedBox(height: height*0.02),
+                    SizedBox(height: height * 0.02),
+                    Text("Dr. ${user?.name ?? ''}",
+                        style: AppStyles.semi20white),
+                    Text("د. ${user?.name ?? ''}",
+                        style: AppStyles.w800white),
+                    SizedBox(height: height * 0.01),
                     Container(
                       padding: EdgeInsets.symmetric(
                           horizontal: 12, vertical: 4),
@@ -60,17 +64,15 @@ class DoctorProfileScreen extends StatelessWidget {
                         color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text("Cardiologist",
+                      child: Text(user?.specialization ?? '',
                           style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                          )),
+                              color: Colors.white, fontSize: 13)),
                     ),
                   ],
                 ),
               ),
 
-              SizedBox(height: height*0.05),
+              SizedBox(height: height * 0.04),
 
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
@@ -79,53 +81,61 @@ class DoctorProfileScreen extends StatelessWidget {
                     _buildInfoCard(
                       icon: Icons.email_outlined,
                       label: "Email / البريد",
-                      value: "dr.ammar@gmail.com",
-                      color: AppColors.blueColor,
-                    ),
-                    _buildInfoCard(
-                      icon: Icons.phone_outlined,
-                      label: "Phone / الهاتف",
-                      value: "01012345678",
+                      value: user?.email ?? '',
                       color: AppColors.blueColor,
                     ),
                     _buildInfoCard(
                       icon: Icons.medical_services_outlined,
                       label: "Specialization / التخصص",
-                      value: "Cardiologist",
+                      value: user?.specialization ?? '',
                       color: AppColors.blueColor,
                     ),
                     _buildInfoCard(
                       icon: Icons.badge_outlined,
                       label: "License / رقم النقابة",
-                      value: "123456",
+                      value: user?.licenseNumber ?? '',
                       color: AppColors.blueColor,
                     ),
                     _buildInfoCard(
                       icon: Icons.verified_outlined,
                       label: "Status / الحالة",
-                      value: "Verified ✅",
+                      value: (user?.isVerified ?? false)
+                          ? "Verified ✅"
+                          : "Pending ⏳",
                       color: AppColors.blueColor,
                     ),
 
-                    SizedBox(height: height*0.04),
+                    SizedBox(height: height * 0.04),
 
                     CustomElevatedButton(
                       text: "Logout / تسجيل الخروج",
                       backgroundColor: Colors.red,
-                      onbuttonClicked: () {
-                        // بعدين Firebase Auth signOut
+                      onbuttonClicked: () async { // 1. تحويل الدالة إلى async
+                        try {
+                          // 2. انتظار انتهاء عملية تسجيل الخروج وتصفير الذاكرة تماماً
+                          await context.read<AuthCubit>().logout();
+
+                          // 3. التأكد من أن السياق ما زال موجوداً قبل التوجيه (حسب تحديثات فلاتر الحديثة)
+                          if (context.mounted) {
+                            Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              LoginScreen.route,
+                                  (route) => false, // مسح كل الشاشات السابقة من الـ Stack
+                            );
+                          }
+                        } catch (e) {
+                          // يمكنك إظهار رسالة خطأ هنا إذا فشل تسجيل الخروج لأي سبب
+                          print("Logout failed: $e");
+                        }
                       },
                     ),
                   ],
                 ),
               ),
-              SizedBox(height: height*0.08),
+              SizedBox(height: height * 0.05),
             ],
-
           ),
-
         ),
-
       ),
     );
   }
@@ -154,17 +164,19 @@ class DoctorProfileScreen extends StatelessWidget {
             child: Icon(icon, color: color, size: 20),
           ),
           SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: TextStyle(color: Colors.grey, fontSize: 12)),
-              Text(value,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  )),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(value,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    )),
+              ],
+            ),
           ),
         ],
       ),

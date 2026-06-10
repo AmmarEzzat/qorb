@@ -1,24 +1,18 @@
-import 'dart:core';
-
 import 'package:flutter/material.dart';
-
 import '../utils/Colors.dart';
 
-
 class PatientCard extends StatelessWidget {
-  String name;
-  String nameAr;
-  String username;
-  // String status;
-  // bool isActive;
+  final String name;
+  final String nameAr;
+  final String username;
+  final String timeAgo; // ← جديد
 
-  PatientCard({
+  const PatientCard({
     super.key,
     required this.name,
-    // this.isActive = true,
     required this.nameAr,
-    // required this.status,
     required this.username,
+    this.timeAgo = "2 hours ago", // ← default value
   });
 
   @override
@@ -49,39 +43,28 @@ class PatientCard extends StatelessWidget {
                 ),
                 Text(
                   nameAr,
-                  style: TextStyle(color: AppColors.greyColor, fontSize: 15),
+                  style: TextStyle(color: AppColors.greyColor, fontSize: 13),
                 ),
                 Text(
                   username,
-                  style: TextStyle(color: AppColors.greyColor, fontSize: 15),
+                  style: TextStyle(color: AppColors.greyColor, fontSize: 13),
                 ),
               ],
             ),
           ),
-          // Status + Time
+          // Time
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // Container(
-              //   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              //   decoration: BoxDecoration(
-              //     color: isActive
-              //         ? Colors.green.shade50
-              //         : Colors.orange.shade50,
-              //     borderRadius: BorderRadius.circular(8),
-              //   ),
-              //   // child: Text(
-              //   //   status,
-              //   //   style: TextStyle(
-              //   //     color: isActive ? Colors.green : Colors.orange,
-              //   //     fontSize: 13,
-              //   //   ),
-              //   // ),
-              // ),
-              SizedBox(height: 4),
-              Text(
-                "2 hours ago",
-                style: TextStyle(color: AppColors.greyColor, fontSize: 15),
+              Row(
+                children: [
+                  Icon(Icons.access_time, size: 12, color: AppColors.greyColor),
+                  SizedBox(width: 4),
+                  Text(
+                    timeAgo, // ← هنا بيجي الوقت الحقيقي
+                    style: TextStyle(color: AppColors.greyColor, fontSize: 12),
+                  ),
+                ],
               ),
             ],
           ),
