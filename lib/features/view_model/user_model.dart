@@ -2,65 +2,70 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class UserModel {
   final String uid;
-  final String name;
-  final String email;
+  final String? name;
+  final String? email;
   final String role;
   final String? specialization;
   final String? username;
   final String? photoUrl;
   final DateTime? birthDate;
+  final String? clinicAddress;
+  final double? consultationPrice;
+  final double rating;
+  final int ratingCount;
   final String? licenseNumber;
   final bool? isVerified;
+  final String? summary;
+  final String? phone;
+  final List<String> subSpecializations;
+
   UserModel({
     required this.uid,
-    required this.name,
-    required this.email,
+    this.name,
+    this.email,
     required this.role,
     this.specialization,
     this.username,
     this.photoUrl,
-    this.birthDate, this.licenseNumber, this.isVerified,
+    this.birthDate,
+    this.clinicAddress,
+    this.consultationPrice,
+    this.rating = 0.0,
+    this.ratingCount = 0,
+    this.licenseNumber,
+    this.isVerified,
+    this.summary,
+    this.phone,
+    this.subSpecializations = const [],
   });
 
-  // حساب العمر تلقائيًا
-  String get age {
-    if (birthDate == null) return '';
-
-    final today = DateTime.now();
-
-    int age = today.year - birthDate!.year;
-
-    if (today.month < birthDate!.month ||
-        (today.month == birthDate!.month &&
-            today.day < birthDate!.day)) {
-      age--;
-    }
-
-    return age.toString();
-  }
-
-  factory UserModel.fromJson(
-      Map<String, dynamic> json,
-      String uid,
-      ) {
+  factory UserModel.fromJson(Map<String, dynamic> json, String uid) {
     return UserModel(
-      licenseNumber: json['licenseNumber'],
-      isVerified: json['isVerified'] ?? false,
       uid: uid,
-      name: json['name'] ?? '',
-      email: json['email'] ?? '',
+      name: json['name'],
+      email: json['email'],
       role: json['role'] ?? '',
       specialization: json['specialization'],
       username: json['username'],
       photoUrl: json['photoUrl'],
-
-      // لو Firestore مخزنها Timestamp
       birthDate: json['birthDate'] != null
           ? (json['birthDate'] as Timestamp).toDate()
           : null,
+      clinicAddress: json['clinicAddress'],
+      consultationPrice:
+      (json['consultationPrice'] ?? 0).toDouble(),
+      rating: (json['rating'] ?? 0.0).toDouble(),
+      ratingCount: json['ratingCount'] ?? 0,
+      licenseNumber: json['licenseNumber'],
+      isVerified: json['isVerified'],
+      summary: json['summary'],
+      phone: json['phone'],
+      subSpecializations: List<String>.from(
+          json['subSpecializations'] ?? []),
     );
   }
 
+  // ← ضيف toJson
   Map<String, dynamic> toJson() {
     return {
       'name': name,
@@ -72,6 +77,15 @@ class UserModel {
       'birthDate': birthDate != null
           ? Timestamp.fromDate(birthDate!)
           : null,
+      'clinicAddress': clinicAddress,
+      'consultationPrice': consultationPrice,
+      'rating': rating,
+      'ratingCount': ratingCount,
+      'licenseNumber': licenseNumber,
+      'isVerified': isVerified,
+      'summary': summary,
+      'phone': phone,
+      'subSpecializations': subSpecializations,
     };
   }
 
@@ -84,6 +98,15 @@ class UserModel {
     String? username,
     String? photoUrl,
     DateTime? birthDate,
+    String? clinicAddress,
+    double? consultationPrice,
+    double? rating,
+    int? ratingCount,
+    String? licenseNumber,
+    bool? isVerified,
+    String? summary,
+    String? phone,
+    List<String>? subSpecializations,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -94,6 +117,34 @@ class UserModel {
       username: username ?? this.username,
       photoUrl: photoUrl ?? this.photoUrl,
       birthDate: birthDate ?? this.birthDate,
+      clinicAddress: clinicAddress ?? this.clinicAddress,
+      consultationPrice: consultationPrice ?? this.consultationPrice,
+      rating: rating ?? this.rating,
+      ratingCount: ratingCount ?? this.ratingCount,
+      licenseNumber: licenseNumber ?? this.licenseNumber,
+      isVerified: isVerified ?? this.isVerified,
+      summary: summary ?? this.summary,
+      phone: phone ?? this.phone,
+      subSpecializations: subSpecializations ?? this.subSpecializations,
     );
+  }
+
+  String get age {
+    if (birthDate == null) return '';
+    final today = DateTime.now();
+    int months = (today.year - birthDate!.year) * 12
+        + today.month - birthDate!.month;
+    if (today.day < birthDate!.day) months--;
+    if (months < 0) months = 0;
+    if (months < 24) {
+      if (months == 0) return 'أقل من شهر';
+      if (months == 1) return 'شهر واحد';
+      if (months == 2) return 'شهران';
+      return '$months شهر';
+    }
+    final years = months ~/ 12;
+    if (years == 1) return 'سنة واحدة';
+    if (years == 2) return 'سنتان';
+    return '$years سنة';
   }
 }

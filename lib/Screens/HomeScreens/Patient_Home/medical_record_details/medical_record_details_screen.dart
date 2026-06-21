@@ -6,7 +6,6 @@ import '../../../../utils/app_Styles.dart';
 
 class MedicalRecordDetailsScreen extends StatelessWidget {
   static const String route = "MedicalRecordDetailsScreen";
-
   const MedicalRecordDetailsScreen({super.key});
 
   @override
@@ -44,8 +43,43 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
 
+              // ← Owner Banner لو لفرد الأسرة
+              if (record.isFamilyMember)
+                Container(
+                  width: double.infinity,
+                  margin: EdgeInsets.only(bottom: 16),
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.purple.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.purple.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.family_restroom,
+                          color: Colors.purple, size: 24),
+                      SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("هذه الوصفة مكتوبة لـ:",
+                              style: TextStyle(
+                                  color: Colors.grey, fontSize: 12)),
+                          Text(
+                              record.patientName,
+                              style: TextStyle(
+                                color: Colors.purple,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              )),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
               // Record Information Card
-              buildCard(
+              _buildCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -62,8 +96,6 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                       ],
                     ),
                     Divider(height: 24),
-
-                    // Doctor ← من الـ record
                     _buildInfoRow(
                       icon: Icons.person_outline,
                       label: "Doctor",
@@ -71,16 +103,12 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                       extra: record.doctorSpecialization,
                     ),
                     SizedBox(height: 16),
-
-                    // Date ← من الـ record
                     _buildInfoRow(
                       icon: Icons.calendar_today_outlined,
                       label: "Date",
                       value: DateFormat('MMMM dd, yyyy').format(record.date),
                     ),
                     SizedBox(height: 16),
-
-                    // Time ← من الـ record
                     _buildInfoRow(
                       icon: Icons.access_time,
                       label: "Time",
@@ -92,16 +120,23 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
 
               SizedBox(height: 16),
 
-              // Diagnosis Card ← من الـ record
-              buildCard(
+              // Diagnosis Card
+              _buildCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Diagnosis / التشخيص",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        )),
+                    Row(
+                      children: [
+                        Icon(Icons.medical_information_outlined,
+                            color: AppColors.blueColor, size: 20),
+                        SizedBox(width: 8),
+                        Text("Diagnosis / التشخيص",
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            )),
+                      ],
+                    ),
                     SizedBox(height: 12),
                     Container(
                       width: double.infinity,
@@ -111,13 +146,12 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        record.diagnosis, // ← حقيقي
-                        style: TextStyle(
-                          color: Colors.blue.shade800,
-                          fontSize: 13,
-                          height: 1.5,
-                        ),
-                      ),
+                          record.diagnosis,
+                          style: TextStyle(
+                            color: Colors.blue.shade800,
+                            fontSize: 13,
+                            height: 1.5,
+                          )),
                     ),
                   ],
                 ),
@@ -125,14 +159,15 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
 
               SizedBox(height: 16),
 
-              // Prescription Card ← من الـ record
-              buildCard(
+              // Prescription Card
+              _buildCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.link, color: AppColors.greenColor),
+                        Icon(Icons.medication_outlined,
+                            color: AppColors.greenColor),
                         SizedBox(width: 8),
                         Text("Prescription / الوصفة الطبية",
                             style: TextStyle(
@@ -142,8 +177,6 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                       ],
                     ),
                     SizedBox(height: 12),
-
-                    // Medicines ← من الـ record
                     ListView.builder(
                       shrinkWrap: true,
                       physics: NeverScrollableScrollPhysics(),
@@ -151,7 +184,6 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final medicine = record.medicines[index];
                         return _buildMedicineItem(
-                          medicine['name'] ?? '',
                           medicine['name'] ?? '',
                           medicine['dose'] ?? '',
                           medicine['timing'] ?? '',
@@ -163,35 +195,41 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                 ),
               ),
 
-              SizedBox(height: 16),
-
-              // Doctor's Notes ← من الـ record
-              if (record.notes.isNotEmpty)
-                buildCard(
+              // Doctor's Notes
+              if (record.notes.isNotEmpty) ...[
+                SizedBox(height: 16),
+                _buildCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Doctor's Notes / ملاحظات الطبيب",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          )),
+                      Row(
+                        children: [
+                          Icon(Icons.notes_outlined,
+                              color: Colors.orange, size: 20),
+                          SizedBox(width: 8),
+                          Text("Doctor's Notes / ملاحظات الطبيب",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              )),
+                        ],
+                      ),
                       SizedBox(height: 12),
                       Text(
-                        record.notes,
-                        style: TextStyle(
-                          color: Colors.grey.shade700,
-                          fontSize: 13,
-                          height: 1.5,
-                        ),
-                      ),
+                          record.notes,
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 13,
+                            height: 1.5,
+                          )),
                     ],
                   ),
                 ),
+              ],
 
               SizedBox(height: 16),
 
-              // Download + Share Buttons
+              // Buttons
               Row(
                 children: [
                   Expanded(
@@ -200,10 +238,10 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                         padding: EdgeInsets.symmetric(vertical: 12),
                         side: BorderSide(color: AppColors.blueColor),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                            borderRadius: BorderRadius.circular(8)),
                       ),
-                      icon: Icon(Icons.download, color: AppColors.blueColor),
+                      icon: Icon(Icons.download,
+                          color: AppColors.blueColor),
                       label: Text("Download",
                           style: TextStyle(color: AppColors.blueColor)),
                       onPressed: () {},
@@ -216,8 +254,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                         backgroundColor: AppColors.blueColor,
                         padding: EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: Icon(Icons.share, color: Colors.white),
                       label: Text("Share",
@@ -227,6 +264,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              SizedBox(height: 20),
             ],
           ),
         ),
@@ -234,7 +272,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget buildCard({required Widget child}) {
+  Widget _buildCard({required Widget child}) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(16),
@@ -258,30 +296,30 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
       children: [
         Icon(icon, color: Colors.grey, size: 20),
         SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style: TextStyle(color: Colors.grey, fontSize: 12)),
-            Text(value,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                )),
-            if (subValue != null)
-              Text(subValue,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
                   style: TextStyle(color: Colors.grey, fontSize: 12)),
-            if (extra != null)
-              Text(extra,
-                  style: TextStyle(color: Colors.grey, fontSize: 12)),
-          ],
+              Text(value,
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14)),
+              if (subValue != null)
+                Text(subValue,
+                    style: TextStyle(color: Colors.grey, fontSize: 12)),
+              if (extra != null)
+                Text(extra,
+                    style: TextStyle(color: Colors.grey, fontSize: 12)),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildMedicineItem(String name, String nameAr,
-      String dose, String timing, String duration) {
+  Widget _buildMedicineItem(
+      String name, String dose, String timing, String duration) {
     return Container(
       margin: EdgeInsets.only(bottom: 12),
       padding: EdgeInsets.all(12),
@@ -327,9 +365,7 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
               style: TextStyle(color: Colors.grey, fontSize: 12)),
           Text(value,
               style: TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 12,
-              )),
+                  fontWeight: FontWeight.w500, fontSize: 12)),
         ],
       ),
     );

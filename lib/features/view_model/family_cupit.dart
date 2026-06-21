@@ -79,4 +79,37 @@ class FamilyCubit extends Cubit<FamilyState> {
       emit(FamilyError(e.toString()));
     }
   }
+  void updateFamilyMember(FamilyMemberModel member) async {
+    emit(FamilyLoading());
+    try {
+      final uid = _auth.currentUser!.uid;
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('family_members')
+          .doc(member.id)
+          .update(member.toJson());
+      getFamilyMembers(); // refresh
+    } catch (e) {
+      emit(FamilyError(e.toString()));
+    }
+  }
+  void getFamilyMembersForPatient(String patientId) async {
+    emit(FamilyLoading());
+    try {
+      final result = await _firestore
+          .collection('users')
+          .doc(patientId)
+          .collection('family_members')
+          .orderBy('name')
+          .get();
+
+      final members = result.docs
+          .map((doc) => FamilyMemberModel.fromJson(doc.data(), doc.id))
+          .toList();
+      emit(FamilySuccess(members));
+    } catch (e) {
+      emit(FamilyError(e.toString()));
+    }
+  }
 }

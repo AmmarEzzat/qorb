@@ -64,75 +64,105 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 itemCount: state.records.length,
                 itemBuilder: (context, index) {
                   final record = state.records[index];
-                  return Container(
+                  return  Container(
                     margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: Colors.orange.shade200),
+                      border: Border.all(color: Colors.orange.shade200),
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(Icons.description_outlined,
-                                color: Colors.orange),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                "وصفة طبية جديدة من Dr. ${record.doctorName}",
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold),
+                        // ← لو لفرد الأسرة بين دي
+                        if (record.isFamilyMember)
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.purple.shade50,
+                              borderRadius: BorderRadius.only(
+                                topLeft: Radius.circular(12),
+                                topRight: Radius.circular(12),
                               ),
                             ),
-                          ],
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          "التشخيص: ${record.diagnosis}",
-                          style: TextStyle(
-                              color: Colors.grey, fontSize: 13),
-                        ),
-                        SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.greenColor,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
+                            child: Row(
+                              children: [
+                                Icon(Icons.family_restroom,
+                                    size: 14, color: Colors.purple),
+                                SizedBox(width: 6),
+                                Text(
+                                    "هذه الوصفة لـ: ${record.patientName}",
+                                    style: TextStyle(
+                                      color: Colors.purple,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    )),
+                              ],
+                            ),
+                          ),
+
+                        Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.description_outlined,
+                                      color: Colors.orange),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                        "وصفة طبية جديدة من Dr. ${record.doctorName}",
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold)),
                                   ),
-                                ),
-                                onPressed: () {
-                                  context.read<RecordsCubit>()
-                                      .acceptRecord(record.id);
-                                },
-                                child: Text("قبول ✅",
-                                    style: TextStyle(color: Colors.white)),
+                                ],
                               ),
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(color: Colors.red),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
+                              SizedBox(height: 8),
+                              Text(
+                                  "التشخيص: ${record.diagnosis}",
+                                  style: TextStyle(
+                                      color: Colors.grey, fontSize: 13)),
+                              SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.greenColor,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      onPressed: () {
+                                        context.read<RecordsCubit>()
+                                            .acceptRecord(record.id);
+                                      },
+                                      child: Text("قبول ✅",
+                                          style: TextStyle(color: Colors.white)),
+                                    ),
                                   ),
-                                ),
-                                onPressed: () {
-                                  context.read<RecordsCubit>()
-                                      .rejectRecord(record.id);
-                                },
-                                child: Text("رفض ❌",
-                                    style: TextStyle(color: Colors.red)),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        side: BorderSide(color: Colors.red),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      onPressed: () {
+                                        context.read<RecordsCubit>()
+                                            .rejectRecord(record.id);
+                                      },
+                                      child: Text("رفض ❌",
+                                          style: TextStyle(color: Colors.red)),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),

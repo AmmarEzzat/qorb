@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/widget/speialization_picker.dart';
 import '../../features/view_model/auth_cubit.dart';
 import '../../features/view_model/auth_state.dart';
 import '../../Screens/HomeScreens/Doctor_Home/doctor_home_screen.dart';
@@ -111,13 +112,46 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
                   // Doctor Fields
                   if (isDoctor) ...[
-                    CustomTextField(
-                      controller: specializationController,
-                      hintText: "e.g. Cardiologist",
-                      labelText: "Specialization / التخصص",
-                      prefixIcon: Icon(Icons.medical_services_outlined,
-                          color: AppColors.greyColor),
-                      labelStyle: TextStyle(color: AppColors.greyColor),
+                    GestureDetector(
+                      onTap: () {
+                        SpecializationPicker.show(
+                          context,
+                          // ← مش محتاج تحويل لأن selectedValue nullable
+                          specializationController.text.isEmpty
+                              ? null
+                              : specializationController.text,
+                              (String val) { // ← String مش String?
+                            setState(() =>
+                            specializationController.text = val);
+                          },
+                        );
+                      },
+                      child: Container(
+                        padding: EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.greyColor),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.medical_services_outlined,
+                                color: AppColors.greyColor),
+                            SizedBox(width: 12),
+                            Expanded(
+                                child: Text(
+                                    specializationController.text.isEmpty
+                                        ? "اختر التخصص الطبي"
+                                        : specializationController.text,
+                                    style: TextStyle(
+                                      color: specializationController.text.isEmpty
+                                          ? AppColors.greyColor : Colors.black,
+                                      fontSize: 14,
+                                    ))),
+                            Icon(Icons.arrow_drop_down,
+                                color: AppColors.greyColor),
+                          ],
+                        ),
+                      ),
                     ),
                     SizedBox(height: height * 0.02),
                     CustomTextField(

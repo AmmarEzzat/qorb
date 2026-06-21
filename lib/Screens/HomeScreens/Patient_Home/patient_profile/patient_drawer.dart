@@ -2,9 +2,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_profile_screen.dart';
 import 'package:shafy/Screens/family/manage_family_screen.dart';
 import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
+import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import '../../../../features/auth/login/login_screen.dart';
 import '../../../../utils/Colors.dart';
@@ -66,6 +69,35 @@ class _PatientDrawerState extends State<PatientDrawer> {
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, PatientProfileScreen.route);
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.alarm, color: AppColors.greenColor),
+            title: Text("تذكيرات الأدوية"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, MedicineReminderScreen.route);
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.local_hospital_outlined,
+                color: AppColors.greenColor),
+            title: Text("أطباء شافي"),
+            subtitle: Text("تصفح الأطباء واحجز موعد",
+                style: TextStyle(fontSize: 11)),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, DoctorsListScreen.route);
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.calendar_today,
+                color: AppColors.greenColor),
+            title: Text("مواعيدي"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(
+                  context, PatientAppointmentsScreen.route);
             },
           ),
           ListTile(

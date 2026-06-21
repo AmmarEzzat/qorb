@@ -9,8 +9,41 @@ class SearchCubit extends Cubit<SearchState> {
 
   final _firestore = FirebaseFirestore.instance;
 
-  void searchPatient(String username) async {
-    if (username.isEmpty) {
+  void searchPatient(String query) async {
+    if (query.isEmpty) {
+      emit(SearchInitial());
+      return;
+    }
+    if (query.length < 2) return; // ← انتظر على الأقل حرفين
+
+    emit(SearchLoading());
+    try {
+      final result = await _firestore
+          .collection('users')
+          .where('role', isEqualTo: 'patient')
+          .get();
+
+      // ← Filter محلي أسهل وأشغال
+      final patients = result.docs
+          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
+          .where((user) =>
+      (user.username ?? '').toLowerCase()
+          .contains(query.toLowerCase()) ||
+          (user.name ?? '').toLowerCase()
+              .contains(query.toLowerCase()))
+          .toList();
+
+      if (patients.isEmpty) {
+        emit(SearchEmpty());
+      } else {
+        emit(SearchSuccess(patients));
+      }
+    } catch (e) {
+      emit(SearchError(e.toString()));
+    }
+  }
+  void searchDoctor(String query) async {
+    if (query.isEmpty) {
       emit(SearchInitial());
       return;
     }
@@ -18,17 +51,22 @@ class SearchCubit extends Cubit<SearchState> {
     try {
       final result = await _firestore
           .collection('users')
-          .where('role', isEqualTo: 'patient')
-          .where('username', isEqualTo: username)
+          .where('role', isEqualTo: 'doctor')
           .get();
 
-      if (result.docs.isEmpty) {
+      final doctors = result.docs
+          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
+          .where((user) =>
+      (user.name ?? '').toLowerCase()
+          .contains(query.toLowerCase()) ||
+          (user.specialization ?? '').toLowerCase()
+              .contains(query.toLowerCase()))
+          .toList();
+
+      if (doctors.isEmpty) {
         emit(SearchEmpty());
       } else {
-        final patients = result.docs
-            .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-            .toList();
-        emit(SearchSuccess(patients));
+        emit(SearchSuccess(doctors));
       }
     } catch (e) {
       emit(SearchError(e.toString()));

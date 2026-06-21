@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -102,5 +103,27 @@ class NotificationService {
 
   static Future<void> cancelAllNotifications() async {
     await _plugin.cancelAll();
+  }
+  static Future<void> cancelMedicineReminders({
+    required String patientId,
+    required String medicineName,
+  }) async {
+    // امسح من Firestore
+    final reminders = await FirebaseFirestore.instance
+        .collection('reminders')
+        .where('patientId', isEqualTo: patientId)
+        .where('medicineName', isEqualTo: medicineName)
+        .get();
+
+    for (var doc in reminders.docs) {
+      // امسح الـ notifications
+      final times = List<String>.from(doc.data()['times'] ?? []);
+      for (int i = 0; i < times.length; i++) {
+        await cancelNotification(
+            doc.data()['notificationIds']?[i] ?? 0);
+      }
+      // امسح من Firestore
+      await doc.reference.delete();
+    }
   }
 }

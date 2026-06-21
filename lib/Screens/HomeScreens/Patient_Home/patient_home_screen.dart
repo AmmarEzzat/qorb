@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 
 import 'dart:io';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
@@ -290,9 +291,53 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                       ],
                     ),
                   );
+
                 },
               ),
-
+              GestureDetector(
+                onTap: () => Navigator.pushNamed(
+                    context, DoctorsListScreen.route),
+                child: Container(
+                  margin: EdgeInsets.only(bottom: 16),
+                  padding: EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.greenColor,
+                        AppColors.greenColor.withOpacity(0.7),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.local_hospital_outlined,
+                          color: Colors.white, size: 28),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("ابحث عن طبيب",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                )),
+                            Text("تصفح أطباء شافي واحجز موعد",
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                )),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.arrow_forward_ios,
+                          color: Colors.white, size: 16),
+                    ],
+                  ),
+                ),
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.symmetric(horizontal: width * 0.05),

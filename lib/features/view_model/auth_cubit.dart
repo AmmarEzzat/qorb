@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'auth_state.dart';
@@ -149,4 +150,116 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthError(e.toString()));
     }
   }
+  Future<void> uploadProfilePhoto(File imageFile) async {
+    try {
+      emit(AuthLoading());
+      final uid = _auth.currentUser!.uid;
+
+      // ← compress الصورة قبل الرفع
+      final ref = FirebaseStorage.instance
+          .ref('profiles/$uid/photo.jpg');
+
+      final metadata = SettableMetadata(
+          contentType: 'image/jpeg');
+
+      await ref.putFile(imageFile, metadata);
+      final url = await ref.getDownloadURL();
+
+      // ← حفظ في Firestore
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .update({'photoUrl': url});
+
+      // ← تحديث currentUser
+      if (currentUser != null) {
+        currentUser = UserModel(
+          uid: currentUser!.uid,
+          name: currentUser!.name,
+          email: currentUser!.email,
+          role: currentUser!.role,
+          photoUrl: url, // ← الجديد
+          specialization: currentUser!.specialization,
+          licenseNumber: currentUser!.licenseNumber,
+          summary: currentUser!.summary,
+          isVerified: currentUser!.isVerified,
+          username: currentUser!.username,
+          birthDate: currentUser!.birthDate,
+          phone: currentUser!.phone,
+          clinicAddress: currentUser!.clinicAddress,
+          consultationPrice: currentUser!.consultationPrice,
+          rating: currentUser!.rating,
+          ratingCount: currentUser!.ratingCount,
+        );
+      }
+      emit(AuthSuccess(currentUser!.role));
+    } catch (e) {
+      emit(AuthError("فشل رفع الصورة: ${e.toString()}"));
+    }
+  }
+
+
+  Future<void> updateSummary(String summary) async {
+    try {
+      final uid = _auth.currentUser!.uid;
+
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .update({'summary': summary});
+
+      currentUser = UserModel(
+        uid: currentUser!.uid,
+        name: currentUser!.name,
+        email: currentUser!.email,
+        role: currentUser!.role,
+        photoUrl: currentUser!.photoUrl,
+        specialization: currentUser!.specialization,
+        licenseNumber: currentUser!.licenseNumber,
+        summary: summary, // ← الجديد
+        isVerified: currentUser!.isVerified,
+        username: currentUser!.username,
+        birthDate: currentUser!.birthDate,
+        phone: currentUser!.phone,
+      );
+
+      emit(AuthSuccess(currentUser!.role));
+    } catch (e) {
+      emit(AuthError(e.toString()));
+    }
+  }
+  Future<void> updateClinicInfo({
+    required String address,
+    required double price,
+  }) async {
+    try {
+      final uid = _auth.currentUser!.uid;
+      await _firestore.collection('users').doc(uid).update({
+        'clinicAddress': address,
+        'consultationPrice': price,
+      });
+      currentUser = UserModel(
+        uid: currentUser!.uid,
+        name: currentUser!.name,
+        email: currentUser!.email,
+        role: currentUser!.role,
+        photoUrl: currentUser!.photoUrl,
+        specialization: currentUser!.specialization,
+        licenseNumber: currentUser!.licenseNumber,
+        summary: currentUser!.summary,
+        isVerified: currentUser!.isVerified,
+        username: currentUser!.username,
+        birthDate: currentUser!.birthDate,
+        phone: currentUser!.phone,
+        clinicAddress: address,
+        consultationPrice: price,
+        rating: currentUser!.rating,
+        ratingCount: currentUser!.ratingCount,
+      );
+      emit(AuthSuccess(currentUser!.role));
+    } catch (e) {
+      emit(AuthError(e.toString()));
+    }
+  }
+
 }

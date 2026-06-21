@@ -1,16 +1,17 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_card.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../WritePrescription/WritePrescriptionScreen.dart';
 import '../../../features/view_model/search_cupit.dart';
 import '../../../features/view_model/search_state.dart' hide SearchCubit;
-
+import '../../../features/view_model/user_model.dart';
 import '../../../utils/Colors.dart';
 import '../../../utils/app_Styles.dart';
 
-
 class SearchPatientScreen extends StatefulWidget {
   static const String route = "SearchPatientScreen";
-
   const SearchPatientScreen({super.key});
 
   @override
@@ -19,11 +20,66 @@ class SearchPatientScreen extends StatefulWidget {
 
 class _SearchPatientScreenState extends State<SearchPatientScreen> {
   final searchController = TextEditingController();
+  List<Map<String, String>> recentSearches = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecentSearches();
+  }
 
   @override
   void dispose() {
     searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadRecentSearches() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = prefs.getString('recent_patient_searches') ?? '[]';
+      final decoded = jsonDecode(data) as List;
+      setState(() {
+        recentSearches = decoded
+            .map((e) => Map<String, String>.from(e as Map))
+            .toList();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveRecentSearch(UserModel patient) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      setState(() {
+        recentSearches.removeWhere((s) => s['uid'] == patient.uid);
+        recentSearches.insert(0, {
+          'uid': patient.uid,
+          'name': patient.name ?? '',
+          'username': patient.username ?? '',
+          'age': patient.age,
+        });
+        if (recentSearches.length > 5) recentSearches.removeLast();
+      });
+      await prefs.setString(
+          'recent_patient_searches', jsonEncode(recentSearches));
+    } catch (_) {}
+  }
+
+  Future<void> _removeRecentSearch(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      setState(() => recentSearches.removeWhere((s) => s['uid'] == uid));
+      await prefs.setString(
+          'recent_patient_searches', jsonEncode(recentSearches));
+    } catch (_) {}
+  }
+
+  Future<void> _clearRecentSearches() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('recent_patient_searches');
+      setState(() => recentSearches.clear());
+    } catch (_) {}
   }
 
   @override
@@ -36,7 +92,6 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
         backgroundColor: Colors.grey.shade100,
         body: Column(
           children: [
-            // Header
             Container(
               width: double.infinity,
               padding: EdgeInsets.only(
@@ -71,11 +126,22 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                     child: TextField(
                       controller: searchController,
                       onChanged: (value) {
+                        setState(() {});
                         context.read<SearchCubit>().searchPatient(value);
                       },
                       decoration: InputDecoration(
-                        hintText: "Search by username...",
+                        hintText: "ابحث بالاسم أو الـ username...",
                         prefixIcon: Icon(Icons.search, color: Colors.grey),
+                        suffixIcon: searchController.text.isNotEmpty
+                            ? IconButton(
+                          icon: Icon(Icons.clear, color: Colors.grey),
+                          onPressed: () {
+                            searchController.clear();
+                            setState(() {});
+                            context.read<SearchCubit>().searchPatient('');
+                          },
+                        )
+                            : null,
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(vertical: 15),
                       ),
@@ -87,10 +153,28 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
 
             SizedBox(height: height * 0.02),
 
-            // Results
             Expanded(
               child: BlocBuilder<SearchCubit, SearchState>(
                 builder: (context, state) {
+                  if (state is SearchInitial) {
+                    if (recentSearches.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.search,
+                                size: 60, color: Colors.grey.shade300),
+                            SizedBox(height: 16),
+                            Text("ابحث عن مريض بالاسم أو الـ username",
+                                style: AppStyles.w800grey,
+                                textAlign: TextAlign.center),
+                          ],
+                        ),
+                      );
+                    }
+                    return _buildRecentSearches(width);
+                  }
+
                   if (state is SearchLoading) {
                     return Center(child: CircularProgressIndicator());
                   }
@@ -118,11 +202,10 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                           padding: EdgeInsets.symmetric(
                               horizontal: width * 0.05),
                           child: Text(
-                            "Found ${state.patients.length} patients",
-                            style: AppStyles.w800grey,
-                          ),
+                              "وجدنا ${state.patients.length} مريض",
+                              style: AppStyles.w800grey),
                         ),
-                        SizedBox(height: height * 0.01),
+                        SizedBox(height: 8),
                         Expanded(
                           child: ListView.builder(
                             padding: EdgeInsets.symmetric(
@@ -131,16 +214,18 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                             itemBuilder: (context, index) {
                               final patient = state.patients[index];
                               return SearchPatientCard(
-                                name: patient.name,
-                                nameAr: patient.name,
+                                name: patient.name ?? '',
                                 username: patient.username ?? '',
                                 age: patient.age,
-                                onSelect: () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    WritePrescriptionScreen.route,
-                                    arguments: patient,
-                                  );
+                                onSelect: () async {
+                                  await _saveRecentSearch(patient);
+                                  if (context.mounted) {
+                                    Navigator.pushNamed(
+                                      context,
+                                      WritePrescriptionScreen.route,
+                                      arguments: patient,
+                                    );
+                                  }
                                 },
                               );
                             },
@@ -150,18 +235,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                     );
                   }
 
-                  // Initial State
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.search, size: 60, color: Colors.grey),
-                        SizedBox(height: 16),
-                        Text("ابحث عن مريض بالـ username",
-                            style: AppStyles.w800grey),
-                      ],
-                    ),
-                  );
+                  return SizedBox();
                 },
               ),
             ),
@@ -170,83 +244,84 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
       ),
     );
   }
-}
 
-// Search Patient Card
-class SearchPatientCard extends StatelessWidget {
-  final String name;
-  final String nameAr;
-  final String username;
-  final String age;
-  final VoidCallback onSelect;
-
-  const SearchPatientCard({
-    super.key,
-    required this.name,
-    required this.nameAr,
-    required this.username,
-    required this.age,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
+  Widget _buildRecentSearches(double width) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.grey.shade200,
-            child: Icon(Icons.person, color: Colors.grey),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    )),
-                Text(nameAr,
-                    style: TextStyle(color: Colors.grey, fontSize: 13)),
-                Row(
-                  children: [
-                    Text(username,
-                        style: TextStyle(
-                          color: AppColors.blueColor,
-                          fontSize: 12,
-                        )),
-                    SizedBox(width: 8),
-                    Text("Age: $age",
-                        style: TextStyle(color: Colors.grey, fontSize: 12)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.blueColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("عمليات البحث الأخيرة",
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14)),
+              TextButton(
+                onPressed: _clearRecentSearches,
+                child: Text("مسح الكل",
+                    style: TextStyle(color: Colors.red)),
               ),
-            ),
-            onPressed: onSelect,
-            child: Text("Select",
-                style: TextStyle(color: Colors.white)),
+            ],
           ),
-
+          SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: recentSearches.map((search) =>
+                GestureDetector(
+                  onTap: () {
+                    searchController.text = search['username'] ?? '';
+                    setState(() {});
+                    context.read<SearchCubit>()
+                        .searchPatient(search['username'] ?? '');
+                  },
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor:
+                          AppColors.blueColor.withOpacity(0.1),
+                          child: Icon(Icons.person,
+                              color: AppColors.blueColor, size: 14),
+                        ),
+                        SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(search['name'] ?? '',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold)),
+                            Text("@${search['username'] ?? ''}",
+                                style: TextStyle(
+                                    fontSize: 10, color: Colors.grey)),
+                          ],
+                        ),
+                        SizedBox(width: 4),
+                        GestureDetector(
+                          onTap: () =>
+                              _removeRecentSearch(search['uid'] ?? ''),
+                          child: Icon(Icons.close,
+                              size: 14, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                )).toList(),
+          ),
         ],
       ),
     );
   }
-
 }
+

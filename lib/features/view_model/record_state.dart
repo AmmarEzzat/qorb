@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/notification/notification_services.dart';
 import 'package:shafy/features/view_model/record_model.dart';
+import 'package:shafy/helper_function.dart';
 
 abstract class RecordsState {}
 class PrescriptionSuccess extends RecordsState {}
@@ -32,6 +34,8 @@ class RecordsCubit extends Cubit<RecordsState> {
     required String diagnosis,
     required List<Map<String, dynamic>> medicines,
     String? notes,
+    bool isFamilyMember = false,
+    String familyMemberId = '',
   }) async {
     emit(RecordsLoading());
     try {
@@ -44,14 +48,32 @@ class RecordsCubit extends Cubit<RecordsState> {
         'diagnosis': diagnosis,
         'medicines': medicines,
         'notes': notes ?? '',
-        'status': 'pending', // ← المريض لازم يوافق
+        'status': 'pending',
         'date': Timestamp.now(),
+        'isFamilyMember': isFamilyMember,
+        'familyMemberId': familyMemberId,
+        'notificationSent': false, // ← علشان المريض يعرف فيه جديد
       });
+
+      final patientDoc = await _firestore
+          .collection('users')
+          .doc(patientId)
+          .get();
+      final fcmToken = patientDoc.data()?['fcmToken'];
+
+      if (fcmToken != null) {
+        // بعت عبر FCM REST API
+        await sendFCMNotification(
+          token: fcmToken.toString(),
+          title: "💊 وصفة طبية جديدة",
+          body: "Dr. $doctorName أرسل لك وصفة طبية جديدة",
+        );
+      }
+
       emit(PrescriptionSuccess());
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
-
   }
   // جيب records المريض المقبولة
   void getPatientRecords() async {

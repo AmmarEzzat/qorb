@@ -50,7 +50,9 @@ class DialogUtils {
     if (posActionName != null) {
       actions.add(TextButton(
         onPressed: () {
-          Navigator.pop(context);
+          if (Navigator.canPop(context)) {
+            Navigator.pop(context);
+          }
           posAction?.call();
         },
         child: Text(posActionName),
@@ -59,7 +61,9 @@ class DialogUtils {
     if (negActionName != null) {
       actions.add(TextButton(
         onPressed: () {
-          Navigator.pop(context);
+          if (Navigator.canPop(context)) {
+            Navigator.pop(context);
+          }
           negAction?.call();
         },
         child: Text(negActionName),
@@ -67,12 +71,9 @@ class DialogUtils {
     }
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         content: Text(message),
-        title: Text(
-          title ?? "",
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        title: title != null ? Text(title) : null,
         actions: actions,
       ),
     );

@@ -1,4 +1,3 @@
-// record_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class RecordModel {
@@ -12,9 +11,10 @@ class RecordModel {
   final String notes;
   final String status;
   final DateTime date;
+  final List<Map<String, dynamic>> medicines;
+  // ← جديد
   final bool isFamilyMember;
   final String familyMemberId;
-  final List<Map<String, dynamic>> medicines;
 
   RecordModel({
     required this.id,
@@ -27,16 +27,15 @@ class RecordModel {
     required this.notes,
     required this.status,
     required this.date,
-    required this.isFamilyMember,
-    required this.familyMemberId,
     required this.medicines,
+    this.isFamilyMember = false,
+    this.familyMemberId = '',
   });
 
-  factory RecordModel.fromJson(Map<String, dynamic> json, String id) {
+  factory RecordModel.fromJson(
+      Map<String, dynamic> json, String id) {
     return RecordModel(
       id: id,
-      isFamilyMember: json['isFamilyMember'] ?? false,
-      familyMemberId: json['familyMemberId'] ?? '',
       patientId: json['patientId'] ?? '',
       patientName: json['patientName'] ?? '',
       doctorId: json['doctorId'] ?? '',
@@ -46,7 +45,10 @@ class RecordModel {
       notes: json['notes'] ?? '',
       status: json['status'] ?? '',
       date: (json['date'] as Timestamp).toDate(),
-      medicines: List<Map<String, dynamic>>.from(json['medicines'] ?? []),
+      medicines: List<Map<String, dynamic>>.from(
+          json['medicines'] ?? []),
+      isFamilyMember: json['isFamilyMember'] ?? false,
+      familyMemberId: json['familyMemberId'] ?? '',
     );
   }
 
@@ -62,6 +64,8 @@ class RecordModel {
       'status': status,
       'date': Timestamp.fromDate(date),
       'medicines': medicines,
+      'isFamilyMember': isFamilyMember,
+      'familyMemberId': familyMemberId,
     };
   }
 }

@@ -93,11 +93,13 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                             CircleAvatar(
                               radius: 45,
                               backgroundColor: Colors.white,
-                              child: Icon(
-                                Icons.medical_services_outlined,
-                                color: AppColors.blueColor,
-                                size: 40,
-                              ),
+                              backgroundImage: user?.photoUrl != null
+                                  ? NetworkImage(user!.photoUrl!) as ImageProvider
+                                  : null,
+                              child: user?.photoUrl == null
+                                  ? Icon(Icons.medical_services_outlined,
+                                  color: AppColors.blueColor, size: 40)
+                                  : null,
                             ),
                             SizedBox(height: height * 0.015),
                             Text(

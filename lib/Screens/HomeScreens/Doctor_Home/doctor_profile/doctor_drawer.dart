@@ -2,9 +2,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/features/view_model/auth_state.dart';
 import '../../../../utils/Colors.dart';
+import '../../../appointments/doctor_schedule_screen.dart';
 import 'doctor_profile_screen.dart';
 
 // DoctorDrawer
@@ -29,30 +32,43 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
             decoration: BoxDecoration(color: AppColors.blueColor),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: Colors.white,
-                  backgroundImage: user?.photoUrl != null
-                      ? NetworkImage(user!.photoUrl!) as ImageProvider
-                      : null,
-                  child: user?.photoUrl == null
-                      ? Icon(Icons.medical_services_outlined,
-                      color: AppColors.blueColor, size: 35)
-                      : null,
+                BlocBuilder<AuthCubit, AuthState>(
+                  builder: (context, state) {
+                    final user = context.read<AuthCubit>().currentUser;
+                    return CircleAvatar(
+                      radius: 30,
+                      backgroundColor: Colors.white,
+                      backgroundImage: user?.photoUrl != null
+                          ? NetworkImage(user!.photoUrl!) as ImageProvider
+                          : null,
+                      child: user?.photoUrl == null
+                          ? Icon(Icons.medical_services_outlined,
+                          color: AppColors.blueColor, size: 30)
+                          : null,
+                    );
+                  },
                 ),
                 SizedBox(height: 8),
-                Text(
-                    "Dr. ${user?.name ?? ''}",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    )),
-                Text(
-                    user?.specialization ?? '',
-                    style: TextStyle(color: Colors.white70)),
+                BlocBuilder<AuthCubit, AuthState>(
+                  builder: (context, state) {
+                    final user = context.read<AuthCubit>().currentUser;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Dr. ${user?.name ?? ''}",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            )),
+                        Text(user?.specialization ?? '',
+                            style: TextStyle(
+                                color: Colors.white70, fontSize: 12)),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -66,6 +82,27 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
             },
           ),
           Divider(),
+          ListTile(
+            leading: Icon(Icons.calendar_month,
+                color: AppColors.blueColor),
+            title: Text("جدول العمل"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, DoctorScheduleScreen.route);
+            },
+          ),
+
+          ListTile(
+            leading: Icon(Icons.event_note,
+                color: AppColors.blueColor),
+            title: Text("المواعيد"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(
+                  context, DoctorAppointmentsScreen.route);
+            },
+          ),
+
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
             title: Text("Logout / تسجيل الخروج",
