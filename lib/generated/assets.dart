@@ -29,8 +29,8 @@ class $AssetsImagesGen {
   final AssetGenImage iconHealth = const AssetGenImage(
     'assets/images/icon_health.png',
   );
-  final AssetGenImage iconShafy2 = const AssetGenImage(
-    'assets/images/icon_shafy (2).png',
+  final AssetGenImage shafyIcon = const AssetGenImage(
+    'assets/images/shafy_icon.png',
   );
   final AssetGenImage unnamed1Jpg = const AssetGenImage(
     'assets/images/unnamed (1).jpg.jpeg',

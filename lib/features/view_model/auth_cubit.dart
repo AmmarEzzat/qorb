@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/user_model.dart';
+import 'package:shafy/utils/cloudinary_service.dart';
+import 'package:shafy/utils/dialog_utils.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
@@ -79,16 +81,10 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> logout() async {
-    try {
-      currentUser = null;
-
-      await _auth.signOut();
-
-      emit(AuthInitial());
-
-    } catch (e) {
-      emit(AuthError(e.toString()));
-    }
+    DialogUtils.resetLoading();
+    currentUser = null;
+    emit(AuthInitial());
+    await _auth.signOut();
   }
 
   void saveRole(String role) async {
@@ -119,25 +115,31 @@ class AuthCubit extends Cubit<AuthState> {
 
       if (role == 'doctor') {
         data = {
+          'role': 'doctor', // ← تأكد إن role بيتحفظ
           'specialization': specialization,
           'licenseNumber': licenseNumber,
           'isVerified': false,
         };
       } else {
         data = {
+          'role': 'patient', // ← تأكد إن role بيتحفظ
           'username': username,
           'birthDate': Timestamp.fromDate(birthDate!),
         };
       }
 
       await _firestore.collection('users').doc(uid).update(data);
+
+      // ← جيب البيانات وحدث currentUser
+      await getCurrentUser();
+
       emit(ProfileSaved(role));
     } catch (e) {
       emit(AuthError(e.toString()));
     }
   }
 
-  void getCurrentUser() async {
+  Future<void> getCurrentUser() async {
     try {
       final uid = _auth.currentUser!.uid;
       final doc = await _firestore
@@ -155,46 +157,23 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthLoading());
       final uid = _auth.currentUser!.uid;
 
-      // ← compress الصورة قبل الرفع
-      final ref = FirebaseStorage.instance
-          .ref('profiles/$uid/photo.jpg');
+      // ← رفع على Cloudinary بدل Firebase Storage
+      final url = await CloudinaryService.uploadImage(imageFile);
 
-      final metadata = SettableMetadata(
-          contentType: 'image/jpeg');
+      if (url == null) {
+        emit(AuthError('فشل رفع الصورة، حاول مرة أخرى'));
+        return;
+      }
 
-      await ref.putFile(imageFile, metadata);
-      final url = await ref.getDownloadURL();
-
-      // ← حفظ في Firestore
       await _firestore
           .collection('users')
           .doc(uid)
           .update({'photoUrl': url});
 
-      // ← تحديث currentUser
-      if (currentUser != null) {
-        currentUser = UserModel(
-          uid: currentUser!.uid,
-          name: currentUser!.name,
-          email: currentUser!.email,
-          role: currentUser!.role,
-          photoUrl: url, // ← الجديد
-          specialization: currentUser!.specialization,
-          licenseNumber: currentUser!.licenseNumber,
-          summary: currentUser!.summary,
-          isVerified: currentUser!.isVerified,
-          username: currentUser!.username,
-          birthDate: currentUser!.birthDate,
-          phone: currentUser!.phone,
-          clinicAddress: currentUser!.clinicAddress,
-          consultationPrice: currentUser!.consultationPrice,
-          rating: currentUser!.rating,
-          ratingCount: currentUser!.ratingCount,
-        );
-      }
+      currentUser = currentUser?.copyWith(photoUrl: url);
       emit(AuthSuccess(currentUser!.role));
     } catch (e) {
-      emit(AuthError("فشل رفع الصورة: ${e.toString()}"));
+      emit(AuthError('فشل رفع الصورة: ${e.toString()}'));
     }
   }
 
@@ -210,6 +189,9 @@ class AuthCubit extends Cubit<AuthState> {
 
       currentUser = UserModel(
         uid: currentUser!.uid,
+        ratingCount: currentUser!.ratingCount,
+        linkedDoctorId: currentUser!.linkedDoctorId,
+        linkedDoctorName: currentUser!.linkedDoctorName,
         name: currentUser!.name,
         email: currentUser!.email,
         role: currentUser!.role,
@@ -255,6 +237,10 @@ class AuthCubit extends Cubit<AuthState> {
         consultationPrice: price,
         rating: currentUser!.rating,
         ratingCount: currentUser!.ratingCount,
+        linkedDoctorId: currentUser!.linkedDoctorId,
+        linkedDoctorName: currentUser!.linkedDoctorName,
+
+
       );
       emit(AuthSuccess(currentUser!.role));
     } catch (e) {

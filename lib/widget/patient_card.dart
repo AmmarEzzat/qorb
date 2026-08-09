@@ -5,14 +5,16 @@ class PatientCard extends StatelessWidget {
   final String name;
   final String nameAr;
   final String username;
-  final String timeAgo; // ← جديد
-
+  final String timeAgo;
+  final String? patientPhotoUrl;
   const PatientCard({
     super.key,
     required this.name,
     required this.nameAr,
     required this.username,
-    this.timeAgo = "2 hours ago", // ← default value
+   this.patientPhotoUrl,
+
+    this.timeAgo = "2 hours ago",
   });
 
   @override
@@ -28,8 +30,14 @@ class PatientCard extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 25,
-            backgroundColor: Colors.grey.shade200,
-            child: Icon(Icons.person, color: Colors.grey),
+            backgroundColor: Colors.white,
+            backgroundImage: patientPhotoUrl != null
+                ? NetworkImage(patientPhotoUrl!)
+                : null,
+            child: patientPhotoUrl == null
+                ? Icon(Icons.person,
+                color: AppColors.blueColor, size: 25)
+                : null,
           ),
           SizedBox(width: 12),
           // Info

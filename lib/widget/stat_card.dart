@@ -4,38 +4,53 @@ import 'package:flutter/material.dart';
 import '../utils/Colors.dart';
 import '../utils/app_Styles.dart';
 
-class StatCard extends StatelessWidget {
-  String number;
-  String label;
+// lib/widget/stat_card.dart
 
-   StatCard({super.key , required this.number,required this.label});
+class StatCard extends StatelessWidget {
+  final String number;
+  final String label;
+  final IconData? icon;
+  final Color? color;
+
+  const StatCard({
+    super.key,
+    required this.number,
+    required this.label,
+    this.icon,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
-    var height=MediaQuery.of(context).size.height;
-    var width=MediaQuery.of(context).size.width;
-
+    final c = color ?? AppColors.greenColor;
     return Container(
-padding: EdgeInsets.symmetric(vertical: height*0.03 ,horizontal:width*0.05 ),
+      width: 100,
+      padding: EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: AppColors.whiteColor,
-        borderRadius: BorderRadius.circular(12),
-
-
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+              color: c.withOpacity(0.1),
+              blurRadius: 8, offset: Offset(0, 2)),
+        ],
       ),
       child: Column(
-
         children: [
-          Text(number,style: AppStyles.semi16black.copyWith(fontSize: 25),),
-          SizedBox(height:height *0.02,),
-          Text(label,style: TextStyle(color: AppColors.greyColor,fontSize: 15,fontWeight: FontWeight.w800),),
-
-
+          if (icon != null)
+            Icon(icon, color: c, size: 22),
+          SizedBox(height: 4),
+          Text(number,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: c,
+              )),
+          Text(label,
+              style: TextStyle(
+                  color: Colors.grey, fontSize: 11)),
         ],
-
       ),
-
-
     );
   }
 }

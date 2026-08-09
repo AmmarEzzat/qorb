@@ -3,9 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:async';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_details_screen.dart';
-
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_home_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
@@ -13,6 +13,12 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
 import 'package:shafy/Screens/Selected_Role/selected_role_screen.dart';
 import 'package:shafy/Screens/appointments/doctor_schedule_screen.dart';
+import 'package:shafy/Screens/assistant/add_assistant_screen.dart';
+import 'package:shafy/Screens/assistant/assistant_home_screen.dart';
+import 'package:shafy/Screens/assistant/assistant_management_screen.dart';
+import 'package:shafy/Screens/assistant/link_assistant_screen.dart';
+import 'package:shafy/Screens/assistant/terminated_screen.dart';
+import 'package:shafy/Screens/assistant/today_queue_screen.dart';
 import 'package:shafy/Screens/book_appointment_screen.dart';
 import 'package:shafy/Screens/complete_profile/complete_profile_screen.dart';
 import 'package:shafy/Screens/family/manage_family_screen.dart';
@@ -22,22 +28,20 @@ import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart'
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/Screens/notification/notification_services.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/features/rating/rating_cupit.dart';
 import 'package:shafy/features/reminders/reminder_cupit.dart';
 import 'package:shafy/features/view_model/family_cupit.dart';
 import 'package:shafy/features/view_model/medical_profile_state.dart';
-
+import 'package:shafy/features/view_model/prescription_state.dart';
 import 'package:shafy/splash_screen/splash_screen.dart';
-
-
-
-
-
+import 'package:shared_preferences/shared_preferences.dart';
 import 'Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_profile_screen.dart';
 import 'Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
-
 import 'Screens/HomeScreens/Patient_Home/patient_profile/patient_profile_screen.dart';
 import 'Screens/notification/notification_screen.dart';
+import 'Screens/onboarding/onboarding_screen.dart';
+import 'Screens/prescriptions/prescriptionsscreen.dart';
 import 'WritePrescription/WritePrescriptionScreen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'features/auth/Register/register_screen.dart';
@@ -47,129 +51,243 @@ import 'features/view_model/record_state.dart';
 import 'features/view_model/search_cupit.dart';
 import 'firebase_options.dart';
 
+final Completer<void> _firebaseReady = Completer<void>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // اظهر السبلاش فورًا — التهيئة تتم بالتوازي عشان أيقونة النظام متطولش
+  runApp(const MyApp());
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform);
 
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+    );
 
-
-  await NotificationService.init();
-  await FirebaseMessaging.instance.requestPermission();
-  final token = await FirebaseMessaging.instance.getToken();
-  print('FCM Token: $token');
-
-// حفظ الـ token في Firestore
-  if (token != null) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid != null) {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .update({'fcmToken': token});
-    }
+    await NotificationService.initBasicOnly();
+    if (!_firebaseReady.isCompleted) _firebaseReady.complete();
+    _setupBackgroundTasks();
+  } catch (e) {
+    if (!_firebaseReady.isCompleted) _firebaseReady.completeError(e);
   }
+}
+
+void _setupBackgroundTasks() async {
+  // صلاحية الإشعارات المحلية (بتفتح Dialog، تتعمل بعد ما الـ App يبان)
+  try {
+    await NotificationService.requestPermissions()
+        .timeout(const Duration(seconds: 5));
+  } catch (_) {}
+
+  // FCM permission + token
+  try {
+    await FirebaseMessaging.instance
+        .requestPermission()
+        .timeout(const Duration(seconds: 5));
+
+    final token = await FirebaseMessaging.instance
+        .getToken()
+        .timeout(const Duration(seconds: 5));
+
+    print('FCM Token: $token');
+
+    if (token != null) {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .update({'fcmToken': token})
+            .timeout(const Duration(seconds: 5));
+      }
+    }
+  } catch (e) {
+    print('FCM setup skipped (no internet?): $e');
+  }
+
   FirebaseMessaging.onMessage.listen((message) {
     NotificationService.showInstantNotification(
       title: message.notification?.title ?? '',
       body: message.notification?.body ?? '',
     );
   });
-
-  runApp(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (context) => AuthCubit()),
-        BlocProvider(create: (context) => SearchCubit()),
-        BlocProvider(create: (context) => MedicalProfileCubit()),
-        BlocProvider(create: (context) => RecordsCubit()),
-        BlocProvider(create: (context) => FamilyCubit()),
-        BlocProvider(create: (context) => ReminderCubit()),
-        BlocProvider(create: (context) => AppointmentCubit()),
-        BlocProvider(create: (context) => RatingCubit()),
-      ],
-      child: MyApp(),
-    ),
-  );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  bool _splashDone = false;
+  bool _onboardingDone = false;
+  bool _checkingOnboarding = true;
+  @override
+  void initState() {
+    super.initState();
+    _checkOnboarding();
+    _waitForSplash();
+  }
+
+  Future<void> _waitForSplash() async {
+    await Future.wait([
+      Future.delayed(const Duration(seconds: 6)),
+      _firebaseReady.future.catchError((_) {}),
+    ]);
+    if (mounted) setState(() => _splashDone = true);
+  }
+  Future<void> _checkOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    final done = prefs.getBool('onboarding_done') ?? false;
+    setState(() {
+      _onboardingDone = done;
+      _checkingOnboarding = false;
+    });
+  }
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      routes: {
-        LoginScreen.route: (context) => LoginScreen(),
-        DoctorDetailsScreen.route: (context) => DoctorDetailsScreen(),
+    if (!_splashDone || _checkingOnboarding) {
+      return const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: SplashScreen(),
+      );
+    }
 
-        DoctorsListScreen.route: (context) => DoctorsListScreen(),
-        ManageFamilyScreen.route: (context) => ManageFamilyScreen(),
-        RegisterScreen.route: (context) => RegisterScreen(),
-        MedicalProfileSetupScreen.route: (context) => MedicalProfileSetupScreen(),
-        DoctorViewPatientProfileScreen.route: (context) => DoctorViewPatientProfileScreen(),
-        SelectedRoleScreen.route: (context) => SelectedRoleScreen(),
-        DoctorHomeScreen.route: (context) => DoctorHomeScreen(),
-        MedicineReminderScreen.route: (context) => MedicineReminderScreen(),
-        PatientHomeScreen.route: (context) => PatientHomeScreen(),
-        CompleteProfileScreen.route: (context) => CompleteProfileScreen(),
-        SearchPatientScreen.route: (context) => SearchPatientScreen(),
-        ForgetPasswordScreen.route: (context) => ForgetPasswordScreen(),
-        SplashScreen.route: (context) => SplashScreen(),
-        WritePrescriptionScreen.route: (context) => WritePrescriptionScreen(),
-        DoctorScheduleScreen.route: (context) => DoctorScheduleScreen(),
-        BookAppointmentScreen.route: (context) => BookAppointmentScreen(),
-        DoctorAppointmentsScreen.route: (context) => DoctorAppointmentsScreen(),
-        PatientAppointmentsScreen.route: (context) => PatientAppointmentsScreen(),
-        NotificationsScreen.route: (context) => NotificationsScreen(),
-        PatientProfileScreen.route: (context) => PatientProfileScreen(),
-        DoctorProfileScreen.route: (context) => DoctorProfileScreen(),
-        DoctorScheduleScreen.route: (context) => DoctorScheduleScreen(),
-      },
-      onGenerateRoute: (settings) {
-        if (settings.name == MedicalRecordDetailsScreen.route) {
-          return MaterialPageRoute(
-            builder: (context) => MedicalRecordDetailsScreen(),
-            settings: settings,
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: Scaffold(
+                body: Center(child: CircularProgressIndicator())),
           );
         }
-        if (settings.name == WritePrescriptionScreen.route) {
-          return MaterialPageRoute(
-            builder: (context) => WritePrescriptionScreen(),
-            settings: settings,
-          );
-        }
-        return null;
-      },
 
-      home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SplashScreen();
-          }
-          if (snapshot.hasData) {
-            return FutureBuilder(
-              future: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(snapshot.data!.uid)
-                  .get(),
-              builder: (context, userSnapshot) {
-                if (userSnapshot.connectionState == ConnectionState.waiting) {
-                  return const SplashScreen();
-                }
-                final role = userSnapshot.data?.data()?['role'] ?? '';
-                if (role == 'doctor') return const DoctorHomeScreen();
-                if (role == 'patient') return const PatientHomeScreen();
-                return SelectedRoleScreen();
+        final user = snapshot.data;
+
+        return KeyedSubtree(
+          key: ValueKey(user?.uid ?? 'logged_out'),
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => AuthCubit()),
+              BlocProvider(create: (_) => SearchCubit()),
+              BlocProvider(create: (_) => RecordsCubit()),
+              BlocProvider(create: (_) => PrescriptionCubit()),
+              BlocProvider(create: (_) => MedicalProfileCubit()),
+              BlocProvider(create: (_) => FamilyCubit()),
+              BlocProvider(create: (_) => ReminderCubit()),
+              BlocProvider(create: (_) => AppointmentCubit()),
+              BlocProvider(create: (_) => AssistantCubit()),
+              BlocProvider(create: (_) => RatingCubit()),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              routes: {
+                OnboardingScreen.route: (_) => OnboardingScreen(),
+                LoginScreen.route: (_) => LoginScreen(),
+                RegisterScreen.route: (_) => RegisterScreen(),
+                SelectedRoleScreen.route: (_) => SelectedRoleScreen(),
+                DoctorHomeScreen.route: (_) => DoctorHomeScreen(),
+                PatientHomeScreen.route: (_) => PatientHomeScreen(),
+                AssistantHomeScreen.route: (_) => AssistantHomeScreen(),
+                TerminatedScreen.route: (_) => TerminatedScreen(),
+                CompleteProfileScreen.route: (_) => CompleteProfileScreen(),
+                SearchPatientScreen.route: (_) => SearchPatientScreen(),
+                ForgetPasswordScreen.route: (_) => ForgetPasswordScreen(),
+                SplashScreen.route: (_) => SplashScreen(),
+                NotificationsScreen.route: (_) => NotificationsScreen(),
+                PatientProfileScreen.route: (_) => PatientProfileScreen(),
+                DoctorProfileScreen.route: (_) => DoctorProfileScreen(),
+                DoctorScheduleScreen.route: (_) => DoctorScheduleScreen(),
+                MedicalProfileSetupScreen.route: (_) =>
+                    MedicalProfileSetupScreen(),
+                DoctorViewPatientProfileScreen.route: (_) =>
+                    DoctorViewPatientProfileScreen(),
+                ManageFamilyScreen.route: (_) => ManageFamilyScreen(),
+                MedicineReminderScreen.route: (_) => MedicineReminderScreen(),
+                DoctorAppointmentsScreen.route: (_) =>
+                    DoctorAppointmentsScreen(),
+                PatientAppointmentsScreen.route: (_) =>
+                    PatientAppointmentsScreen(),
+                DoctorsListScreen.route: (_) => DoctorsListScreen(),
+                DoctorDetailsScreen.route: (_) => DoctorDetailsScreen(),
+                BookAppointmentScreen.route: (_) => BookAppointmentScreen(),
+                LinkAssistantScreen.route: (_) => LinkAssistantScreen(),
+                AssistantsManagementScreen.route: (_) =>
+                    AssistantsManagementScreen(),
+                AddAssistantScreen.route: (_) => AddAssistantScreen(),
+                TodayQueueScreen.route: (_) => TodayQueueScreen(),
+                PrescriptionsScreen.route: (_) => PrescriptionsScreen(),
               },
-            );
-          }
-          return LoginScreen();
-        },
-      ),
+              onGenerateRoute: (settings) {
+                if (settings.name == MedicalRecordDetailsScreen.route) {
+                  return MaterialPageRoute(
+                    builder: (_) => MedicalRecordDetailsScreen(),
+                    settings: settings,
+                  );
+                }
+                if (settings.name == WritePrescriptionScreen.route) {
+                  return MaterialPageRoute(
+                    builder: (_) => WritePrescriptionScreen(),
+                    settings: settings,
+                  );
+                }
+                return null;
+              },
+              home: user == null
+                  ? _onboardingDone
+                  ? LoginScreen()
+                  : OnboardingScreen() // ← لو أول مرة
+                  : _HomeDecider(uid: user.uid),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HomeDecider extends StatelessWidget {
+  final String uid;
+  const _HomeDecider({required this.uid});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DocumentSnapshot>(
+      future: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
+        }
+
+        final data = snapshot.data?.data()
+        as Map<String, dynamic>?;
+        final role = (data?['role'] ?? '').toString().trim();
+
+
+        switch (role) {
+          case 'doctor':
+            return const DoctorHomeScreen();
+          case 'patient':
+            return const PatientHomeScreen();
+          case 'assistant':
+            return const AssistantHomeScreen();
+          case 'terminated':
+            return const TerminatedScreen();
+          default:
+            return SelectedRoleScreen();
+        }
+      },
     );
   }
 }

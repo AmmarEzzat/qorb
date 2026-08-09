@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shafy/features/medication/medication_adherence_service.dart';
 import 'package:shafy/features/view_model/record_model.dart';
 import '../../../../utils/Colors.dart';
 import '../../../../utils/app_Styles.dart';
+import '../../../../utils/medicine_adherence.dart';
 
 class MedicalRecordDetailsScreen extends StatelessWidget {
   static const String route = "MedicalRecordDetailsScreen";
@@ -50,25 +52,25 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                   margin: EdgeInsets.only(bottom: 16),
                   padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.purple.shade50,
+                    color:AppColors.blackColor,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.purple.shade200),
+                    border: Border.all(color:AppColors.blackColor),
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.family_restroom,
-                          color: Colors.purple, size: 24),
+                          color: AppColors.whiteColor, size: 24),
                       SizedBox(width: 12),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text("هذه الوصفة مكتوبة لـ:",
                               style: TextStyle(
-                                  color: Colors.grey, fontSize: 12)),
+                                  color: AppColors.whiteColor, fontSize: 15)),
                           Text(
                               record.patientName,
                               style: TextStyle(
-                                color: Colors.purple,
+                                color: AppColors.whiteColor,
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               )),
@@ -184,10 +186,12 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final medicine = record.medicines[index];
                         return _buildMedicineItem(
-                          medicine['name'] ?? '',
-                          medicine['dose'] ?? '',
-                          medicine['timing'] ?? '',
-                          medicine['duration'] ?? '',
+                          record: record,
+                          medicineIndex: index,
+                          name: medicine['name'] ?? '',
+                          dose: medicine['dose'] ?? '',
+                          timing: medicine['timing'] ?? '',
+                          duration: medicine['duration'] ?? '',
                         );
                       },
                     ),
@@ -318,8 +322,18 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMedicineItem(
-      String name, String dose, String timing, String duration) {
+  Widget _buildMedicineItem({
+    required RecordModel record,
+    required int medicineIndex,
+    required String name,
+    required String dose,
+    required String timing,
+    required String duration,
+  }) {
+    final timesPerDay =
+        parseTimesPerDay(record.medicines[medicineIndex]);
+    final durationDays = parseDurationDays(duration);
+
     return Container(
       margin: EdgeInsets.only(bottom: 12),
       padding: EdgeInsets.all(12),
@@ -342,14 +356,68 @@ class MedicalRecordDetailsScreen extends StatelessWidget {
                     color: Colors.red, size: 16),
               ),
               SizedBox(width: 8),
-              Text(name,
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(name,
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
             ],
           ),
           SizedBox(height: 8),
           _buildMedicineDetail("Dose:", dose),
           _buildMedicineDetail("Timing:", timing),
           _buildMedicineDetail("Duration:", duration),
+          SizedBox(height: 8),
+          FutureBuilder<Map<String, dynamic>?>(
+            future: MedicationAdherenceService.instance.getLog(
+              patientId: record.patientId,
+              recordId: record.id,
+              medicineIndex: medicineIndex,
+            ),
+            builder: (context, snap) {
+              final totalTaken =
+                  (snap.data?['totalTaken'] as num?)?.toInt() ?? 0;
+              final expected = expectedDosesSoFar(
+                startDate: record.date,
+                durationDays: durationDays,
+                timesPerDay: timesPerDay,
+              );
+              final pct = adherencePercent(
+                totalTaken: totalTaken,
+                expected: expected,
+              );
+              final color = pct >= 80
+                  ? Colors.green
+                  : pct >= 50
+                      ? Colors.orange
+                      : Colors.red;
+
+              return Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.insights, size: 16, color: color),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        "التزام المريض: $pct%  ($totalTaken / $expected جرعة)",
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ),
     );

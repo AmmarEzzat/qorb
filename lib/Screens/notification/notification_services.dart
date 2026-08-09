@@ -7,28 +7,35 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
   FlutterLocalNotificationsPlugin();
 
-  static Future<void> init() async {
-    tz_data.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
+  static Future<void> initBasicOnly() async {
+    try {
+      tz_data.initializeTimeZones();
+      tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
 
-    const AndroidInitializationSettings androidSettings =
-    AndroidInitializationSettings('@mipmap/ic_launcher');
+      const AndroidInitializationSettings androidSettings =
+      AndroidInitializationSettings('@mipmap/ic_launcher');
 
-    const InitializationSettings initSettings =
-    InitializationSettings(android: androidSettings);
+      const InitializationSettings initSettings =
+      InitializationSettings(android: androidSettings);
 
-    await _plugin.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: (NotificationResponse details) {},
-    );
+      await _plugin.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse:
+            (NotificationResponse details) {},
+      );
+    } catch (e) {
+      print('Notification basic init error: $e');
+    }
+  }
 
-    // ← الطريقة الصح بدون generic
-    final AndroidFlutterLocalNotificationsPlugin? androidPlugin =
-    _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+  static Future<void> requestPermissions() async {
+    try {
+      final AndroidFlutterLocalNotificationsPlugin androidImplementation =
+      _plugin.resolvePlatformSpecificImplementation()!;
 
-    if (androidPlugin != null) {
-      await androidPlugin.requestNotificationsPermission();
+      await androidImplementation.requestNotificationsPermission();
+    } catch (e) {
+      print('Notification permission error: $e');
     }
   }
 
@@ -104,11 +111,11 @@ class NotificationService {
   static Future<void> cancelAllNotifications() async {
     await _plugin.cancelAll();
   }
+
   static Future<void> cancelMedicineReminders({
     required String patientId,
     required String medicineName,
   }) async {
-    // امسح من Firestore
     final reminders = await FirebaseFirestore.instance
         .collection('reminders')
         .where('patientId', isEqualTo: patientId)
@@ -116,14 +123,48 @@ class NotificationService {
         .get();
 
     for (var doc in reminders.docs) {
-      // امسح الـ notifications
       final times = List<String>.from(doc.data()['times'] ?? []);
       for (int i = 0; i < times.length; i++) {
         await cancelNotification(
             doc.data()['notificationIds']?[i] ?? 0);
       }
-      // امسح من Firestore
       await doc.reference.delete();
     }
+  }
+
+  static Future<void> scheduleAppointmentReminder({
+    required int id,
+    required String doctorName,
+    required String date,
+    required String time,
+    required DateTime scheduledTime,
+  }) async {
+    final cairo = tz.getLocation('Africa/Cairo');
+    final scheduledTZ = tz.TZDateTime.from(scheduledTime, cairo);
+
+    if (scheduledTZ.isBefore(tz.TZDateTime.now(cairo))) {
+      return;
+    }
+
+    await _plugin.zonedSchedule(
+      id,
+      "⏰ تذكير موعد طبي",
+      "موعدك مع د. $doctorName الساعة $time - باقي ساعة!",
+      scheduledTZ,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'appointment_reminder',
+          'Appointment Reminders',
+          channelDescription: 'Reminders before appointments',
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+      UILocalNotificationDateInterpretation.absoluteTime,
+    );
   }
 }

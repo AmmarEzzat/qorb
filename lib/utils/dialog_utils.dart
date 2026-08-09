@@ -5,36 +5,42 @@ class DialogUtils {
 
   static void showLoading({
     required BuildContext context,
-    required String message,
+    String message = "جاري التحميل...",
   }) {
     if (_isLoadingShowing) return;
     _isLoadingShowing = true;
+
     showDialog(
       barrierDismissible: false,
       context: context,
-      builder: (context) => PopScope(
+      useRootNavigator: true,
+      builder: (_) => PopScope(
         canPop: false,
         child: AlertDialog(
           content: Row(
             children: [
               const CircularProgressIndicator(),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(message),
-              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(message)),
             ],
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      _isLoadingShowing = false;
+    });
   }
 
   static void hideLoading(BuildContext context) {
     if (!_isLoadingShowing) return;
     _isLoadingShowing = false;
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
+    try {
+      Navigator.of(context, rootNavigator: true).pop();
+    } catch (_) {}
+  }
+
+  static void resetLoading() {
+    _isLoadingShowing = false;
   }
 
   static void showMessage({
@@ -46,13 +52,13 @@ class DialogUtils {
     String? negActionName,
     Function? negAction,
   }) {
-    List<Widget> actions = [];
+    final actions = <Widget>[];
     if (posActionName != null) {
       actions.add(TextButton(
         onPressed: () {
-          if (Navigator.canPop(context)) {
-            Navigator.pop(context);
-          }
+          try {
+            Navigator.of(context, rootNavigator: true).pop();
+          } catch (_) {}
           posAction?.call();
         },
         child: Text(posActionName),
@@ -61,19 +67,21 @@ class DialogUtils {
     if (negActionName != null) {
       actions.add(TextButton(
         onPressed: () {
-          if (Navigator.canPop(context)) {
-            Navigator.pop(context);
-          }
+          try {
+            Navigator.of(context, rootNavigator: true).pop();
+          } catch (_) {}
           negAction?.call();
         },
         child: Text(negActionName),
       ));
     }
+
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        content: Text(message),
+      useRootNavigator: true,
+      builder: (_) => AlertDialog(
         title: title != null ? Text(title) : null,
+        content: Text(message),
         actions: actions,
       ),
     );
@@ -86,31 +94,29 @@ class DialogUtils {
   }) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.warning_amber, color: Colors.red),
-            SizedBox(width: 8),
-            Text("تأكيد الحذف"),
-          ],
-        ),
+      useRootNavigator: true,
+      builder: (_) => AlertDialog(
+        title: Row(children: [
+          Icon(Icons.warning_amber, color: Colors.red),
+          SizedBox(width: 8),
+          Text("تأكيد"),
+        ]),
         content: Text(message),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text("إلغاء",
-                style: TextStyle(color: Colors.grey)),
-          ),
+              onPressed: () =>
+                  Navigator.of(context, rootNavigator: true).pop(),
+              child: Text("إلغاء",
+                  style: TextStyle(color: Colors.grey))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red),
-            onPressed: () {
-              Navigator.pop(context);
-              onConfirm();
-            },
-            child: Text("حذف",
-                style: TextStyle(color: Colors.white)),
-          ),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red),
+              onPressed: () {
+                Navigator.of(context, rootNavigator: true).pop();
+                onConfirm();
+              },
+              child: Text("تأكيد",
+                  style: TextStyle(color: Colors.white))),
         ],
       ),
     );

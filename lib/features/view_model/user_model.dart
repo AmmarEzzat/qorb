@@ -17,6 +17,8 @@ class UserModel {
   final bool? isVerified;
   final String? summary;
   final String? phone;
+  final String? linkedDoctorId;   // ← جديد
+  final String? linkedDoctorName;
   final List<String> subSpecializations;
 
   UserModel({
@@ -36,6 +38,8 @@ class UserModel {
     this.isVerified,
     this.summary,
     this.phone,
+    required this.linkedDoctorId,
+    required this.linkedDoctorName,
     this.subSpecializations = const [],
   });
 
@@ -45,6 +49,8 @@ class UserModel {
       name: json['name'],
       email: json['email'],
       role: json['role'] ?? '',
+      linkedDoctorId: json['linkedDoctorId'],
+      linkedDoctorName: json['linkedDoctorName'],
       specialization: json['specialization'],
       username: json['username'],
       photoUrl: json['photoUrl'],
@@ -85,6 +91,8 @@ class UserModel {
       'isVerified': isVerified,
       'summary': summary,
       'phone': phone,
+      'linkedDoctorId': linkedDoctorId,
+      'linkedDoctorName': linkedDoctorName,
       'subSpecializations': subSpecializations,
     };
   }
@@ -106,6 +114,8 @@ class UserModel {
     bool? isVerified,
     String? summary,
     String? phone,
+    String? linkedDoctorId,
+    String? linkedDoctorName,
     List<String>? subSpecializations,
   }) {
     return UserModel(
@@ -125,6 +135,8 @@ class UserModel {
       isVerified: isVerified ?? this.isVerified,
       summary: summary ?? this.summary,
       phone: phone ?? this.phone,
+      linkedDoctorId: linkedDoctorId ?? this.linkedDoctorId,
+      linkedDoctorName: linkedDoctorName ?? this.linkedDoctorName,
       subSpecializations: subSpecializations ?? this.subSpecializations,
     );
   }
@@ -146,5 +158,6 @@ class UserModel {
     if (years == 1) return 'سنة واحدة';
     if (years == 2) return 'سنتان';
     return '$years سنة';
+
   }
 }

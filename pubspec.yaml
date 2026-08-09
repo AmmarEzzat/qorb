@@ -47,10 +47,13 @@ dependencies:
   image_picker: ^1.2.2
   http: ^1.6.0
 flutter_launcher_icons:
+
   android: true
   ios: true
-  image_path: "assets/images/icon_shafy (2).png"
+  image_path: "assets/images/shafy_icon.png"
 dev_dependencies:
+  flutter_launcher_icons: "^0.14.4"
+
   flutter_test:
     sdk: flutter
 

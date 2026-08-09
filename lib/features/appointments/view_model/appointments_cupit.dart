@@ -127,6 +127,8 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   // ← حجز موعد
+// في AppointmentCubit - عدل bookAppointment
+
   Future<void> bookAppointment({
     required String doctorId,
     required String doctorName,
@@ -141,13 +143,16 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       final uid = _auth.currentUser!.uid;
       final userDoc = await _db.collection('users').doc(uid).get();
       final patientName = userDoc.data()?['name'] ?? '';
+      final patientPhotoUrl = userDoc.data()?['photoUrl'];
 
-      await _db.collection('appointments').add({
+      // حفظ الـ Appointment
+      final aptDoc = await _db.collection('appointments').add({
         'doctorId': doctorId,
         'doctorName': doctorName,
         'doctorSpecialization': doctorSpecialization,
         'patientId': uid,
         'patientName': patientName,
+        'patientPhotoUrl': patientPhotoUrl,
         'patientPhone': patientPhone,
         'date': date,
         'time': time,
@@ -156,7 +161,27 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         'createdAt': Timestamp.now(),
       });
 
-      // Local notification
+      // ← لو الموعد النهارده يتحط في الـ Queue تلقائي
+      if (date == _today) {
+        await _syncAppointmentToQueue(
+          doctorId: doctorId,
+          appointmentId: aptDoc.id,
+          patientName: patientName,
+          patientPhone: patientPhone,
+          date: date,
+          time: time,
+        );
+      }
+
+      // ← Schedule تذكير قبل الموعد بساعة
+      await _scheduleAppointmentReminder(
+        patientName: patientName,
+        doctorName: doctorName,
+        date: date,
+        time: time,
+      );
+
+      // Local notification للمريض
       await NotificationService.showInstantNotification(
         title: "✅ تم حجز موعدك",
         body: "موعدك مع Dr. $doctorName في $date الساعة $time",
@@ -167,6 +192,44 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       emit(AppointmentError(e.toString()));
     }
   }
+
+// ← Schedule تذكير قبل الموعد بساعة
+  Future<void> _scheduleAppointmentReminder({
+    required String patientName,
+    required String doctorName,
+    required String date,
+    required String time,
+  }) async {
+    try {
+      final parts = time.split(':');
+      final hour = int.parse(parts[0]);
+      final minute = int.parse(parts[1]);
+      final dateParts = date.split('-');
+      final year = int.parse(dateParts[0]);
+      final month = int.parse(dateParts[1]);
+      final day = int.parse(dateParts[2]);
+
+      // وقت الموعد
+      final appointmentTime = DateTime(
+          year, month, day, hour, minute);
+
+      // ساعة قبل الموعد
+      final reminderTime = appointmentTime.subtract(
+          Duration(hours: 1));
+
+      // لو التذكير في المستقبل
+      if (reminderTime.isAfter(DateTime.now())) {
+        await NotificationService.scheduleAppointmentReminder(
+          id: date.hashCode + time.hashCode,
+          doctorName: doctorName,
+          date: date,
+          time: time,
+          scheduledTime: reminderTime,
+        );
+      }
+    } catch (_) {}
+  }
+
 
   // ← مواعيد الدكتور - بدون orderBy عشان مفيش index
   void getDoctorAppointments() async {
@@ -189,6 +252,25 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         return a.time.compareTo(b.time);
       });
 
+      emit(AppointmentSuccess(appointments));
+    } catch (e) {
+      emit(AppointmentError(e.toString()));
+    }
+  }
+
+  // جيب مواعيد الدكتور للأسيستنت
+  void getDoctorAppointmentsForAssistant(String doctorId) async {
+    emit(AppointmentLoading());
+    try {
+      final result = await _db
+          .collection('appointments')
+          .where('doctorId', isEqualTo: doctorId)
+          .get();
+
+      final appointments = result.docs
+          .map((d) => AppointmentModel.fromJson(d.data(), d.id))
+          .toList();
+      appointments.sort((a, b) => b.date.compareTo(a.date));
       emit(AppointmentSuccess(appointments));
     } catch (e) {
       emit(AppointmentError(e.toString()));
@@ -218,43 +300,141 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
   }
 
-  Future<void> confirmAppointment(String id) async {
+  Future<void> confirmAppointment(String id,
+      {String? doctorId}) async {
     try {
+      final aptDoc =
+          await _db.collection('appointments').doc(id).get();
+      final aptData = aptDoc.data();
+
       await _db.collection('appointments')
           .doc(id).update({'status': 'confirmed'});
-      getDoctorAppointments();
+
+      if (aptData != null) {
+        await _syncAppointmentToQueue(
+          doctorId: aptData['doctorId'] as String,
+          appointmentId: id,
+          patientName: aptData['patientName'] ?? '',
+          patientPhone: aptData['patientPhone'] ?? '',
+          date: aptData['date'] ?? '',
+          time: aptData['time'] ?? '',
+        );
+      }
+
+      _refreshAppointments(doctorId);
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  Future<void> cancelAppointment(String id) async {
+  Future<void> cancelAppointment(String id,
+      {String? doctorId}) async {
     try {
       await _db.collection('appointments')
           .doc(id).update({'status': 'cancelled'});
 
-      // جيب مواعيد المريض أو الدكتور حسب الـ role
-      final uid = _auth.currentUser!.uid;
-      final doc = await _db.collection('users').doc(uid).get();
-      final role = doc.data()?['role'] ?? '';
-      if (role == 'doctor') {
-        getDoctorAppointments();
+      if (doctorId != null) {
+        getDoctorAppointmentsForAssistant(doctorId);
       } else {
-        getPatientAppointments();
+        final uid = _auth.currentUser!.uid;
+        final doc = await _db.collection('users').doc(uid).get();
+        final role = doc.data()?['role'] ?? '';
+        if (role == 'doctor') {
+          getDoctorAppointments();
+        } else {
+          getPatientAppointments();
+        }
       }
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  Future<void> completeAppointment(String id) async {
+  Future<void> completeAppointment(String id,
+      {String? doctorId}) async {
     try {
       await _db.collection('appointments')
           .doc(id).update({'status': 'completed'});
-      getDoctorAppointments();
+      _refreshAppointments(doctorId);
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
+  }
+
+  void _refreshAppointments(String? doctorId) {
+    if (doctorId != null) {
+      getDoctorAppointmentsForAssistant(doctorId);
+    } else {
+      getDoctorAppointments();
+    }
+  }
+
+  String get _today {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}'
+        '-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> deleteAppointment(
+      String appointmentId, {String? doctorId}) async {
+    try {
+      await _db.collection('appointments')
+          .doc(appointmentId).delete();
+
+      if (doctorId != null) {
+        getDoctorAppointmentsForAssistant(doctorId);
+      } else {
+        final uid = _auth.currentUser!.uid;
+        final userDoc = await _db.collection('users').doc(uid).get();
+        final role = userDoc.data()?['role'];
+
+        if (role == 'doctor') {
+          getDoctorAppointments();
+        } else {
+          getPatientAppointments();
+        }
+      }
+    } catch (e) {
+      emit(AppointmentError(e.toString()));
+    }
+  }
+  Future<void> _syncAppointmentToQueue({
+    required String doctorId,
+    required String appointmentId,
+    required String patientName,
+    required String patientPhone,
+    required String date,
+    required String time,
+  }) async {
+    if (date != _today) return;
+
+    final existing = await _db
+        .collection('queue')
+        .where('doctorId', isEqualTo: doctorId)
+        .where('date', isEqualTo: _today)
+        .where('appointmentId', isEqualTo: appointmentId)
+        .get();
+
+    if (existing.docs.isNotEmpty) return;
+
+    final queueDocs = await _db
+        .collection('queue')
+        .where('doctorId', isEqualTo: doctorId)
+        .where('date', isEqualTo: _today)
+        .get();
+
+    await _db.collection('queue').add({
+      'doctorId': doctorId,
+      'date': _today,
+      'patientName': patientName,
+      'patientPhone': patientPhone,
+      'appointmentId': appointmentId,
+      'status': 'waiting',
+      'orderNumber': queueDocs.docs.length + 1,
+      'isManual': false,
+      'time': time,
+      'createdAt': Timestamp.now(),
+    });
   }
 
   String _getDayName(String date) {
@@ -280,4 +460,5 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
     return slots;
   }
+
 }

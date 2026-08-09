@@ -22,7 +22,11 @@ class _PatientAppointmentsScreenState
   @override
   void initState() {
     super.initState();
-    context.read<AppointmentCubit>().getPatientAppointments();
+    Future.microtask(() {
+      if (mounted) {
+        context.read<AppointmentCubit>().getPatientAppointments();
+      }
+    });
   }
 
   @override
@@ -70,22 +74,87 @@ class _PatientAppointmentsScreenState
                 itemCount: state.appointments.length,
                 itemBuilder: (context, index) {
                   final apt = state.appointments[index];
-                  return _buildAppointmentCard(apt);
+                  final canDelete =
+                      apt.status == 'completed' ||
+                          apt.status == 'cancelled';
+
+                  final card = _buildAppointmentCard(apt);
+
+                  if (!canDelete) return card;
+
+                  // ← قابل للحذف لو مكتمل أو ملغي
+                  return Dismissible(
+                    key: Key(apt.id),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: EdgeInsets.only(right: 16),
+                      margin: EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Column(
+                        mainAxisAlignment:
+                        MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.delete, color: Colors.white),
+                          Text("حذف",
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10)),
+                        ],
+                      ),
+                    ),
+                    confirmDismiss: (_) async {
+                      bool confirm = false;
+                      await showDialog(
+                        context: context,
+                        builder: (_) => AlertDialog(
+                          title: Text("حذف الموعد"),
+                          content: Text(
+                              "هل تريد حذف هذا الموعد؟"),
+                          actions: [
+                            TextButton(
+                                onPressed: () {
+                                  confirm = false;
+                                  Navigator.pop(context);
+                                },
+                                child: Text("إلغاء")),
+                            ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.red),
+                                onPressed: () {
+                                  confirm = true;
+                                  Navigator.pop(context);
+                                },
+                                child: Text("حذف",
+                                    style: TextStyle(
+                                        color: Colors.white))),
+                          ],
+                        ),
+                      );
+                      return confirm;
+                    },
+                    onDismissed: (_) {
+                      context.read<AppointmentCubit>()
+                          .deleteAppointment(apt.id);
+                    },
+                    child: card,
+                  );
                 },
               );
             }
             return SizedBox();
           },
         ),
-        floatingActionButton:FloatingActionButton.extended(
-          heroTag: "patient_appointments_fab", // ← ضيف
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: "patient_appointments_fab",
           backgroundColor: AppColors.greenColor,
           onPressed: () async {
             await Navigator.pushNamed(
               context,
               DoctorsListScreen.route,
             );
-
             if (context.mounted) {
               context.read<AppointmentCubit>()
                   .getPatientAppointments();
@@ -94,7 +163,8 @@ class _PatientAppointmentsScreenState
           icon: Icon(Icons.add, color: Colors.white),
           label: Text("حجز موعد جديد",
               style: TextStyle(color: Colors.white)),
-        ),  ),
+        ),
+      ),
     );
   }
 
@@ -178,7 +248,6 @@ class _PatientAppointmentsScreenState
                 style: TextStyle(color: Colors.grey, fontSize: 12)),
           ],
 
-          // Cancel Button لو pending
           if (apt.status == 'pending') ...[
             SizedBox(height: 12),
             SizedBox(
@@ -195,6 +264,23 @@ class _PatientAppointmentsScreenState
                 child: Text("إلغاء الموعد",
                     style: TextStyle(color: Colors.red)),
               ),
+            ),
+          ],
+
+          // ← تلميح إنه قابل للحذف
+          if (apt.status == 'completed' ||
+              apt.status == 'cancelled') ...[
+            SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Icon(Icons.swipe_left,
+                    size: 14, color: Colors.grey.shade400),
+                SizedBox(width: 4),
+                Text("اسحب للحذف",
+                    style: TextStyle(
+                        color: Colors.grey.shade400, fontSize: 11)),
+              ],
             ),
           ],
         ],

@@ -6,6 +6,7 @@ import 'package:shafy/Screens/book_appointment_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/widget/rating_widget.dart';
 
 class DoctorCard extends StatelessWidget {
   final int index;
@@ -14,6 +15,8 @@ class DoctorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    var height = MediaQuery.of(context).size.height;
+    var width = MediaQuery.of(context).size.width;
     return Container(
       margin: EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -21,7 +24,7 @@ class DoctorCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.greenColor,
             blurRadius: 8,
             offset: Offset(0, 2),
           ),
@@ -36,6 +39,7 @@ class DoctorCard extends StatelessWidget {
               children: [
                 // Avatar
                 Container(
+
                   width: 70,
                   height: 70,
                   decoration: BoxDecoration(
@@ -43,21 +47,24 @@ class DoctorCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: doctor.photoUrl != null
+
                       ? ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: Image.network(
                       doctor.photoUrl!,
                       fit: BoxFit.cover,
+
+
                       errorBuilder: (_, __, ___) =>
                           Icon(Icons.medical_services_outlined,
-                              color: AppColors.blueColor, size: 35),
+                              color: AppColors.blueColor, size: 40),
                     ),
                   )
                       : Icon(Icons.medical_services_outlined,
-                      color: AppColors.blueColor, size: 35),
+                      color: AppColors.blueColor, size: 45),
                 ),
 
-                SizedBox(width: 14),
+                SizedBox(width: width*0.05),
 
                 Expanded(
                   child: Column(
@@ -67,7 +74,7 @@ class DoctorCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                                "د. ${doctor.name ?? ''}",
+                                "D. ${doctor.name ?? ''}",
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 15,
@@ -88,7 +95,7 @@ class DoctorCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      SizedBox(height: 6),
+                      SizedBox(height: height*0.01),
                       Container(
                         padding: EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
@@ -105,7 +112,7 @@ class DoctorCard extends StatelessWidget {
                             )),
                       ),
                       if (doctor.summary?.isNotEmpty == true) ...[
-                        SizedBox(height: 6),
+                        SizedBox(height: height*0.01),
                         Text(
                             doctor.summary!.length > 60
                                 ? '${doctor.summary!.substring(0, 60)}...'
@@ -124,7 +131,11 @@ class DoctorCard extends StatelessWidget {
           ),
 
           Divider(height: 1, color: Colors.grey.shade100),
-
+          RatingWidget(
+            doctorId: doctor.uid,
+            interactive: false,
+          ),
+          Divider(height: 1, color: Colors.grey.shade100),
           Padding(
             padding: EdgeInsets.symmetric(
                 horizontal: 16, vertical: 10),
@@ -135,7 +146,7 @@ class DoctorCard extends StatelessWidget {
                   children: [
                     Icon(Icons.badge_outlined,
                         size: 14, color: Colors.grey),
-                    SizedBox(width: 4),
+                    SizedBox(width: width*0.01),
                     Text(
                         doctor.licenseNumber?.isNotEmpty == true
                             ? "نقابة: ${doctor.licenseNumber}"

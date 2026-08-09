@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/medical_profile_state.dart';
@@ -16,20 +17,45 @@ class DoctorViewPatientProfileScreen extends StatefulWidget {
 class _DoctorViewPatientProfileScreenState
     extends State<DoctorViewPatientProfileScreen> {
 
-  bool _loaded = false; // ← منع التكرار
+  bool _loaded = false;
+  String? patientName;
+  String? patientPhotoUrl;
+  bool _loadingPatientInfo = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    print("didChangeDependencies called");
     if (!_loaded) {
       _loaded = true;
 
       final patientId =
       ModalRoute.of(context)!.settings.arguments as String;
-      context.read<MedicalProfileCubit>()
 
+      context.read<MedicalProfileCubit>()
           .getPatientMedicalProfile(patientId);
+
+      // ← جيب بيانات المريض (الاسم والصورة) من users
+      _fetchPatientInfo(patientId);
+    }
+  }
+
+  Future<void> _fetchPatientInfo(String patientId) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(patientId)
+          .get();
+      if (doc.exists && mounted) {
+        setState(() {
+          patientName = doc.data()?['name'];
+          patientPhotoUrl = doc.data()?['photoUrl'];
+          _loadingPatientInfo = false;
+        });
+      } else {
+        if (mounted) setState(() => _loadingPatientInfo = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingPatientInfo = false);
     }
   }
 
@@ -60,6 +86,24 @@ class _DoctorViewPatientProfileScreenState
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    // ← صورة المريض هنا في حالة الخطأ كمان
+                    CircleAvatar(
+                      radius: 45,
+                      backgroundColor: Colors.white,
+                      backgroundImage: patientPhotoUrl != null
+                          ? NetworkImage(patientPhotoUrl!)
+                          : null,
+                      child: patientPhotoUrl == null
+                          ? Icon(Icons.person,
+                          color: AppColors.blueColor, size: 50)
+                          : null,
+                    ),
+                    SizedBox(height: 12),
+                    if (patientName != null)
+                      Text(patientName!,
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 16)),
+                    SizedBox(height: 16),
                     Icon(Icons.medical_information_outlined,
                         size: 60, color: Colors.grey),
                     SizedBox(height: 16),
@@ -78,6 +122,40 @@ class _DoctorViewPatientProfileScreenState
                 padding: EdgeInsets.all(16),
                 child: Column(
                   children: [
+                    // ← Header بصورة واسم المريض
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 45,
+                            backgroundColor: Colors.grey.shade200,
+                            backgroundImage: patientPhotoUrl != null
+                                ? NetworkImage(patientPhotoUrl!)
+                                : null,
+                            child: patientPhotoUrl == null
+                                ? Icon(Icons.person,
+                                color: AppColors.blueColor, size: 50)
+                                : null,
+                          ),
+                          SizedBox(height: 10),
+                          if (patientName != null)
+                            Text(patientName!,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                )),
+                        ],
+                      ),
+                    ),
+
+                    SizedBox(height: 16),
+
                     _buildCard(
                       title: "البيانات الأساسية",
                       icon: Icons.person_outline,

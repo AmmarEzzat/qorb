@@ -217,6 +217,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                                 name: patient.name ?? '',
                                 username: patient.username ?? '',
                                 age: patient.age,
+                                photoUrl: patient.photoUrl,
                                 onSelect: () async {
                                   await _saveRecentSearch(patient);
                                   if (context.mounted) {

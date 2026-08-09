@@ -8,7 +8,7 @@ class AuthSuccess extends AuthState {
   AuthSuccess(this.role);
 }
 
-// ✅ State جديد خاص بحفظ الـ profile
+
 class ProfileSaved extends AuthState {
   final String role;
   ProfileSaved(this.role);

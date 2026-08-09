@@ -211,15 +211,15 @@ class _MedicalProfileSetupScreenState
                   Text("Medical Profile", style: AppStyles.w800white),
                 ],
               ),
-              actions: [
-                if (!_isEditMode)
-                  TextButton(
-                    onPressed: () => Navigator.pushReplacementNamed(
-                        context, PatientHomeScreen.route),
-                    child: Text("تخطي",
-                        style: TextStyle(color: Colors.white70)),
-                  ),
-              ],
+              // actions: [
+              //   if (!_isEditMode)
+              //     TextButton(
+              //       onPressed: () => Navigator.pushReplacementNamed(
+              //           context, PatientHomeScreen.route),
+              //       child: Text("تخطي",
+              //           style: TextStyle(color: Colors.white70)),
+              //     ),
+              // ],
             ),
             body: state is MedicalProfileLoading && !_dataLoaded
                 ? Center(child: CircularProgressIndicator())
@@ -368,6 +368,7 @@ class _MedicalProfileSetupScreenState
                   SizedBox(height: 24),
 
                   CustomElevatedButton(
+                    colorborder: AppColors.whiteColor,
                     text: _isEditMode
                         ? "حفظ التعديلات"
                         : "حفظ الملف الطبي",

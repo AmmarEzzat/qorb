@@ -13,7 +13,6 @@ import '../../../../features/auth/login/login_screen.dart';
 import '../../../../utils/Colors.dart';
 import '../../../notification/notification_screen.dart';
 
-
 class PatientDrawer extends StatefulWidget {
   static const String route = "PatientDrawer";
   const PatientDrawer({super.key});
@@ -44,27 +43,31 @@ class _PatientDrawerState extends State<PatientDrawer> {
                       ? NetworkImage(user!.photoUrl!) as ImageProvider
                       : null,
                   child: user?.photoUrl == null
-                      ? Icon(Icons.person,
-                      color: AppColors.greenColor, size: 35)
+                      ? Icon(
+                          Icons.person,
+                          color: AppColors.greenColor,
+                          size: 35,
+                        )
                       : null,
                 ),
                 SizedBox(height: 8),
                 Text(
-                    user?.name ?? '',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    )),
+                  user?.name ?? '',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
                 Text(
-                    "@${user?.username ?? ''}",
-                    style: TextStyle(color: Colors.white70)),
+                  "@${user?.username ?? ''}",
+                  style: TextStyle(color: Colors.white70),
+                ),
               ],
             ),
           ),
           ListTile(
-            leading: Icon(Icons.person_outline,
-                color: AppColors.greenColor),
+            leading: Icon(Icons.person_outline, color: AppColors.greenColor),
             title: Text("Profile / الملف الشخصي"),
             onTap: () {
               Navigator.pop(context);
@@ -80,39 +83,41 @@ class _PatientDrawerState extends State<PatientDrawer> {
             },
           ),
           ListTile(
-            leading: Icon(Icons.local_hospital_outlined,
-                color: AppColors.greenColor),
+            leading: Icon(
+              Icons.local_hospital_outlined,
+              color: AppColors.greenColor,
+            ),
             title: Text("أطباء شافي"),
-            subtitle: Text("تصفح الأطباء واحجز موعد",
-                style: TextStyle(fontSize: 11)),
+            subtitle: Text(
+              "تصفح الأطباء واحجز موعد",
+              style: TextStyle(fontSize: 11),
+            ),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, DoctorsListScreen.route);
             },
           ),
           ListTile(
-            leading: Icon(Icons.calendar_today,
-                color: AppColors.greenColor),
+            leading: Icon(Icons.calendar_today, color: AppColors.greenColor),
             title: Text("مواعيدي"),
             onTap: () {
               Navigator.pop(context);
-              Navigator.pushNamed(
-                  context, PatientAppointmentsScreen.route);
+              Navigator.pushNamed(context, PatientAppointmentsScreen.route);
             },
           ),
           ListTile(
-            leading: Icon(Icons.medical_information_outlined,
-                color: AppColors.greenColor),
+            leading: Icon(
+              Icons.medical_information_outlined,
+              color: AppColors.greenColor,
+            ),
             title: Text("الملف الطبي"),
             onTap: () {
               Navigator.pop(context);
-              Navigator.pushNamed(
-                  context, MedicalProfileSetupScreen.route);
+              Navigator.pushNamed(context, MedicalProfileSetupScreen.route);
             },
           ),
           ListTile(
-            leading: Icon(Icons.family_restroom,
-                color: AppColors.greenColor),
+            leading: Icon(Icons.family_restroom, color: AppColors.greenColor),
             title: Text("إدارة الأسرة"),
             onTap: () {
               Navigator.pop(context);
@@ -120,8 +125,10 @@ class _PatientDrawerState extends State<PatientDrawer> {
             },
           ),
           ListTile(
-            leading: Icon(Icons.notifications_outlined,
-                color: AppColors.greenColor),
+            leading: Icon(
+              Icons.notifications_outlined,
+              color: AppColors.greenColor,
+            ),
             title: Text("Notifications / الإشعارات"),
             onTap: () {
               Navigator.pop(context);
@@ -131,14 +138,19 @@ class _PatientDrawerState extends State<PatientDrawer> {
           Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
-            title: Text("Logout / تسجيل الخروج",
-                style: TextStyle(color: Colors.red)),
+            title: Text(
+              "Logout / تسجيل الخروج",
+              style: TextStyle(color: Colors.red),
+            ),
             onTap: () async {
               Navigator.pop(context);
               await context.read<AuthCubit>().logout();
               if (context.mounted) {
                 Navigator.pushNamedAndRemoveUntil(
-                    context, LoginScreen.route, (route) => false);
+                  context,
+                  LoginScreen.route,
+                  (route) => false,
+                );
               }
             },
           ),

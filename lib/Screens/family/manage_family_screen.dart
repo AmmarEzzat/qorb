@@ -465,7 +465,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                         _badge(relations[member.relation] ?? '',
                             AppColors.greenColor),
                         SizedBox(width: 6),
-                        Text("${member.age} سنة",
+                        Text("${member.age} ",
                             style: TextStyle(
                                 color: Colors.grey, fontSize: 12)),
                         SizedBox(width: 6),
@@ -476,6 +476,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                 ),
               ),
               // Edit + Delete
+
               Row(
                 children: [
                   IconButton(
@@ -639,5 +640,10 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
         Divider(height: 16),
       ],
     );
+  }
+  void deleteuser(){
+
+
+
   }
 }

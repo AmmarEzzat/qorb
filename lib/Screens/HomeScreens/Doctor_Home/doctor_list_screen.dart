@@ -1,17 +1,10 @@
-// lib/Screens/doctors/doctors_list_screen.dart
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:http/http.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_card.dart';
-import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/specializations.dart';
-
-import 'doctor_details_screen.dart';
 
 class DoctorsListScreen extends StatefulWidget {
   static const String route = "DoctorsListScreen";
@@ -25,11 +18,9 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   final searchController = TextEditingController();
   List<UserModel> allDoctors = [];
   List<UserModel> filteredDoctors = [];
-  List<String> specializations = [];
   String selectedSpec = "الكل";
   bool isLoading = true;
-  List<String> get categories =>
-      AppSpecializations.byCategory.keys.toList();
+
   @override
   void initState() {
     super.initState();
@@ -45,8 +36,6 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   Future<void> _loadDoctors() async {
     setState(() => isLoading = true);
     try {
-
-
       final result = await FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: 'doctor')
@@ -56,14 +45,12 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
           .toList();
 
-
-
       setState(() {
         allDoctors = doctors;
-        filteredDoctors = doctors;
-
         isLoading = false;
       });
+
+      _filter();
     } catch (e) {
       setState(() => isLoading = false);
     }
@@ -125,11 +112,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                   ),
                   SizedBox(height: 12),
                   Text("أطباء شافي", style: AppStyles.semi20white),
-                  Text("ابحث عن طبيبك",
-                      style: AppStyles.w800white),
+                  Text("ابحث عن طبيبك", style: AppStyles.w800white),
                   SizedBox(height: 12),
-
-                  // Search Bar
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -144,7 +128,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                             color: Colors.grey),
                         suffixIcon: searchController.text.isNotEmpty
                             ? IconButton(
-                            icon: Icon(Icons.clear, color: Colors.grey),
+                            icon: Icon(Icons.clear,
+                                color: Colors.grey),
                             onPressed: () {
                               searchController.clear();
                               _filter();
@@ -160,7 +145,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
               ),
             ),
 
-            // Specialization Filter
+            // Filter
             SizedBox(
               height: 48,
               child: ListView.builder(
@@ -240,7 +225,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.search_off,
-                        size: 60, color: Colors.grey.shade300),
+                        size: 60,
+                        color: Colors.grey.shade300),
                     SizedBox(height: 16),
                     Text("لا يوجد أطباء",
                         style: TextStyle(color: Colors.grey)),
@@ -253,12 +239,12 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                   padding: EdgeInsets.symmetric(
                       horizontal: 16, vertical: 4),
                   itemCount: filteredDoctors.length,
-                  // ← هنا كان الخطأ
-                  // itemBuilder يجب إنه يكون جوا الـ ListView.builder
                   itemBuilder: (context, index) {
                     final doctor = filteredDoctors[index];
-                    return DoctorCard(  doctor: doctor,
-                      index: index,);
+                    return DoctorCard(
+                      doctor: doctor,
+                      index: index,
+                    );
                   },
                 ),
               ),
@@ -269,5 +255,3 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
     );
   }
 }
-
-

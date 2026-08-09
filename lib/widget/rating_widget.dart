@@ -1,14 +1,16 @@
-// lib/widget/rating_widget.dart
 
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shafy/features/rating/rating_cupit.dart';
 
 
 
-class RatingWidget extends StatelessWidget {
+
+class RatingWidget extends StatefulWidget {
   final String doctorId;
-  final bool interactive; // للمريض يقيم
+  final bool interactive;
+
   const RatingWidget({
     super.key,
     required this.doctorId,
@@ -16,99 +18,144 @@ class RatingWidget extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<RatingCubit, RatingState>(
-      builder: (context, state) {
-        double rating = 0;
-        int count = 0;
-        double? myRating;
+  State<RatingWidget> createState() => _RatingWidgetState();
+}
 
-        if (state is RatingLoaded) {
-          rating = state.rating;
-          count = state.count;
-          myRating = state.myRating;
-        }
+class _RatingWidgetState extends State<RatingWidget> {
+  double rating = 0;
+  int count = 0;
+  double? myRating;
+  bool isLoading = true;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            // عرض التقييم
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                    count > 0
-                        ? rating.toStringAsFixed(1)
-                        : "لا يوجد تقييم",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    )),
-                SizedBox(width: 4),
-                ...List.generate(5, (i) => Icon(
-                  i < rating.round()
-                      ? Icons.star
-                      : Icons.star_border,
-                  color: Colors.amber,
-                  size: 16,
-                )),
-                SizedBox(width: 4),
-                if (count > 0)
-                  Text("($count)",
-                      style: TextStyle(
-                          color: Colors.grey, fontSize: 12)),
-              ],
-            ),
-
-            // زرار التقييم للمريض
-            if (interactive) ...[
-              SizedBox(height: 8),
-              GestureDetector(
-                onTap: () => _showRatingDialog(
-                    context, doctorId, myRating),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.amber),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.star, color: Colors.amber, size: 16),
-                      SizedBox(width: 4),
-                      Text(
-                          myRating != null
-                              ? "تقييمك: ${myRating.toStringAsFixed(1)}"
-                              : "قيّم الدكتور",
-                          style: TextStyle(
-                            color: Colors.amber,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          )),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
+  @override
+  void initState() {
+    super.initState();
+    _loadRating();
   }
 
-  void _showRatingDialog(BuildContext context,
-      String doctorId, double? currentRating) {
-    double selectedRating = currentRating ?? 0;
+  Future<void> _loadRating() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
 
+      // جيب تقييم الدكتور
+      final doctorDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.doctorId)
+          .get();
+
+      final r = (doctorDoc.data()?['rating'] ?? 0.0).toDouble();
+      final c = doctorDoc.data()?['ratingCount'] ?? 0;
+
+      // جيب تقييمي
+      double? mine;
+      if (uid != null) {
+        final myDoc = await FirebaseFirestore.instance
+            .collection('ratings')
+            .doc('${widget.doctorId}_$uid')
+            .get();
+        if (myDoc.exists) {
+          mine = (myDoc.data()?['rating'] ?? 0).toDouble();
+        }
+      }
+
+      setState(() {
+        rating = r;
+        count = c;
+        myRating = mine;
+        isLoading = false;
+      });
+    } catch (_) {
+      setState(() => isLoading = false);
+    }
+  }
+
+  Future<void> _submitRating(double newRating) async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final ratingDocId = '${widget.doctorId}_$uid';
+
+      final oldDoc = await FirebaseFirestore.instance
+          .collection('ratings')
+          .doc(ratingDocId)
+          .get();
+
+      // حفظ التقييم
+      await FirebaseFirestore.instance
+          .collection('ratings')
+          .doc(ratingDocId)
+          .set({
+        'doctorId': widget.doctorId,
+        'patientId': uid,
+        'rating': newRating,
+        'createdAt': Timestamp.now(),
+      });
+
+      // تحديث الـ average
+      final doctorDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.doctorId)
+          .get();
+
+      final currentRating =
+      (doctorDoc.data()?['rating'] ?? 0.0).toDouble();
+      final currentCount =
+          doctorDoc.data()?['ratingCount'] ?? 0;
+
+      double newAvg;
+      int newCount;
+
+      if (oldDoc.exists) {
+        final oldRating =
+        (oldDoc.data()?['rating'] ?? 0).toDouble();
+        final total =
+            (currentRating * currentCount) - oldRating + newRating;
+        newCount = currentCount;
+        newAvg = total / newCount;
+      } else {
+        final total =
+            (currentRating * currentCount) + newRating;
+        newCount = currentCount + 1;
+        newAvg = total / newCount;
+      }
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.doctorId)
+          .update({
+        'rating': double.parse(newAvg.toStringAsFixed(1)),
+        'ratingCount': newCount,
+      });
+
+      setState(() {
+        myRating = newRating;
+        rating = double.parse(newAvg.toStringAsFixed(1));
+        count = newCount;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+                content: Text("✅ تم إرسال تقييمك"),
+                backgroundColor: Colors.green));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+                content: Text("حدث خطأ، حاول مرة أخرى"),
+                backgroundColor: Colors.red));
+      }
+    }
+  }
+
+  void _showRatingDialog() {
+    double selected = myRating ?? 0;
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: Text("تقييم الطبيب",
-              textAlign: TextAlign.right),
+              textAlign: TextAlign.center),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -120,29 +167,30 @@ class RatingWidget extends StatelessWidget {
                 children: List.generate(5, (i) =>
                     GestureDetector(
                       onTap: () =>
-                          setState(() => selectedRating = i + 1.0),
+                          setState(() => selected = i + 1.0),
                       child: Padding(
                         padding: EdgeInsets.all(4),
                         child: Icon(
-                          i < selectedRating
+                          i < selected
                               ? Icons.star
                               : Icons.star_border,
                           color: Colors.amber,
-                          size: 36,
+                          size: 38,
                         ),
                       ),
                     )),
               ),
               SizedBox(height: 8),
               Text(
-                  selectedRating == 0 ? ""
-                      : selectedRating == 1 ? "سيء جداً 😞"
-                      : selectedRating == 2 ? "سيء 😕"
-                      : selectedRating == 3 ? "متوسط 😐"
-                      : selectedRating == 4 ? "جيد 😊"
+                  selected == 0 ? ""
+                      : selected == 1 ? "سيء جداً 😞"
+                      : selected == 2 ? "سيء 😕"
+                      : selected == 3 ? "متوسط 😐"
+                      : selected == 4 ? "جيد 😊"
                       : "ممتاز 🌟",
                   style: TextStyle(
                     color: Colors.amber,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                   )),
             ],
@@ -150,25 +198,88 @@ class RatingWidget extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text("إلغاء")),
+                child: Text("إلغاء",
+                    style: TextStyle(color: Colors.grey))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amber),
-              onPressed: selectedRating == 0
-                  ? null
-                  : () {
-                context.read<RatingCubit>().rateDoctor(
-                  doctorId: doctorId,
-                  rating: selectedRating,
-                );
-                Navigator.pop(context);
-              },
-              child: Text("إرسال التقييم",
-                  style: TextStyle(color: Colors.white)),
-            ),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber),
+                onPressed: selected == 0 ? null : () {
+                  Navigator.pop(context);
+                  _submitRating(selected);
+                },
+                child: Text("إرسال",
+                    style: TextStyle(color: Colors.white))),
           ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return SizedBox(
+        height: 20,
+        width: 20,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Stars Display
+        Row(
+          children: [
+            ...List.generate(5, (i) => Icon(
+                i < rating.round()
+                    ? Icons.star : Icons.star_border,
+                color: Colors.amber, size: 18)),
+            SizedBox(width: 6),
+            Text(
+                count > 0
+                    ? "${rating.toStringAsFixed(1)} ($count تقييم)"
+                    : "لا يوجد تقييمات",
+                style: TextStyle(
+                    color: Colors.grey, fontSize: 12)),
+          ],
+        ),
+
+        // Rate Button
+        if (widget.interactive) ...[
+          SizedBox(height: 8),
+          GestureDetector(
+            onTap: _showRatingDialog,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                  horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: Colors.amber.withOpacity(0.5)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.star_outline,
+                      color: Colors.amber, size: 16),
+                  SizedBox(width: 4),
+                  Text(
+                      myRating != null
+                          ? "تقييمك: ${myRating!.toStringAsFixed(0)} ⭐"
+                          : "قيّم الطبيب",
+                      style: TextStyle(
+                        color: Colors.amber,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      )),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

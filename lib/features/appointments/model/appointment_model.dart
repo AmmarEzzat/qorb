@@ -5,6 +5,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/material.dart';
 class AppointmentModel {
   final String id;
+  final String? patientPhotoUrl;
   final String doctorId;
   final String doctorName;
   final String doctorSpecialization;
@@ -19,6 +20,7 @@ class AppointmentModel {
 
   AppointmentModel({
     required this.id,
+    this.patientPhotoUrl,
     required this.doctorId,
     required this.doctorName,
     required this.doctorSpecialization,
@@ -36,6 +38,7 @@ class AppointmentModel {
     return AppointmentModel(
       id: id,
       doctorId: json['doctorId'] ?? '',
+      patientPhotoUrl: json['patientPhotoUrl'],
       doctorName: json['doctorName'] ?? '',
       doctorSpecialization: json['doctorSpecialization'] ?? '',
       patientId: json['patientId'] ?? '',

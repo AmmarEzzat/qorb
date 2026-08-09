@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/assistant/link_assistant_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
 
@@ -27,7 +28,8 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
 
     return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is AuthSuccess && state.role.isNotEmpty) {
+        if (state is AuthSuccess &&
+            (state.role == 'doctor' || state.role == 'patient')) {
           // ✅ addPostFrameCallback يضمن إن الـ build خلص قبل الـ navigation
           WidgetsBinding.instance.addPostFrameCallback((_) {
             Navigator.pushNamedAndRemoveUntil(
@@ -92,6 +94,61 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
                 },
               ),
 
+              SizedBox(height: height * 0.02),
+              GestureDetector(
+                onTap: () {
+
+                  Navigator.pushNamed(
+                      context, LinkAssistantScreen.route);
+                },
+                child: Container(
+                  margin: EdgeInsets.only(bottom: 16),
+                  padding: EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.purple.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.purple.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(Icons.support_agent_outlined,
+                            color: Colors.purple, size: 30),
+                      ),
+                      SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("أسيستنت / سكرتير",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                )),
+                            Text("Assistant",
+                                style: TextStyle(
+                                  color: Colors.purple,
+                                  fontSize: 13,
+                                )),
+                            SizedBox(height: 4),
+                            Text(
+                                "تمت دعوتك من قِبل طبيب",
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.arrow_forward_ios,
+                          color: Colors.purple, size: 16),
+                    ],
+                  ),
+                ),
+              ),
               SizedBox(height: height * 0.04),
             ],
           ),

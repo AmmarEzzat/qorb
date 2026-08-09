@@ -5,6 +5,7 @@ import '../../features/view_model/auth_cubit.dart';
 import '../../features/view_model/auth_state.dart';
 import '../../Screens/HomeScreens/Doctor_Home/doctor_home_screen.dart';
 import '../../Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
+import '../../Screens/assistant/assistant_home_screen.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
@@ -60,35 +61,65 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   Widget build(BuildContext context) {
     final role = ModalRoute.of(context)!.settings.arguments as String;
     bool isDoctor = role == "doctor";
+    bool isAssistant = role == "assistant";
+
+    if (isAssistant) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          AssistantHomeScreen.route,
+          (route) => false,
+        );
+      });
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     var height = MediaQuery.of(context).size.height;
     var width = MediaQuery.of(context).size.width;
 
-    return BlocListener<AuthCubit, AuthState>(
-      listener: (context, state) {
-        if (state is AuthLoading) {
-          DialogUtils.showLoading(
-            context: context,
-            message: "جاري حفظ البيانات...",
-          );
-        }
-        if (state is ProfileSaved) { // ← ProfileSaved مش AuthSuccess
-          DialogUtils.hideLoading(context);
-          if (state.role == 'doctor') {
-            Navigator.pushReplacementNamed(context, DoctorHomeScreen.route);
-          } else {
-            Navigator.pushReplacementNamed(context, PatientHomeScreen.route);
+    return
+      BlocListener<AuthCubit, AuthState>(
+        listener: (context, state) {
+          // ← أغلق Loading عند أي state غير Loading
+          if (state is! AuthLoading) {
+            DialogUtils.hideLoading(context);
           }
-        }
-        if (state is AuthError) {
-          DialogUtils.hideLoading(context);
-          DialogUtils.showMessage(
-            context: context,
-            message: state.message,
-            title: "خطأ",
-            posActionName: "حسناً",
-          );
-        }
-      },
+
+          if (state is AuthLoading) {
+            DialogUtils.showLoading(
+              context: context,
+              message: "جاري حفظ البيانات...",
+            );
+            return;
+          }
+
+          if (state is ProfileSaved) {
+            // ← Navigation يدوي هنا لأن StreamBuilder مش بيشوف
+            // تغيير الـ role في Firestore تلقائياً
+            if (!context.mounted) return;
+            if (state.role == 'doctor') {
+              Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  DoctorHomeScreen.route,
+                      (r) => false);
+            } else {
+              Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  PatientHomeScreen.route,
+                      (r) => false);
+            }
+          }
+
+          if (state is AuthError) {
+            DialogUtils.showMessage(
+              context: context,
+              message: state.message,
+              title: "خطأ",
+              posActionName: "حسناً",
+            );
+          }
+        },
       child: SafeArea(
         child: Scaffold(
           appBar: AppBar(
@@ -155,6 +186,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     ),
                     SizedBox(height: height * 0.02),
                     CustomTextField(
+                      borderColor: AppColors.greyColor,
                       controller: licenseController,
                       hintText: "e.g. 123456",
                       labelText: "License Number / رقم النقابة",
@@ -167,6 +199,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   // Patient Fields
                   if (!isDoctor) ...[
                     CustomTextField(
+                      borderColor: AppColors.greyColor,
                       controller: usernameController,
                       hintText: "@username",
                       labelText: "Username / اسم المستخدم",
@@ -203,6 +236,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   SizedBox(height: height * 0.04),
 
                   CustomElevatedButton(
+                     colorborder:  AppColors.whiteColor,
                     text: "Continue / متابعة",
                     backgroundColor:
                     isDoctor ? AppColors.blueColor : AppColors.greenColor,

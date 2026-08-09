@@ -5,6 +5,7 @@ class SearchPatientCard extends StatelessWidget {
   final String name;
   final String username;
   final String age;
+  final String? photoUrl;
   final VoidCallback onSelect;
 
   const SearchPatientCard({
@@ -13,6 +14,7 @@ class SearchPatientCard extends StatelessWidget {
     required this.username,
     required this.age,
     required this.onSelect,
+    this.photoUrl,
   });
 
   @override
@@ -31,8 +33,13 @@ class SearchPatientCard extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 25,
-            backgroundColor: AppColors.blueColor.withOpacity(0.1),
-            child: Icon(Icons.person, color: AppColors.blueColor),
+            backgroundColor: Colors.grey.shade200,
+            backgroundImage: photoUrl != null
+                ? NetworkImage(photoUrl!)
+                : null,
+            child: photoUrl == null
+                ? Icon(Icons.person, color: Colors.grey)
+                : null,
           ),
           SizedBox(width: 12),
           Expanded(

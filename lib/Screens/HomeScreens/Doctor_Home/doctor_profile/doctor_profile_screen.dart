@@ -15,8 +15,7 @@ class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
 
   @override
-  State<DoctorProfileScreen> createState() =>
-      _DoctorProfileScreenState();
+  State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
 }
 
 class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
@@ -33,8 +32,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     final user = context.read<AuthCubit>().currentUser;
     summaryController.text = user?.summary ?? '';
     addressController.text = user?.clinicAddress ?? '';
-    priceController.text =
-        user?.consultationPrice?.toStringAsFixed(0) ?? '';
+    priceController.text = user?.consultationPrice?.toStringAsFixed(0) ?? '';
   }
 
   @override
@@ -44,6 +42,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     priceController.dispose();
     super.dispose();
   }
+
 
   Future<void> _pickPhoto() async {
     final picker = ImagePicker();
@@ -55,8 +54,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     if (picked != null) {
       setState(() => _localPhoto = File(picked.path));
       if (context.mounted) {
-        await context.read<AuthCubit>()
-            .uploadProfilePhoto(File(picked.path));
+        // ← نفس الاستدعاء، بس الـ Cubit بقى بيستخدم Cloudinary من جواه
+        await context.read<AuthCubit>().uploadProfilePhoto(File(picked.path));
       }
     }
   }
@@ -97,270 +96,320 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
             body: state is AuthLoading
                 ? Center(child: CircularProgressIndicator())
                 : SingleChildScrollView(
-              child: Column(
-                children: [
-                  // Header
-                  Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    decoration: BoxDecoration(
-                      color: AppColors.blueColor,
-                      borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(30),
-                        bottomRight: Radius.circular(30),
-                      ),
-                    ),
                     child: Column(
                       children: [
-                        // Photo
-                        GestureDetector(
-                          onTap: _pickPhoto,
-                          child: Stack(
-                            children: [
-                              CircleAvatar(
-                                radius: 50,
-                                backgroundColor: Colors.white,
-                                backgroundImage: _localPhoto != null
-                                    ? FileImage(_localPhoto!)
-                                as ImageProvider
-                                    : photoUrl != null
-                                    ? NetworkImage(photoUrl)
-                                as ImageProvider
-                                    : null,
-                                child: _localPhoto == null &&
-                                    photoUrl == null
-                                    ? Icon(
-                                    Icons.medical_services_outlined,
-                                    color: AppColors.blueColor,
-                                    size: 50)
-                                    : null,
-                              ),
-                              Positioned(
-                                bottom: 0, right: 0,
-                                child: Container(
-                                  padding: EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: AppColors.blueColor,
-                                        width: 2),
-                                  ),
-                                  child: Icon(Icons.camera_alt,
-                                      color: AppColors.blueColor,
-                                      size: 14),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        SizedBox(height: height * 0.015),
-                        Text("Dr. ${user?.name ?? ''}",
-                            style: AppStyles.semi20white),
-                        Text("د. ${user?.name ?? ''}",
-                            style: AppStyles.w800white),
-                        SizedBox(height: height * 0.01),
+                        // Header
                         Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 4),
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(vertical: 24),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                              user?.specialization ?? '',
-                              style: TextStyle(
-                                  color: Colors.white, fontSize: 13)),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: height * 0.02),
-
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        // Info Cards
-                        _infoCard(Icons.email_outlined,
-                            "Email", user?.email ?? ''),
-                        _infoCard(
-                            Icons.medical_services_outlined,
-                            "Specialization",
-                            user?.specialization ?? ''),
-                        _infoCard(Icons.badge_outlined,
-                            "License", user?.licenseNumber ?? ''),
-                        _infoCard(Icons.verified_outlined,
-                            "Status",
-                            (user?.isVerified ?? false)
-                                ? "Verified ✅" : "Pending ⏳"),
-
-                        SizedBox(height: 12),
-
-                        // Summary Card
-                        _editableCard(
-                          title: "نبذة عني",
-                          icon: Icons.info_outline,
-                          isEditing: _editingSummary,
-                          onEdit: () => setState(
-                                  () => _editingSummary = true),
-                          onCancel: () => setState(
-                                  () => _editingSummary = false),
-                          onSave: () async {
-                            await context.read<AuthCubit>()
-                                .updateSummary(summaryController.text);
-                            setState(() => _editingSummary = false);
-                          },
-                          displayChild: Text(
-                              user?.summary?.isNotEmpty == true
-                                  ? user!.summary!
-                                  : "اضغط تعديل لإضافة نبذة عنك",
-                              style: TextStyle(
-                                color: user?.summary?.isNotEmpty == true
-                                    ? Colors.black87 : Colors.grey,
-                                fontSize: 13,
-                                height: 1.5,
-                              )),
-                          editChild: TextField(
-                            controller: summaryController,
-                            maxLines: 4,
-                            decoration: InputDecoration(
-                              hintText: "اكتب نبذة عنك...",
-                              border: OutlineInputBorder(
-                                  borderRadius:
-                                  BorderRadius.circular(10)),
+                            color: AppColors.blueColor,
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(30),
+                              bottomRight: Radius.circular(30),
                             ),
                           ),
+                          child: Column(
+                            children: [
+                              // Photo
+                              GestureDetector(
+                                onTap: _pickPhoto,
+                                child: Stack(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 50,
+                                      backgroundColor: Colors.white,
+                                      backgroundImage: _localPhoto != null
+                                          ? FileImage(_localPhoto!)
+                                                as ImageProvider
+                                          : photoUrl != null
+                                          ? NetworkImage(photoUrl)
+                                                as ImageProvider
+                                          : null,
+                                      child:
+                                          _localPhoto == null &&
+                                              photoUrl == null
+                                          ? Icon(
+                                              Icons.medical_services_outlined,
+                                              color: AppColors.blueColor,
+                                              size: 50,
+                                            )
+                                          : null,
+                                    ),
+                                    Positioned(
+                                      bottom: 0,
+                                      right: 0,
+                                      child: Container(
+                                        padding: EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: AppColors.blueColor,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.camera_alt,
+                                          color: AppColors.blueColor,
+                                          size: 14,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              SizedBox(height: height * 0.015),
+                              Text(
+                                "Dr. ${user?.name ?? ''}",
+                                style: AppStyles.semi20white,
+                              ),
+                              Text(
+                                "د. ${user?.name ?? ''}",
+                                style: AppStyles.w800white,
+                              ),
+                              SizedBox(height: height * 0.01),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  user?.specialization ?? '',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
 
-                        SizedBox(height: 12),
+                        SizedBox(height: height * 0.02),
 
-                        // Clinic Card
-                        _editableCard(
-                          title: "العيادة",
-                          icon: Icons.local_hospital_outlined,
-                          isEditing: _editingClinic,
-                          onEdit: () => setState(
-                                  () => _editingClinic = true),
-                          onCancel: () => setState(
-                                  () => _editingClinic = false),
-                          onSave: () async {
-                            await context.read<AuthCubit>()
-                                .updateClinicInfo(
-                              address: addressController.text,
-                              price: double.tryParse(
-                                  priceController.text) ?? 0,
-                            );
-                            setState(() => _editingClinic = false);
-                          },
-                          displayChild: Column(
-                            crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Column(
                             children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.location_on,
-                                      size: 14, color: Colors.grey),
-                                  SizedBox(width: 6),
-                                  Expanded(
-                                      child: Text(
-                                          user?.clinicAddress?.isNotEmpty
-                                              == true
-                                              ? user!.clinicAddress!
-                                              : "لم يتم إضافة العنوان",
+                              // Info Cards
+                              _infoCard(
+                                Icons.email_outlined,
+                                "Email",
+                                user?.email ?? '',
+                              ),
+                              _infoCard(
+                                Icons.medical_services_outlined,
+                                "Specialization",
+                                user?.specialization ?? '',
+                              ),
+                              _infoCard(
+                                Icons.badge_outlined,
+                                "License",
+                                user?.licenseNumber ?? '',
+                              ),
+                              _infoCard(
+                                Icons.verified_outlined,
+                                "Status",
+                                (user?.isVerified ?? false)
+                                    ? "Verified ✅"
+                                    : "Pending ⏳",
+                              ),
+
+                              SizedBox(height: 12),
+
+                              // Summary Card
+                              _editableCard(
+                                title: "نبذة عني",
+                                icon: Icons.info_outline,
+                                isEditing: _editingSummary,
+                                onEdit: () =>
+                                    setState(() => _editingSummary = true),
+                                onCancel: () =>
+                                    setState(() => _editingSummary = false),
+                                onSave: () async {
+                                  await context.read<AuthCubit>().updateSummary(
+                                    summaryController.text,
+                                  );
+                                  setState(() => _editingSummary = false);
+                                },
+                                displayChild: Text(
+                                  user?.summary?.isNotEmpty == true
+                                      ? user!.summary!
+                                      : "اضغط تعديل لإضافة نبذة عنك",
+                                  style: TextStyle(
+                                    color: user?.summary?.isNotEmpty == true
+                                        ? Colors.black87
+                                        : Colors.grey,
+                                    fontSize: 13,
+                                    height: 1.5,
+                                  ),
+                                ),
+                                editChild: TextField(
+                                  controller: summaryController,
+                                  maxLines: 4,
+                                  decoration: InputDecoration(
+                                    hintText: "اكتب نبذة عنك...",
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              SizedBox(height: 12),
+
+                              // Clinic Card
+                              _editableCard(
+                                title: "العيادة",
+                                icon: Icons.local_hospital_outlined,
+                                isEditing: _editingClinic,
+                                onEdit: () =>
+                                    setState(() => _editingClinic = true),
+                                onCancel: () =>
+                                    setState(() => _editingClinic = false),
+                                onSave: () async {
+                                  await context
+                                      .read<AuthCubit>()
+                                      .updateClinicInfo(
+                                        address: addressController.text,
+                                        price:
+                                            double.tryParse(
+                                              priceController.text,
+                                            ) ??
+                                            0,
+                                      );
+                                  setState(() => _editingClinic = false);
+                                },
+                                displayChild: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.location_on,
+                                          size: 14,
+                                          color: Colors.grey,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            user?.clinicAddress?.isNotEmpty ==
+                                                    true
+                                                ? user!.clinicAddress!
+                                                : "لم يتم إضافة العنوان",
+                                            style: TextStyle(
+                                              color:
+                                                  user
+                                                          ?.clinicAddress
+                                                          ?.isNotEmpty ==
+                                                      true
+                                                  ? Colors.black87
+                                                  : Colors.grey,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.payments_outlined,
+                                          size: 14,
+                                          color: Colors.grey,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          user?.consultationPrice != null &&
+                                                  user!.consultationPrice! > 0
+                                              ? "سعر الكشف: "
+                                                    "${user.consultationPrice!.toStringAsFixed(0)} جنيه"
+                                              : "لم يتم تحديد السعر",
                                           style: TextStyle(
-                                            color: user?.clinicAddress
-                                                ?.isNotEmpty == true
-                                                ? Colors.black87
+                                            color:
+                                                user?.consultationPrice !=
+                                                        null &&
+                                                    user!.consultationPrice! > 0
+                                                ? AppColors.greenColor
                                                 : Colors.grey,
                                             fontSize: 13,
-                                          ))),
-                                ],
-                              ),
-                              SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Icon(Icons.payments_outlined,
-                                      size: 14, color: Colors.grey),
-                                  SizedBox(width: 6),
-                                  Text(
-                                      user?.consultationPrice != null &&
-                                          user!.consultationPrice! > 0
-                                          ? "سعر الكشف: "
-                                          "${user.consultationPrice!
-                                          .toStringAsFixed(0)} جنيه"
-                                          : "لم يتم تحديد السعر",
-                                      style: TextStyle(
-                                        color: user?.consultationPrice
-                                            != null &&
-                                            user!.consultationPrice! > 0
-                                            ? AppColors.greenColor
-                                            : Colors.grey,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      )),
-                                ],
-                              ),
-                            ],
-                          ),
-                          editChild: Column(
-                            children: [
-                              TextField(
-                                controller: addressController,
-                                decoration: InputDecoration(
-                                  labelText: "عنوان العيادة",
-                                  hintText:
-                                  "مثال: ١٥ شارع التحرير، الدقي",
-                                  prefixIcon: Icon(
-                                      Icons.location_on_outlined),
-                                  border: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(10)),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                editChild: Column(
+                                  children: [
+                                    TextField(
+                                      controller: addressController,
+                                      decoration: InputDecoration(
+                                        labelText: "عنوان العيادة",
+                                        hintText:
+                                            "مثال: ١٥ شارع التحرير، الدقي",
+                                        prefixIcon: Icon(
+                                          Icons.location_on_outlined,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height: 12),
+                                    TextField(
+                                      controller: priceController,
+                                      keyboardType: TextInputType.number,
+                                      decoration: InputDecoration(
+                                        labelText: "سعر الكشف",
+                                        hintText: "مثال: 300",
+                                        prefixIcon: Icon(
+                                          Icons.payments_outlined,
+                                        ),
+                                        suffixText: "جنيه",
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              SizedBox(height: 12),
-                              TextField(
-                                controller: priceController,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  labelText: "سعر الكشف",
-                                  hintText: "مثال: 300",
-                                  prefixIcon: Icon(
-                                      Icons.payments_outlined),
-                                  suffixText: "جنيه",
-                                  border: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
 
-                        SizedBox(height: height * 0.04),
+                              SizedBox(height: height * 0.04),
 
-                        CustomElevatedButton(
-                          text: "Logout / تسجيل الخروج",
-                          backgroundColor: Colors.red,
+                              CustomElevatedButton(
+                                colorborder: AppColors.whiteColor,
+                                text: "Logout / تسجيل الخروج",
+                                backgroundColor: Colors.red,
                           onbuttonClicked: () async {
                             await context.read<AuthCubit>().logout();
                             if (context.mounted) {
                               Navigator.pushNamedAndRemoveUntil(
                                   context,
                                   LoginScreen.route,
-                                      (route) => false);
+                                  (route) => false);
                             }
                           },
                         ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: height * 0.05),
                       ],
                     ),
                   ),
-                  SizedBox(height: height * 0.05),
-                ],
-              ),
-            ),
           ),
         );
       },
@@ -390,12 +439,11 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: TextStyle(
-                        color: Colors.grey, fontSize: 11)),
-                Text(value,
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(label, style: TextStyle(color: Colors.grey, fontSize: 11)),
+                Text(
+                  value,
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
               ],
             ),
           ),
@@ -431,38 +479,51 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                 children: [
                   Icon(icon, color: AppColors.blueColor, size: 18),
                   SizedBox(width: 8),
-                  Text(title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: AppColors.blueColor,
-                      )),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppColors.blueColor,
+                    ),
+                  ),
                 ],
               ),
               isEditing
                   ? Row(
-                children: [
-                  TextButton(
-                      onPressed: onCancel,
-                      child: Text("إلغاء",
-                          style: TextStyle(color: Colors.grey))),
-                  ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.blueColor,
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        minimumSize: Size(0, 0),
-                      ),
-                      onPressed: onSave,
-                      child: Text("حفظ",
-                          style: TextStyle(
-                              color: Colors.white, fontSize: 12))),
-                ],
-              )
+                      children: [
+                        TextButton(
+                          onPressed: onCancel,
+                          child: Text(
+                            "إلغاء",
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                        ),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.blueColor,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size(0, 0),
+                          ),
+                          onPressed: onSave,
+                          child: Text(
+                            "حفظ",
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    )
                   : IconButton(
-                  onPressed: onEdit,
-                  icon: Icon(Icons.edit_outlined,
-                      color: Colors.grey, size: 18)),
+                      onPressed: onEdit,
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        color: Colors.grey,
+                        size: 18,
+                      ),
+                    ),
             ],
           ),
           SizedBox(height: 8),

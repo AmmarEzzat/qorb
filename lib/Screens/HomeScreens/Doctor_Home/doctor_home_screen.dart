@@ -1,8 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
 import 'package:shafy/Screens/notification/notification_screen.dart';
+import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import '../../../features/view_model/auth_cubit.dart';
@@ -11,6 +14,7 @@ import '../../../utils/Colors.dart';
 import '../../../utils/app_Styles.dart';
 import '../../../widget/patient_card.dart';
 import '../../../widget/stat_card.dart';
+import '../../assistant/today_queue_screen.dart';
 import 'search_patient_screen.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
@@ -27,6 +31,12 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
     super.initState();
     context.read<AuthCubit>().getCurrentUser();
     context.read<RecordsCubit>().getDoctorRecords();
+
+    // تزامن التذكيرات ومواعيد اليوم في الـ Queue
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      context.read<AssistantCubit>().syncTodayAppointmentsToQueue(uid);
+    }
   }
 
   String getTimeAgo(DateTime date) {
@@ -90,16 +100,21 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                       Center(
                         child: Column(
                           children: [
-                            CircleAvatar(
-                              radius: 45,
-                              backgroundColor: Colors.white,
-                              backgroundImage: user?.photoUrl != null
-                                  ? NetworkImage(user!.photoUrl!) as ImageProvider
-                                  : null,
-                              child: user?.photoUrl == null
-                                  ? Icon(Icons.medical_services_outlined,
-                                  color: AppColors.blueColor, size: 40)
-                                  : null,
+                            BlocBuilder<AuthCubit, AuthState>(
+                              builder: (context, state) {
+                                final user = context.read<AuthCubit>().currentUser;
+                                return CircleAvatar(
+                                  radius: 45,
+                                  backgroundColor: Colors.white,
+                                  backgroundImage: user?.photoUrl != null
+                                      ? NetworkImage(user!.photoUrl!)
+                                      : null,
+                                  child: user?.photoUrl == null
+                                      ? Icon(Icons.medical_services_outlined,
+                                      color: AppColors.blueColor, size: 40)
+                                      : null,
+                                );
+                              },
                             ),
                             SizedBox(height: height * 0.015),
                             Text(
@@ -169,12 +184,17 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                   ),
                 ),
 
-                // StatCards
+
+
+// ━━━ StatCards ━━━
                 BlocBuilder<RecordsCubit, RecordsState>(
                   builder: (context, recordState) {
                     final total = recordState is RecordsSuccess
-                        ? recordState.records.length.toString()
-                        : '0';
+                        ? recordState.records.length.toString() : '0';
+
+                    final uid = context.read<AuthCubit>()
+                        .currentUser?.uid ?? '';
+
                     return Transform.translate(
                       offset: Offset(0, -30),
                       child: Padding(
@@ -183,11 +203,116 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            StatCard(number: total, label: "Total"),
-                            StatCard(number: "0", label: "Today"),
-                            StatCard(number: "0", label: "This Week"),
+                            StatCard(
+                              number: total,
+                              label: "روشتات",
+                              icon: Icons.description_outlined,
+                              color: AppColors.blueColor,
+                            ),
+
+                            // Today's Appointments
+                            StreamBuilder<QuerySnapshot>(
+                              stream: FirebaseFirestore.instance
+                                  .collection('appointments')
+                                  .where('doctorId', isEqualTo: uid)
+                                  .where('date', isEqualTo: DateTime.now()
+                                  .toString().substring(0, 10))
+                                  .snapshots(),
+                              builder: (_, snap) {
+                                final count = snap.data?.docs.length ?? 0;
+                                return StatCard(
+                                  number: count.toString(),
+                                  label: "اليوم",
+                                  icon: Icons.today_outlined,
+                                  color: AppColors.greenColor,
+                                );
+                              },
+                            ),
+
+                            // Waiting Queue
+                            StreamBuilder<QuerySnapshot>(
+                              stream: FirebaseFirestore.instance
+                                  .collection('queue')
+                                  .where('doctorId', isEqualTo: uid)
+                                  .where('date', isEqualTo: DateTime.now()
+                                  .toString().substring(0, 10))
+                                  .where('status', isEqualTo: 'waiting')
+                                  .snapshots(),
+                              builder: (_, snap) {
+                                final count = snap.data?.docs.length ?? 0;
+                                return StatCard(
+                                  number: count.toString(),
+                                  label: "انتظار",
+                                  icon: Icons.queue_outlined,
+                                  color: Colors.orange,
+                                );
+                              },
+                            ),
                           ],
                         ),
+                      ),
+                    );
+                  },
+                ),
+
+// ━━━ Queue Status Card ━━━
+                StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('queue')
+                      .where('doctorId', isEqualTo:
+                  context.read<AuthCubit>().currentUser?.uid ?? '')
+                      .where('date', isEqualTo: DateTime.now()
+                      .toString().substring(0, 10))
+                      .where('status', isEqualTo: 'waiting')
+                      .snapshots(),
+                  builder: (_, snap) {
+                    final count = snap.data?.docs.length ?? 0;
+                    if (count == 0) return SizedBox();
+
+                    return Container(
+                      margin: EdgeInsets.symmetric(
+                          horizontal: width * 0.04, vertical: 8),
+                      padding: EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.orange.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.people_outline,
+                              color: Colors.orange, size: 28),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                                "في الانتظار: $count مريض الآن",
+                                style: TextStyle(
+                                  color: Colors.orange.shade700,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                )),
+                          ),
+                          GestureDetector(
+                            onTap: () => Navigator.pushNamed(
+                                context,
+                                TodayQueueScreen.route,
+                                arguments: context
+                                    .read<AuthCubit>().currentUser?.uid ?? ''),
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                  color: Colors.orange,
+                                  borderRadius: BorderRadius.circular(8)),
+                              child: Text("عرض",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  )),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },

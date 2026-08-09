@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/utils/dialog_utils.dart';
 
-
-
-import '../../../Screens/Selected_Role/selected_role_screen.dart';
 import '../../../Screens/forget_password/forget_password_screen.dart';
 import '../../../utils/Colors.dart';
-import '../../../widget/custom_elevated_button.dart';
+
 import '../../../widget/custom_text_field.dart';
 import '../Register/register_screen.dart';
 import 'build_login.dart';
@@ -14,7 +15,7 @@ import 'build_login.dart';
 class LoginScreen extends StatefulWidget {
   static const String route = "LoginScreen";
 
-  // LoginScreen({super.key, this.selectedIndex});
+
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,7 +41,33 @@ class _LoginScreenState extends State<LoginScreen> {
     var height = MediaQuery.of(context).size.height;
     var width = MediaQuery.of(context).size.width;
 
-    return SafeArea(
+    return BlocListener<AuthCubit, AuthState>(
+        listener: (context, state) {
+          if (state is AuthLoading) {
+            DialogUtils.showLoading(
+              context: context,
+              message: "جاري تسجيل الدخول...",
+            );
+          } else {
+            // ← أغلق الـ Loading عند أي state تاني
+            DialogUtils.hideLoading(context);
+          }
+
+          if (state is AuthSuccess) {
+            // StreamBuilder في main.dart هيتكلم عن الـ Navigation
+          }
+
+          if (state is AuthError) {
+            DialogUtils.showMessage(
+              context: context,
+              message: state.message,
+              title: "خطأ",
+              posActionName: "حسناً",
+            );
+          }
+        },
+
+     child:  SafeArea(
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
@@ -107,6 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           vertical: height * 0.02,
                         ),
                         child: CustomTextField(
+
                           borderColor: AppColors.greyColor,
                           controller: emailController,
                           hintText: "Enter your email ",
@@ -142,6 +170,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           labelText: "Password / كلمة المرور",
                           labelStyle: TextStyle(
                             color: AppColors.greyColor,
+
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
@@ -264,6 +293,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 }

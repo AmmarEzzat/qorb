@@ -1,4 +1,4 @@
-
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/family/family_member_profile_sheet.dart';
@@ -12,7 +12,6 @@ import '../utils/app_Styles.dart';
 import '../utils/dialog_utils.dart';
 import '../widget/custom_elevated_button.dart';
 import '../widget/custom_text_field.dart';
-
 import '../Screens/medical_profile/doctor_view_patient_profile.dart';
 
 class WritePrescriptionScreen extends StatefulWidget {
@@ -28,6 +27,14 @@ class _WritePrescriptionScreenState
     extends State<WritePrescriptionScreen> {
   final diagnosisController = TextEditingController();
   final notesController = TextEditingController();
+
+  // ← دول بدل ما نعمل cast لـ UserModel مباشرة من الـ arguments
+  String? selectedPatientId;
+  String? selectedPatientName;
+  UserModel? patient; // ← بيتجاب بـ fetch لو محتاج بيانات إضافية (username, age, photo)
+  bool _initialized = false;
+  bool _loadingPatient = false;
+
   final List<Map<String, TextEditingController>> medicines = [
     {
       'name': TextEditingController(),
@@ -41,17 +48,52 @@ class _WritePrescriptionScreenState
   String? selectedMemberName;
 
   @override
-  void initState() {
-    super.initState();
-    // جيب أفراد أسرة المريض بعد ما الشاشة تفتح
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final patient = ModalRoute.of(context)
-          ?.settings.arguments as UserModel?;
-      if (patient != null) {
-        context.read<FamilyCubit>().getFamilyMembersForPatient(
-            patient.uid);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+
+      // ← الحالة 1: جاي UserModel كامل (من البحث العادي)
+      if (args is UserModel) {
+        patient = args;
+        selectedPatientId = args.uid;
+        selectedPatientName = args.name;
       }
-    });
+      // ← الحالة 2: جاي Map (من appointment مباشرة)
+      else if (args is Map) {
+        selectedPatientId = args['patientId']?.toString();
+        selectedPatientName = args['patientName']?.toString();
+        _fetchPatient(); // ← هات بياناته الكاملة من Firestore
+      }
+
+      // ← جيب أفراد أسرة المريض بعد ما نعرف الـ id
+      if (selectedPatientId != null && selectedPatientId!.isNotEmpty) {
+        context.read<FamilyCubit>()
+            .getFamilyMembersForPatient(selectedPatientId!);
+      }
+    }
+  }
+
+  Future<void> _fetchPatient() async {
+    if (selectedPatientId == null || selectedPatientId!.isEmpty) return;
+    setState(() => _loadingPatient = true);
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(selectedPatientId)
+          .get();
+      if (doc.exists && mounted) {
+        setState(() {
+          patient = UserModel.fromJson(doc.data()!, doc.id);
+          _loadingPatient = false;
+        });
+      } else {
+        if (mounted) setState(() => _loadingPatient = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingPatient = false);
+    }
   }
 
   @override
@@ -75,8 +117,6 @@ class _WritePrescriptionScreenState
     });
   }
 
-
-
   void removeMedicine(int index) {
     setState(() => medicines.removeAt(index));
   }
@@ -96,8 +136,7 @@ class _WritePrescriptionScreenState
 
   @override
   Widget build(BuildContext context) {
-    final patient = ModalRoute.of(context)
-        ?.settings.arguments as UserModel?;
+    // ← شيلنا أي cast هنا، بنعتمد على selectedPatientId/Name و patient (nullable)
     final doctor = context.read<AuthCubit>().currentUser;
     var height = MediaQuery.of(context).size.height;
 
@@ -165,10 +204,14 @@ class _WritePrescriptionScreenState
                             Row(
                               children: [
                                 CircleAvatar(
-                                  radius: 20,
+                                  radius: 30,
                                   backgroundColor: Colors.grey.shade200,
-                                  child: Icon(Icons.person,
-                                      color: Colors.grey),
+                                  backgroundImage: patient?.photoUrl != null
+                                      ? NetworkImage(patient!.photoUrl!)
+                                      : null,
+                                  child: patient?.photoUrl == null
+                                      ? Icon(Icons.person, color: Colors.grey)
+                                      : null,
                                 ),
                                 SizedBox(width: 12),
                                 Expanded(
@@ -176,13 +219,19 @@ class _WritePrescriptionScreenState
                                     crossAxisAlignment:
                                     CrossAxisAlignment.start,
                                     children: [
-                                      Text(patient?.name ?? 'Patient',
+                                      Text(
+                                          _loadingPatient
+                                              ? '...'
+                                              : (selectedPatientName ??
+                                              patient?.name ?? 'Patient'),
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 15,
                                           )),
                                       Text(
-                                          "@${patient?.username ?? ''} • Age: ${patient?.age ?? ''}",
+                                          patient != null
+                                              ? "@${patient?.username ?? ''} • Age: ${patient?.age ?? ''}"
+                                              : "",
                                           style: TextStyle(
                                             color: Colors.grey,
                                             fontSize: 12,
@@ -190,32 +239,32 @@ class _WritePrescriptionScreenState
                                     ],
                                   ),
                                 ),
-                                // زرار الملف الطبي
-                                // في الـ Patient Info Card
-// زرار "الملف الطبي" بيتغير حسب الاختيار
 
                                 TextButton.icon(
                                   onPressed: () {
+                                    if (selectedPatientId == null) return;
                                     if (selectedMemberId == null) {
-                                      // المريض نفسه → ملفه في Firestore
                                       Navigator.pushNamed(
                                         context,
                                         DoctorViewPatientProfileScreen.route,
-                                        arguments: patient?.uid,
+                                        arguments: selectedPatientId,
                                       );
                                     } else {
-                                      // فرد الأسرة → بياناته من الـ FamilyMemberModel
-                                      final familyState = context.read<FamilyCubit>().state;
+                                      final familyState =
+                                          context.read<FamilyCubit>().state;
                                       if (familyState is FamilySuccess) {
                                         final member = familyState.members
-                                            .firstWhere((m) => m.id == selectedMemberId);
+                                            .firstWhere(
+                                                (m) => m.id == selectedMemberId);
                                         showModalBottomSheet(
                                           context: context,
                                           shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.vertical(
+                                              borderRadius:
+                                              BorderRadius.vertical(
                                                   top: Radius.circular(24))),
                                           builder: (_) =>
-                                              FamilyMemberProfileSheet(member: member),
+                                              FamilyMemberProfileSheet(
+                                                  member: member),
                                         );
                                       }
                                     }
@@ -228,7 +277,8 @@ class _WritePrescriptionScreenState
                                           ? "ملف المريض الطبي"
                                           : "ملف ${selectedMemberName ?? ''}",
                                       style: TextStyle(
-                                          color: AppColors.blueColor, fontSize: 11)),
+                                          color: AppColors.blueColor,
+                                          fontSize: 11)),
                                 ),
                               ],
                             ),
@@ -256,7 +306,8 @@ class _WritePrescriptionScreenState
 
                                     // المريض نفسه
                                     _buildSelectableCard(
-                                      name: patient?.name ?? '',
+                                      name: selectedPatientName ??
+                                          patient?.name ?? '',
                                       subtitle: "المريض نفسه",
                                       isSelected: selectedMemberId == null,
                                       onTap: () => setState(() {
@@ -266,7 +317,7 @@ class _WritePrescriptionScreenState
                                     ),
 
                                     // أفراد الأسرة
-                                    if (members.isNotEmpty) ...[
+                                    if (members.isNotEmpty)
                                       ...members.map((member) =>
                                           _buildSelectableCard(
                                             name: member.name,
@@ -278,8 +329,7 @@ class _WritePrescriptionScreenState
                                               selectedMemberId = member.id;
                                               selectedMemberName = member.name;
                                             }),
-                                          )).toList(),
-                                    ],
+                                          )),
                                   ],
                                 );
                               },
@@ -467,6 +517,16 @@ class _WritePrescriptionScreenState
                 child: CustomElevatedButton(
                   text: "إرسال الوصفة للمريض",
                   onbuttonClicked: () {
+                    if (selectedPatientId == null ||
+                        selectedPatientId!.isEmpty) {
+                      DialogUtils.showMessage(
+                        context: context,
+                        message: "تعذر تحديد المريض",
+                        title: "خطأ",
+                        posActionName: "حسناً",
+                      );
+                      return;
+                    }
                     if (diagnosisController.text.isEmpty) {
                       DialogUtils.showMessage(
                         context: context,
@@ -485,13 +545,13 @@ class _WritePrescriptionScreenState
                     }).toList();
 
                     context.read<RecordsCubit>().savePrescription(
-                      patientId: patient!.uid,
+                      patientId: selectedPatientId!,
                       patientName: selectedMemberId != null
-                          ? selectedMemberName ?? ''
-                          : patient?.name ?? '',
+                          ? (selectedMemberName ?? '')
+                          : (selectedPatientName ?? patient?.name ?? ''),
                       doctorId: doctor!.uid,
-                      doctorName: doctor?.name ?? '',
-                      doctorSpecialization: doctor?.specialization ?? '',
+                      doctorName: doctor.name ?? '',
+                      doctorSpecialization: doctor.specialization ?? '',
                       diagnosis: diagnosisController.text,
                       medicines: medicinesList,
                       notes: notesController.text,

@@ -44,8 +44,7 @@ class BuildLoginButton extends StatelessWidget {
         text: 'Login / تسجيل الدخول',
         colorborder: AppColors.whiteColor,
         onbuttonClicked: () {
-          if (emailController.text.isEmpty ||
-              passwordController.text.isEmpty) {
+          if (emailController.text.isEmpty || passwordController.text.isEmpty) {
             DialogUtils.showMessage(
               context: context,
               message: "من فضلك ادخل البيانات",

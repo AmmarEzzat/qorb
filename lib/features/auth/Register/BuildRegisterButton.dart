@@ -25,24 +25,27 @@ class BuildRegisterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
+        if (state is! AuthLoading) {
+          DialogUtils.hideLoading(context);
+        }
         if (state is AuthLoading) {
           DialogUtils.showLoading(
             context: context,
             message: "جاري إنشاء الحساب...",
           );
+          return;
         }
         if (state is AuthSuccess) {
-          DialogUtils.hideLoading(context);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            Navigator.pushNamedAndRemoveUntil(
+          // ← روح لـ SelectedRoleScreen بس من غير pushNamedAndRemoveUntil
+          // عشان StreamBuilder في main ميتعارضش
+          if (context.mounted) {
+            Navigator.pushNamed(
               context,
               SelectedRoleScreen.route,
-                  (route) => false,
             );
-          });
+          }
         }
         if (state is AuthError) {
-          DialogUtils.hideLoading(context);
           DialogUtils.showMessage(
             context: context,
             message: state.message,
@@ -71,7 +74,8 @@ class BuildRegisterButton extends StatelessWidget {
               );
               return;
             }
-            if (passwordController.text != confirmPasswordController.text) {
+            if (passwordController.text !=
+                confirmPasswordController.text) {
               DialogUtils.showMessage(
                 context: context,
                 message: "كلمة المرور مش متطابقة",
@@ -81,9 +85,9 @@ class BuildRegisterButton extends StatelessWidget {
               return;
             }
             context.read<AuthCubit>().register(
-              emailController.text,
-              passwordController.text,
-              nameController.text,
+              emailController.text.trim(),
+              passwordController.text.trim(),
+              nameController.text.trim(),
             );
           },
         );

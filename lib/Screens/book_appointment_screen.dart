@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
 
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
@@ -25,6 +26,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   final phoneController = TextEditingController();
   final notesController = TextEditingController();
   bool _initialized = false;
+  bool _bookingDone = false;
   late UserModel doctor;
   late String date;
   late String time;
@@ -83,36 +85,115 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   Widget build(BuildContext context) {
     final user = context.read<AuthCubit>().currentUser;
 
-    return
-      BlocListener<AppointmentCubit, AppointmentState>(
-        listener: (context, state) {
-          if (state is AppointmentLoading) {
-            DialogUtils.showLoading(
-              context: context,
-              message: "جاري حجز الموعد...",
-            );
-          }
-          if (state is AppointmentBooked) {
-            // ← أول حاجة: أغلق الـ Loading
-            DialogUtils.hideLoading(context);
+    return BlocListener<AppointmentCubit, AppointmentState>(
+      listener: (context, state) {
+        // ← لو الحجز خلص مش بنسمع أي states تانية
+        if (_bookingDone) return;
 
-            // ← بعدين بـ delay بسيط اعرض الـ Success
-            Future.delayed(Duration(milliseconds: 300), () {
-              if (context.mounted) {
-                _showSuccessSheet(context);
-              }
-            });
-          }
-          if (state is AppointmentError) {
-            DialogUtils.hideLoading(context);
-            DialogUtils.showMessage(
-              context: context,
-              message: state.message,
-              title: "خطأ",
-              posActionName: "حسناً",
-            );
-          }
-        },
+        if (state is! AppointmentLoading) {
+          DialogUtils.hideLoading(context);
+        }
+
+        if (state is AppointmentLoading) {
+          DialogUtils.showLoading(
+            context: context,
+            message: "جاري حجز الموعد...",
+          );
+          return;
+        }
+
+        if (state is AppointmentBooked) {
+          _bookingDone = true; // ← وقف الـ Listener
+          if (!context.mounted) return;
+
+          showDialog(
+            context: context,
+            useRootNavigator: true,
+            barrierDismissible: false,
+            builder: (dialogContext) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 70, height: 70,
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.check,
+                        color: Colors.white, size: 40),
+                  ),
+                  SizedBox(height: 16),
+                  Text("تم حجزك بنجاح! 🎉",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      )),
+                  SizedBox(height: 8),
+                  Text(
+                    "د. ${doctor.name ?? ''}\n$date - $time",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: Colors.grey, fontSize: 13),
+                  ),
+                  SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(dialogContext,
+                                rootNavigator: true).pop();
+                            if (context.mounted) {
+                              Navigator.of(context)
+                                  .pushNamedAndRemoveUntil(
+                                  PatientHomeScreen.route,
+                                      (r) => false);
+                            }
+                          },
+                          child: Text("الرئيسية"),
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green),
+                          onPressed: () {
+                            Navigator.of(dialogContext,
+                                rootNavigator: true).pop();
+                            if (context.mounted) {
+                              Navigator.of(context)
+                                  .pushNamedAndRemoveUntil(
+                                  PatientAppointmentsScreen.route,
+                                      (r) => false);
+                            }
+                          },
+                          child: Text("مواعيدي",
+                              style: TextStyle(
+                                  color: Colors.white)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (state is AppointmentError) {
+          if (!context.mounted) return;
+          DialogUtils.showMessage(
+            context: context,
+            message: state.message,
+            title: "خطأ",
+            posActionName: "حسناً",
+          );
+        }
+      },
       child: SafeArea(
         child: Scaffold(
           backgroundColor: Colors.grey.shade100,
