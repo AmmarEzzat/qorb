@@ -1,41 +1,52 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz_data;
 
 class NotificationService {
+  static const String _androidNotificationIcon = 'notification_icon';
+
   static final FlutterLocalNotificationsPlugin _plugin =
   FlutterLocalNotificationsPlugin();
 
+  static bool _initialized = false;
+
   static Future<void> initBasicOnly() async {
+    if (kIsWeb || _initialized) return;
+
     try {
       tz_data.initializeTimeZones();
       tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
 
       const AndroidInitializationSettings androidSettings =
-      AndroidInitializationSettings('@mipmap/ic_launcher');
+      AndroidInitializationSettings(_androidNotificationIcon);
 
       const InitializationSettings initSettings =
       InitializationSettings(android: androidSettings);
 
       await _plugin.initialize(
         initSettings,
-        onDidReceiveNotificationResponse:
-            (NotificationResponse details) {},
+        onDidReceiveNotificationResponse: (details) {},
       );
+
+      _initialized = true;
     } catch (e) {
-      print('Notification basic init error: $e');
+      print('Notification init error: $e');
     }
   }
 
   static Future<void> requestPermissions() async {
+    if (kIsWeb) return;
     try {
-      final AndroidFlutterLocalNotificationsPlugin androidImplementation =
-      _plugin.resolvePlatformSpecificImplementation()!;
-
-      await androidImplementation.requestNotificationsPermission();
+      final AndroidFlutterLocalNotificationsPlugin? androidPlugin =
+      _plugin
+          .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+      >();
+      await androidPlugin?.requestNotificationsPermission();
     } catch (e) {
-      print('Notification permission error: $e');
+      print('Permission error: $e');
     }
   }
 
@@ -43,23 +54,25 @@ class NotificationService {
     required String title,
     required String body,
   }) async {
-    const AndroidNotificationDetails androidDetails =
-    AndroidNotificationDetails(
-      'prescription_channel',
-      'Prescription Notifications',
-      channelDescription: 'New prescription notifications',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    await _plugin.show(
-      DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title,
-      body,
-      const NotificationDetails(android: androidDetails),
-    );
+    if (kIsWeb || !_initialized) return;
+    try {
+      await _plugin.show(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'prescription_channel',
+            'Prescription Notifications',
+            icon: _androidNotificationIcon,
+            importance: Importance.max,
+            priority: Priority.high,
+          ),
+        ),
+      );
+    } catch (e) {
+      print('Show notification error: $e');
+    }
   }
 
   static Future<void> scheduleDailyNotification({
@@ -69,66 +82,29 @@ class NotificationService {
     required int hour,
     required int minute,
   }) async {
-    const AndroidNotificationDetails androidDetails =
-    AndroidNotificationDetails(
-      'medicine_channel',
-      'Medicine Reminders',
-      channelDescription: 'Daily medicine reminders',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    await _plugin.zonedSchedule(
-      id,
-      '💊 وقت الدواء',
-      '$medicineName - $dose',
-      _nextInstanceOfTime(hour, minute),
-      const NotificationDetails(android: androidDetails),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-      UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
-  }
-
-  static tz.TZDateTime _nextInstanceOfTime(int hour, int minute) {
-    final tz.Location cairo = tz.getLocation('Africa/Cairo');
-    final tz.TZDateTime now = tz.TZDateTime.now(cairo);
-    tz.TZDateTime scheduled = tz.TZDateTime(
-        cairo, now.year, now.month, now.day, hour, minute);
-    if (scheduled.isBefore(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
-    return scheduled;
-  }
-
-  static Future<void> cancelNotification(int id) async {
-    await _plugin.cancel(id);
-  }
-
-  static Future<void> cancelAllNotifications() async {
-    await _plugin.cancelAll();
-  }
-
-  static Future<void> cancelMedicineReminders({
-    required String patientId,
-    required String medicineName,
-  }) async {
-    final reminders = await FirebaseFirestore.instance
-        .collection('reminders')
-        .where('patientId', isEqualTo: patientId)
-        .where('medicineName', isEqualTo: medicineName)
-        .get();
-
-    for (var doc in reminders.docs) {
-      final times = List<String>.from(doc.data()['times'] ?? []);
-      for (int i = 0; i < times.length; i++) {
-        await cancelNotification(
-            doc.data()['notificationIds']?[i] ?? 0);
-      }
-      await doc.reference.delete();
+    if (kIsWeb || !_initialized) return;
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        '💊 وقت الدواء',
+        '$medicineName - $dose',
+        _nextInstanceOfTime(hour, minute),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'medicine_channel',
+            'Medicine Reminders',
+            icon: _androidNotificationIcon,
+            importance: Importance.max,
+            priority: Priority.high,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+        UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (e) {
+      print('Schedule notification error: $e');
     }
   }
 
@@ -139,32 +115,86 @@ class NotificationService {
     required String time,
     required DateTime scheduledTime,
   }) async {
-    final cairo = tz.getLocation('Africa/Cairo');
-    final scheduledTZ = tz.TZDateTime.from(scheduledTime, cairo);
+    if (kIsWeb || !_initialized) return;
+    try {
+      final cairo = tz.getLocation('Africa/Cairo');
+      final scheduledTZ = tz.TZDateTime(
+        cairo,
+        scheduledTime.year,
+        scheduledTime.month,
+        scheduledTime.day,
+        scheduledTime.hour,
+        scheduledTime.minute,
+      );
 
-    if (scheduledTZ.isBefore(tz.TZDateTime.now(cairo))) {
-      return;
-    }
+      if (scheduledTZ.isBefore(tz.TZDateTime.now(cairo))) return;
 
-    await _plugin.zonedSchedule(
-      id,
-      "⏰ تذكير موعد طبي",
-      "موعدك مع د. $doctorName الساعة $time - باقي ساعة!",
-      scheduledTZ,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'appointment_reminder',
-          'Appointment Reminders',
-          channelDescription: 'Reminders before appointments',
-          importance: Importance.max,
-          priority: Priority.high,
-          playSound: true,
-          enableVibration: true,
+      await _plugin.zonedSchedule(
+        id,
+        "⏰ تذكير موعد طبي",
+        "موعدك مع د. $doctorName الساعة $time - باقي ساعة!",
+        scheduledTZ,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'appointment_reminder',
+            'Appointment Reminders',
+            icon: _androidNotificationIcon,
+            importance: Importance.max,
+            priority: Priority.high,
+          ),
         ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-      UILocalNotificationDateInterpretation.absoluteTime,
-    );
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+        UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      print('Schedule appointment reminder error: $e');
+    }
+  }
+
+  static tz.TZDateTime _nextInstanceOfTime(int hour, int minute) {
+    final cairo = tz.getLocation('Africa/Cairo');
+    final now = tz.TZDateTime.now(cairo);
+    tz.TZDateTime scheduled = tz.TZDateTime(
+        cairo, now.year, now.month, now.day, hour, minute);
+    if (scheduled.isBefore(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+    return scheduled;
+  }
+
+  static Future<void> cancelNotification(int id) async {
+    if (kIsWeb || !_initialized) return;
+    try { await _plugin.cancel(id); } catch (_) {}
+  }
+
+  static Future<void> cancelAllNotifications() async {
+    if (kIsWeb || !_initialized) return;
+    try { await _plugin.cancelAll(); } catch (_) {}
+  }
+
+  static Future<void> cancelMedicineReminders({
+    required String patientId,
+    required String medicineName,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      final reminders = await FirebaseFirestore.instance
+          .collection('reminders')
+          .where('patientId', isEqualTo: patientId)
+          .where('medicineName', isEqualTo: medicineName)
+          .get();
+
+      for (var doc in reminders.docs) {
+        final ids = List<dynamic>.from(
+            doc.data()['notificationIds'] ?? []);
+        for (var id in ids) {
+          await cancelNotification(id as int);
+        }
+        await doc.reference.delete();
+      }
+    } catch (e) {
+      print('Cancel reminders error: $e');
+    }
   }
 }

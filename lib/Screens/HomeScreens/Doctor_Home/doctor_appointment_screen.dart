@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import '../../../WritePrescription/WritePrescriptionScreen.dart';
 
@@ -118,7 +120,7 @@ class _DoctorAppointmentsScreenState
                 children: [
                   Icon(Icons.event_note,
                       size: 60, color: Colors.grey.shade300),
-                  SizedBox(height: 16),
+                  AppSpacing.hLG,
                   Text("لا يوجد مواعيد",
                       style: TextStyle(color: Colors.grey)),
                 ],
@@ -153,7 +155,7 @@ class _DoctorAppointmentsScreenState
           children: [
             Icon(Icons.event_busy,
                 size: 60, color: Colors.grey.shade300),
-            SizedBox(height: 16),
+            AppSpacing.hLG,
             Text("لا يوجد مواعيد",
                 style: TextStyle(color: Colors.grey)),
           ],
@@ -162,7 +164,7 @@ class _DoctorAppointmentsScreenState
     }
 
     return ListView.builder(
-      padding: EdgeInsets.all(16),
+      padding: AppSpacing.cardPadding,
       itemCount: appointments.length,
       itemBuilder: (context, index) {
         final apt = appointments[index];
@@ -178,18 +180,18 @@ class _DoctorAppointmentsScreenState
           direction: DismissDirection.endToStart,
           background: Container(
             alignment: Alignment.centerRight,
-            padding: EdgeInsets.only(right: 16),
-            margin: EdgeInsets.only(bottom: 12),
+            padding: EdgeInsets.only(right: AppSizes.spaceLG),
+            margin: AppSpacing.cardMarginBottom,
             decoration: BoxDecoration(
                 color: Colors.red,
-                borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.delete, color: Colors.white),
                 Text("حذف",
                     style: TextStyle(
-                        color: Colors.white, fontSize: 10)),
+                        color: Colors.white, fontSize: AppSizes.xs)),
               ],
             ),
           ),
@@ -233,11 +235,11 @@ class _DoctorAppointmentsScreenState
 
   Widget _buildAppointmentCard(AppointmentModel apt) {
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(16),
+      margin: AppSpacing.cardMarginBottom,
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
         border: Border.all(
             color: apt.statusColor.withOpacity(0.3)),
       ),
@@ -250,39 +252,39 @@ class _DoctorAppointmentsScreenState
               Row(
                 children: [
                   CircleAvatar(
-                    radius: 20,
+                    radius: AppSizes.avatarMD / 2,
                     backgroundColor: Colors.grey.shade200,
                     backgroundImage: apt.patientPhotoUrl != null
                         ? NetworkImage(apt.patientPhotoUrl!)
                         : null,
                     child: apt.patientPhotoUrl == null
                         ? Icon(Icons.person,
-                        color: Colors.grey, size: 20)
+                        color: Colors.grey, size: AppSizes.iconMD)
                         : null,
                   ),
-                  SizedBox(width: 10),
+                  AppSpacing.wMD,
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(apt.patientName,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 15,
+                            fontSize: AppSizes.lg,
                           )),
                       Text("${apt.date} - ${apt.time}",
                           style: TextStyle(
-                              color: Colors.grey, fontSize: 12)),
+                              color: Colors.grey, fontSize: AppSizes.sm)),
                       if (apt.patientPhone.isNotEmpty)
                         Row(
                           children: [
                             Icon(Icons.phone_outlined,
-                                size: 12,
+                                size: AppSizes.xs,
                                 color: AppColors.blueColor),
-                            SizedBox(width: 4),
+                            AppSpacing.wXS,
                             Text(apt.patientPhone,
                                 style: TextStyle(
                                   color: AppColors.blueColor,
-                                  fontSize: 12,
+                                  fontSize: AppSizes.sm,
                                   fontWeight: FontWeight.bold,
                                 )),
                           ],
@@ -293,15 +295,15 @@ class _DoctorAppointmentsScreenState
               ),
               Container(
                 padding: EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 4),
+                    horizontal: AppSizes.spaceSM, vertical: AppSizes.spaceXS),
                 decoration: BoxDecoration(
                   color: apt.statusColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 ),
                 child: Text(apt.statusAr,
                     style: TextStyle(
                       color: apt.statusColor,
-                      fontSize: 11,
+                      fontSize: AppSizes.xs,
                       fontWeight: FontWeight.bold,
                     )),
               ),
@@ -309,28 +311,28 @@ class _DoctorAppointmentsScreenState
           ),
 
           if (apt.notes?.isNotEmpty == true) ...[
-            SizedBox(height: 8),
+            AppSpacing.hSM,
             Container(
-              padding: EdgeInsets.all(8),
+              padding: EdgeInsets.all(AppSizes.spaceSM),
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.notes, size: 14, color: Colors.grey),
-                  SizedBox(width: 6),
+                  Icon(Icons.notes, size: AppSizes.sm, color: Colors.grey),
+                  AppSpacing.wXS,
                   Expanded(
                     child: Text(apt.notes ?? '',
                         style: TextStyle(
-                            color: Colors.grey, fontSize: 12)),
+                            color: Colors.grey, fontSize: AppSizes.sm)),
                   ),
                 ],
               ),
             ),
           ],
 
-          SizedBox(height: 12),
+          AppSpacing.hMD,
 
           if (apt.status == 'pending' && _canManage)
             Row(
@@ -340,7 +342,7 @@ class _DoctorAppointmentsScreenState
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.greenColor,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
@@ -350,13 +352,13 @@ class _DoctorAppointmentsScreenState
                         style: TextStyle(color: Colors.white)),
                   ),
                 ),
-                SizedBox(width: 8),
+                AppSpacing.wSM,
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: Colors.red),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
@@ -377,7 +379,7 @@ class _DoctorAppointmentsScreenState
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blueColor,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
@@ -388,14 +390,14 @@ class _DoctorAppointmentsScreenState
                   ),
                 ),
                 if (_doctorId == null) ...[
-                  SizedBox(width: 8),
+                  AppSpacing.wSM,
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(
                             color: AppColors.greenColor),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
+                            borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                       ),
                       onPressed: () {
                         Navigator.pushNamed(
@@ -408,7 +410,7 @@ class _DoctorAppointmentsScreenState
                         );
                       },
                       icon: Icon(Icons.edit_note,
-                          color: AppColors.greenColor, size: 18),
+                          color: AppColors.greenColor, size: AppSizes.iconSM),
                       label: Text("روشتة",
                           style: TextStyle(
                               color: AppColors.greenColor)),

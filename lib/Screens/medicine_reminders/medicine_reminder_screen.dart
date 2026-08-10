@@ -1,7 +1,11 @@
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/reminders/reminder_cupit.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
@@ -17,6 +21,8 @@ class MedicineReminderScreen extends StatefulWidget {
 
 class _MedicineReminderScreenState
     extends State<MedicineReminderScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
+  bool _allTakenMessageShown = false;
 
   @override
   void initState() {
@@ -24,70 +30,170 @@ class _MedicineReminderScreenState
     context.read<ReminderCubit>().getReminders();
   }
 
+  void _showFinalDoseMessage() {
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.radiusXL)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text("🌙", style: TextStyle(fontSize: 50)),
+            AppSpacing.hLG,
+            Text(
+              l10n.youhavecompletedyourdosesfortoday,
+              style: AppStyles.h3,
+
+              textAlign: TextAlign.center,
+            ),
+            AppSpacing.hSM,
+            Text(
+              "اللهم اشفِه شفاءً لا يُغادر سقماً،\nولا يُبقي ألماً 🤲",
+              style: AppStyles.bodyMD.copyWith(
+                  color: Colors.grey, height: 1.8),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actions: [
+          Center(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.greenColor,
+                minimumSize: Size(AppSizes.w(40), AppSizes.btnSM),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+              ),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text("آمين 🤍",
+                  style: AppStyles.labelMDWhite),
+            ),
+          ),
+          AppSpacing.hSM,
+        ],
+      ),
+    );
+  }
+
   void _showAddManualReminder() {
     final nameController = TextEditingController();
     final doseController = TextEditingController();
     int frequency = 1;
+    int durationDays = 7; // Default
     List<TimeOfDay> times = [TimeOfDay(hour: 8, minute: 0)];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-              top: Radius.circular(24))),
+              top: Radius.circular(AppSizes.radiusXXL))),
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom,
-            left: 16, right: 16, top: 16,
+            left: AppSizes.spaceLG,
+            right: AppSizes.spaceLG,
+            top: AppSizes.spaceLG,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Center(
                   child: Container(
-                    width: 40, height: 4,
+                    width: AppSizes.avatarMD,
+                    height: AppSizes.spaceXS,
                     decoration: BoxDecoration(
                         color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                   ),
                 ),
-                SizedBox(height: 16),
-                Text("إضافة تذكير دواء",
+                AppSpacing.hLG,
+                Text(l10n.addmedicationreminder,
                     style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold)),
-                SizedBox(height: 16),
+                        fontSize: AppSizes.xl, fontWeight: FontWeight.bold)),
+                AppSpacing.hLG,
 
                 TextField(
                   controller: nameController,
+                  textAlign: TextAlign.right,
                   decoration: InputDecoration(
-                    labelText: "اسم الدواء",
-                    prefixIcon: Icon(Icons.medication_outlined),
+                    labelText: l10n.namemedicine,
+                    alignLabelWithHint: true,
+                    prefixIcon:
+                        Icon(Icons.medication_outlined, size: AppSizes.iconMD),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                 ),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
 
                 TextField(
                   controller: doseController,
+                  textAlign: TextAlign.right,
                   decoration: InputDecoration(
-                    labelText: "الجرعة (e.g. 500mg)",
-                    prefixIcon: Icon(Icons.science_outlined),
+                    labelText: l10n.dosageeg500mg,
+                    alignLabelWithHint: true,
+                    prefixIcon:
+                        Icon(Icons.science_outlined, size: AppSizes.iconMD),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                 ),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
+
+                // ← مدة العلاج
+                Text(l10n.durationoftreatmentdays,
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+                AppSpacing.hSM,
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _dayChipSmall("3", 3, durationDays,
+                          (v) => setState(() => durationDays = v)),
+                      _dayChipSmall("5", 5, durationDays,
+                          (v) => setState(() => durationDays = v)),
+                      _dayChipSmall("7", 7, durationDays,
+                          (v) => setState(() => durationDays = v)),
+                      _dayChipSmall("10", 10, durationDays,
+                          (v) => setState(() => durationDays = v)),
+                      _dayChipSmall("30", 30, durationDays,
+                          (v) => setState(() => durationDays = v)),
+                    ],
+                  ),
+                ),
+                AppSpacing.hMD,
 
                 // عدد المرات
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Text("عدد المرات يومياً: ",
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    IconButton(
+                        onPressed: () {
+                          if (frequency < 6) {
+                            setState(() {
+                              frequency++;
+                              times.add(
+                                  TimeOfDay(hour: 8 + (frequency * 4), minute: 0));
+                            });
+                          }
+                        },
+                        icon: Icon(Icons.add_circle_outline,
+                            color: AppColors.greenColor, size: AppSizes.iconMD)),
+                    Text("$frequency",
+                        style: TextStyle(
+                            fontSize: AppSizes.xl, fontWeight: FontWeight.bold)),
                     IconButton(
                         onPressed: () {
                           if (frequency > 1) {
@@ -97,80 +203,98 @@ class _MedicineReminderScreenState
                             });
                           }
                         },
-                        icon: Icon(Icons.remove_circle_outline)),
-                    Text("$frequency",
+                        icon: Icon(Icons.remove_circle_outline,
+                            size: AppSizes.iconMD)),
+                    Text(l10n.numberoftimesperday,
                         style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold)),
-                    IconButton(
-                        onPressed: () {
-                          if (frequency < 6) {
-                            setState(() {
-                              frequency++;
-                              times.add(TimeOfDay(
-                                  hour: 8 + (frequency * 4),
-                                  minute: 0));
-                            });
-                          }
-                        },
-                        icon: Icon(Icons.add_circle_outline,
-                            color: AppColors.greenColor)),
+                            fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
                   ],
                 ),
 
                 // أوقات التذكير
-                ...List.generate(frequency, (i) => ListTile(
-                  leading: Icon(Icons.access_time,
-                      color: AppColors.greenColor),
-                  title: Text("الجرعة ${i + 1}: ${times[i].format(context)}"),
-                  trailing: Icon(Icons.edit, size: 18),
-                  onTap: () async {
-                    final picked = await showTimePicker(
-                      context: context,
-                      initialTime: times[i],
-                    );
-                    if (picked != null) {
-                      setState(() => times[i] = picked);
-                    }
-                  },
-                )),
+                ...List.generate(
+                    frequency,
+                    (i) => ListTile(
+                          trailing: Icon(Icons.access_time,
+                              color: AppColors.greenColor, size: AppSizes.iconSM),
+                          title: Text(
+                              "الجرعة ${i + 1}: ${times[i].format(context)}",
+                              textAlign: TextAlign.right,
+                              style: TextStyle(fontSize: AppSizes.md)),
+                          leading: Icon(Icons.edit, size: AppSizes.iconSM),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: times[i],
+                            );
+                            if (picked != null) {
+                              setState(() => times[i] = picked);
+                            }
+                          },
+                        )),
 
-                SizedBox(height: 16),
+                AppSpacing.hLG,
 
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.greenColor,
-                      padding: EdgeInsets.symmetric(vertical: 14),
+                      padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.radiusMD)),
                     ),
                     onPressed: () {
                       if (nameController.text.isEmpty) return;
 
-                      context.read<ReminderCubit>()
-                          .addManualReminder(
-                        medicineName: nameController.text.trim(),
-                        dose: doseController.text.trim(),
-                        frequency: frequency,
-                        times: times.map((t) =>
-                        '${t.hour}:${t.minute
-                            .toString().padLeft(2, '0')}')
-                            .toList(),
-                      );
+                      context.read<ReminderCubit>().addManualReminder(
+                            medicineName: nameController.text.trim(),
+                            dose: doseController.text.trim(),
+                            frequency: frequency,
+                            durationDays: durationDays,
+                            times: times
+                                .map((t) =>
+                                    '${t.hour}:${t.minute.toString().padLeft(2, '0')}')
+                                .toList(),
+                          );
                       Navigator.pop(context);
                     },
-                    child: Text("حفظ التذكير",
+                    child: Text(l10n.savethereminder,
                         style: TextStyle(
-                            color: Colors.white, fontSize: 16)),
+                            color: Colors.white, fontSize: AppSizes.lg)),
                   ),
                 ),
-                SizedBox(height: 24),
+                AppSpacing.hXX,
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _dayChipSmall(
+      String label, int value, int selected, Function(int) onTap) {
+    final isSelected = selected == value;
+    return GestureDetector(
+      onTap: () => onTap(value),
+      child: Container(
+        margin: EdgeInsets.only(left: AppSizes.spaceXS),
+        padding: EdgeInsets.symmetric(
+            horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.greenColor : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+          border: Border.all(
+              color: isSelected ? AppColors.greenColor : Colors.grey.shade300),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : Colors.grey,
+              fontSize: AppSizes.sm,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            )),
       ),
     );
   }
@@ -186,12 +310,37 @@ class _MedicineReminderScreenState
           centerTitle: true,
           title: Column(
             children: [
-              Text("Medicine Reminders", style: AppStyles.semi20white),
-              Text("تذكيرات الأدوية", style: AppStyles.w800white),
+              Text(l10n.medicineReminders, style: AppStyles.semi20white),
+
             ],
           ),
         ),
-        body: BlocBuilder<ReminderCubit, ReminderState>(
+        body: BlocConsumer<ReminderCubit, ReminderState>(
+          listener: (context, state) {
+            if (state is ReminderSuccess && state.reminders.isNotEmpty) {
+              final now = DateTime.now();
+              final dateKey = "${now.year}-${now.month}-${now.day}";
+              
+              // فلترة التذكيرات النشطة فقط (التي لم تنتهِ مدتها بعد)
+              final activeReminders = state.reminders.where((r) {
+                if (r['endDate'] == null) return true; // لو مفيش تاريخ نهاية يبقى نشط دايماً
+                final endDate = (r['endDate'] as Timestamp).toDate();
+                return endDate.isAfter(now.subtract(const Duration(days: 1)));
+              }).toList();
+
+              if (activeReminders.isEmpty) return;
+
+              final allTaken = activeReminders.every((r) => 
+                (r['taken'] ?? {})[dateKey] == true);
+
+              if (allTaken && !_allTakenMessageShown) {
+                _allTakenMessageShown = true;
+                _showFinalDoseMessage();
+              } else if (!allTaken) {
+                _allTakenMessageShown = false;
+              }
+            }
+          },
           builder: (context, state) {
             if (state is ReminderLoading) {
               return Center(child: CircularProgressIndicator());
@@ -205,19 +354,19 @@ class _MedicineReminderScreenState
                     children: [
                       Icon(Icons.notifications_none,
                           size: 80, color: Colors.grey.shade300),
-                      SizedBox(height: 16),
-                      Text("لا يوجد تذكيرات",
-                          style: TextStyle(color: Colors.grey)),
-                      SizedBox(height: 8),
-                      Text("اضغط + لإضافة تذكير دواء",
-                          style: TextStyle(color: Colors.grey)),
+                      AppSpacing.hLG,
+                      Text(l10n.noreminders,
+                          style: TextStyle(color: Colors.grey, fontSize: AppSizes.lg)),
+                      AppSpacing.hSM,
+                      Text(l10n.taptoaddamedicationreminder,
+                          style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)),
                     ],
                   ),
                 );
               }
 
               return ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: state.reminders.length,
                 itemBuilder: (context, index) {
                   final reminder = state.reminders[index];
@@ -233,11 +382,11 @@ class _MedicineReminderScreenState
                   final isManual = reminder['isManual'] ?? false;
 
                   return Container(
-                    margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(16),
+                    margin: AppSpacing.cardMarginBottom,
+                    padding: AppSpacing.cardPadding,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                       border: takenToday
                           ? Border.all(color: Colors.green.shade200)
                           : null,
@@ -248,14 +397,14 @@ class _MedicineReminderScreenState
                         Row(
                           children: [
                             Container(
-                              padding: EdgeInsets.all(8),
+                              padding: AppSpacing.cardPaddingSM,
                               decoration: BoxDecoration(
                                   color: Colors.red.shade50,
                                   shape: BoxShape.circle),
                               child: Icon(Icons.medication,
-                                  color: Colors.red),
+                                  color: Colors.red, size: AppSizes.iconMD),
                             ),
-                            SizedBox(width: 12),
+                            AppSpacing.wMD,
                             Expanded(
                               child: Column(
                                 crossAxisAlignment:
@@ -266,26 +415,26 @@ class _MedicineReminderScreenState
                                       Text(reminder['medicineName'] ?? '',
                                           style: TextStyle(
                                               fontWeight: FontWeight.bold,
-                                              fontSize: 15)),
-                                      SizedBox(width: 8),
+                                              fontSize: AppSizes.lg)),
+                                      AppSpacing.wSM,
                                       if (isManual)
                                         Container(
                                           padding: EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
+                                              horizontal: AppSizes.spaceSM, vertical: 2),
                                           decoration: BoxDecoration(
                                               color: Colors.blue.shade50,
                                               borderRadius:
-                                              BorderRadius.circular(6)),
-                                          child: Text("يدوي",
+                                              BorderRadius.circular(AppSizes.radiusSM)),
+                                          child: Text(l10n.manual,
                                               style: TextStyle(
                                                   color: AppColors.blueColor,
-                                                  fontSize: 10)),
+                                                  fontSize: AppSizes.xs)),
                                         ),
                                     ],
                                   ),
-                                  Text(reminder['dose'] ?? '',
+                                  Text(reminder[l10n.dose] ?? '',
                                       style: TextStyle(
-                                          color: Colors.grey, fontSize: 12)),
+                                          color: Colors.grey, fontSize: AppSizes.sm)),
                                 ],
                               ),
                             ),
@@ -294,7 +443,7 @@ class _MedicineReminderScreenState
                               onPressed: () {
                                 DialogUtils.showDeleteConfirm(
                                   context: context,
-                                  message: "هل تريد حذف هذا التذكير؟",
+                                  message: l10n.doyouwanttodeletethisreminder,
                                   onConfirm: () =>
                                       context.read<ReminderCubit>()
                                           .deleteReminder(
@@ -302,40 +451,40 @@ class _MedicineReminderScreenState
                                 );
                               },
                               icon: Icon(Icons.delete_outline,
-                                  color: Colors.red, size: 20),
+                                  color: Colors.red, size: AppSizes.iconMD),
                             ),
                           ],
                         ),
 
-                        SizedBox(height: 12),
+                        AppSpacing.hMD,
 
                         // أوقات التذكير
                         Wrap(
-                          spacing: 8,
+                          spacing: AppSizes.spaceSM,
                           children: times.map((time) => Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                                horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                             decoration: BoxDecoration(
-                                color: AppColors.greenColor.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8)),
+                                color: AppColors.greenColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Icons.access_time,
-                                    size: 12,
+                                    size: AppSizes.sm,
                                     color: AppColors.greenColor),
-                                SizedBox(width: 4),
+                                AppSpacing.wXS,
                                 Text(time,
                                     style: TextStyle(
                                         color: AppColors.greenColor,
-                                        fontSize: 12,
+                                        fontSize: AppSizes.sm,
                                         fontWeight: FontWeight.bold)),
                               ],
                             ),
                           )).toList(),
                         ),
 
-                        SizedBox(height: 12),
+                        AppSpacing.hMD,
 
                         // Mark Taken Button
                         SizedBox(
@@ -343,22 +492,22 @@ class _MedicineReminderScreenState
                           child: takenToday
                               ? Container(
                             padding: EdgeInsets.symmetric(
-                                vertical: 10),
+                                vertical: AppSizes.spaceMD),
                             decoration: BoxDecoration(
                                 color: Colors.green.shade50,
                                 borderRadius:
-                                BorderRadius.circular(10)),
+                                BorderRadius.circular(AppSizes.radiusMD)),
                             child: Row(
                               mainAxisAlignment:
                               MainAxisAlignment.center,
                               children: [
                                 Icon(Icons.check_circle,
-                                    color: Colors.green, size: 18),
-                                SizedBox(width: 8),
-                                Text("تم أخذ الدواء اليوم ✅",
+                                    color: Colors.green, size: AppSizes.iconSM),
+                                AppSpacing.wSM,
+                                Text(l10n.themedicationwastakentoday,
                                     style: TextStyle(
                                         color: Colors.green,
-                                        fontWeight: FontWeight.bold)),
+                                        fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
                               ],
                             ),
                           )
@@ -367,7 +516,7 @@ class _MedicineReminderScreenState
                               backgroundColor: AppColors.greenColor,
                               shape: RoundedRectangleBorder(
                                   borderRadius:
-                                  BorderRadius.circular(10)),
+                                  BorderRadius.circular(AppSizes.radiusMD)),
                             ),
                             onPressed: () {
                               context.read<ReminderCubit>()
@@ -377,10 +526,10 @@ class _MedicineReminderScreenState
                               );
                             },
                             icon: Icon(Icons.check,
-                                color: Colors.white, size: 18),
-                            label: Text("تم أخذ الدواء",
+                                color: Colors.white, size: AppSizes.iconSM),
+                            label: Text(l10n.themedicationwastaken,
                                 style: TextStyle(
-                                    color: Colors.white)),
+                                    color: Colors.white, fontSize: AppSizes.md)),
                           ),
                         ),
                       ],
@@ -393,11 +542,11 @@ class _MedicineReminderScreenState
           },
         ),
         floatingActionButton:FloatingActionButton.extended(
-          heroTag: "reminder_fab", // ← ضيف
+          heroTag: "reminder_fab",
           backgroundColor: AppColors.greenColor,
           onPressed: _showAddManualReminder,
           icon: Icon(Icons.add, color: Colors.white),
-          label: Text("إضافة تذكير",
+          label: Text(l10n.addReminder,
               style: TextStyle(color: Colors.white)),
         ),
       ),

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/view_model/auth_cubit.dart';
 import '../../features/auth/login/login_screen.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import 'link_assistant_screen.dart';
 
@@ -59,7 +61,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
         backgroundColor: Colors.grey.shade100,
         body: Center(
           child: Padding(
-            padding: EdgeInsets.all(32),
+            padding: EdgeInsets.all(AppSizes.spaceXXL),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -72,33 +74,33 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                   child: Icon(Icons.person_off_outlined,
                       color: Colors.red, size: 50),
                 ),
-                SizedBox(height: 24),
+                AppSpacing.hXX,
                 Text("تم إنهاء الصلاحيات",
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: AppSizes.xl2,
                       fontWeight: FontWeight.bold,
                     )),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
                 Text(
                   "تم إلغاء ارتباط حسابك بالطبيب",
                   style: TextStyle(
                     color: Colors.grey,
-                    fontSize: 14,
+                    fontSize: AppSizes.md,
                     height: 1.6,
                   ),
                   textAlign: TextAlign.center,
                 ),
-                SizedBox(height: 32),
+                AppSpacing.hXXL,
 
                 // ← لو في دعوة جديدة
                 if (_checkingInvitations)
                   CircularProgressIndicator()
                 else if (_hasNewInvitation) ...[
                   Container(
-                    padding: EdgeInsets.all(16),
+                    padding: AppSpacing.cardPadding,
                     decoration: BoxDecoration(
                       color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                       border: Border.all(
                           color: Colors.green.shade200),
                     ),
@@ -108,7 +110,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                           children: [
                             Icon(Icons.mail_outline,
                                 color: Colors.green),
-                            SizedBox(width: 8),
+                            AppSpacing.wSM,
                             Expanded(
                               child: Text(
                                   "لديك دعوة جديدة من طبيب!",
@@ -119,7 +121,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                             ),
                           ],
                         ),
-                        SizedBox(height: 12),
+                        AppSpacing.hMD,
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
@@ -127,7 +129,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                               backgroundColor: Colors.green,
                               shape: RoundedRectangleBorder(
                                   borderRadius:
-                                  BorderRadius.circular(10)),
+                                  BorderRadius.circular(AppSizes.radiusMD)),
                             ),
                             onPressed: () {
                               Navigator.pushReplacement(
@@ -145,23 +147,23 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                       ],
                     ),
                   ),
-                  SizedBox(height: 16),
+                  AppSpacing.hLG,
                 ] else ...[
                   // مفيش دعوة جديدة
                   Container(
-                    padding: EdgeInsets.all(12),
+                    padding: AppSpacing.cardPaddingSM,
                     decoration: BoxDecoration(
                       color: Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                     ),
                     child: Text(
                       "تواصل مع الطبيب لإعادة الإضافة",
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 13),
+                          color: Colors.grey, fontSize: AppSizes.md),
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  SizedBox(height: 12),
+                  AppSpacing.hMD,
                   // ← زرار تحديث يدوي
                   TextButton.icon(
                     onPressed: _checkForNewInvitations,
@@ -171,7 +173,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                         style: TextStyle(
                             color: AppColors.blueColor)),
                   ),
-                  SizedBox(height: 16),
+                  AppSpacing.hLG,
                 ],
 
                 // Logout
@@ -181,9 +183,9 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red,
                       padding: EdgeInsets.symmetric(
-                          vertical: 14),
+                          vertical: AppSizes.spaceLG),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                     ),
                     onPressed: () async {
                       await context.read<AuthCubit>().logout();
@@ -197,7 +199,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                     child: Text("تسجيل الخروج",
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: AppSizes.lg,
                         )),
                   ),
                 ),

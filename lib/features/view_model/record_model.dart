@@ -12,9 +12,25 @@ class RecordModel {
   final String status;
   final DateTime date;
   final List<Map<String, dynamic>> medicines;
-  // ← جديد
+
+  // Additional Fields
   final bool isFamilyMember;
   final String familyMemberId;
+  final List<String> testResultUrls;
+  final List<String> scanResultUrls;
+  final List<String> requiredTests;
+  final List<String> requiredScans;
+  final bool hasWoundCare;
+  final int woundChangeDays;
+  final String woundCareInstructions;
+  final bool hasFollowUp;
+  final DateTime? followUpDate;
+  final int followUpDays;
+  final String followUpNotes;
+
+  // Independent Deletion
+  final bool deletedByDoctor;
+  final bool deletedByPatient;
 
   RecordModel({
     required this.id,
@@ -30,10 +46,22 @@ class RecordModel {
     required this.medicines,
     this.isFamilyMember = false,
     this.familyMemberId = '',
+    this.testResultUrls = const [],
+    this.scanResultUrls = const [],
+    this.requiredTests = const [],
+    this.requiredScans = const [],
+    this.hasWoundCare = false,
+    this.woundChangeDays = 0,
+    this.woundCareInstructions = '',
+    this.hasFollowUp = false,
+    this.followUpDate,
+    this.followUpDays = 0,
+    this.followUpNotes = '',
+    this.deletedByDoctor = false,
+    this.deletedByPatient = false,
   });
 
-  factory RecordModel.fromJson(
-      Map<String, dynamic> json, String id) {
+  factory RecordModel.fromJson(Map<String, dynamic> json, String id) {
     return RecordModel(
       id: id,
       patientId: json['patientId'] ?? '',
@@ -44,11 +72,23 @@ class RecordModel {
       diagnosis: json['diagnosis'] ?? '',
       notes: json['notes'] ?? '',
       status: json['status'] ?? '',
-      date: (json['date'] as Timestamp).toDate(),
-      medicines: List<Map<String, dynamic>>.from(
-          json['medicines'] ?? []),
+      date: (json['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      medicines: List<Map<String, dynamic>>.from(json['medicines'] ?? []),
       isFamilyMember: json['isFamilyMember'] ?? false,
       familyMemberId: json['familyMemberId'] ?? '',
+      testResultUrls: List<String>.from(json['testResultUrls'] ?? []),
+      scanResultUrls: List<String>.from(json['scanResultUrls'] ?? []),
+      requiredTests: List<String>.from(json['requiredTests'] ?? []),
+      requiredScans: List<String>.from(json['requiredScans'] ?? []),
+      hasWoundCare: json['hasWoundCare'] ?? false,
+      woundChangeDays: json['woundChangeDays'] ?? 0,
+      woundCareInstructions: json['woundCareInstructions'] ?? '',
+      hasFollowUp: json['hasFollowUp'] ?? false,
+      followUpDate: (json['followUpDate'] as Timestamp?)?.toDate(),
+      followUpDays: json['followUpDays'] ?? 0,
+      followUpNotes: json['followUpNotes'] ?? '',
+      deletedByDoctor: json['deletedByDoctor'] ?? false,
+      deletedByPatient: json['deletedByPatient'] ?? false,
     );
   }
 
@@ -66,6 +106,19 @@ class RecordModel {
       'medicines': medicines,
       'isFamilyMember': isFamilyMember,
       'familyMemberId': familyMemberId,
+      'testResultUrls': testResultUrls,
+      'scanResultUrls': scanResultUrls,
+      'requiredTests': requiredTests,
+      'requiredScans': requiredScans,
+      'hasWoundCare': hasWoundCare,
+      'woundChangeDays': woundChangeDays,
+      'woundCareInstructions': woundCareInstructions,
+      'hasFollowUp': hasFollowUp,
+      'followUpDate': followUpDate != null ? Timestamp.fromDate(followUpDate!) : null,
+      'followUpDays': followUpDays,
+      'followUpNotes': followUpNotes,
+      'deletedByDoctor': deletedByDoctor,
+      'deletedByPatient': deletedByPatient,
     };
   }
 }

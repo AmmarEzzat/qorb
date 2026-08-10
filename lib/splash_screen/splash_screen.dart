@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_Styles.dart';
 import 'dart:async';
 
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../../utils/Colors.dart';
 
 import '../features/auth/login/login_screen.dart';
@@ -16,12 +19,12 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
-  // الأنيميشن الخاص باللوجو (الحجم والحركة)
+
   late AnimationController _controller;
   late Animation<double> _sizeAnimation;
   late Animation<double> _positionAnimation;
 
-  // الأنيميشن الخاص بالأيقونة الإضافية (لو عايز تستخدمها زي الكود الأول)
+
   late AnimationController _iconController;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _rotationAnimation;
@@ -123,44 +126,25 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                       children: [
                         // اللوجو الأساسي
 
-                        Image.asset(
-                          'assets/images/unnamed (1).jpg.jpeg',
-                          height: _sizeAnimation.value,
-                          width: _sizeAnimation.value,
+                       Text(
+                          'Shafy',
+                       style: AppStyles.w800white.copyWith(fontSize: 40),
+
+
                         ),
                         
-                        // Image.asset(
-                        //   'assets/images/1777991858833.png',
-                        //   height: _sizeAnimation.value,
-                        //   width: _sizeAnimation.value,
-                        // ),
-                        // لو عندك صورة تانية بتظهر في الآخر (زي فكرة SushiNibe)
-                        // if (_showNewImage),
-                          // SlideTransition(
-                          //   position: _slideAnimation,
-                          //   child: RotationTransition(
-                          //     turns: _rotationAnimation,
-                          //     child: Opacity(
-                          //       opacity: 0.5,
-                          //       child: Icon(Icons.favorite, color: Colors.white, size: 40), // مثال لأيقونة إضافية
-                          //     ),
-                          //   ),
-                          // ),
 
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text("Shafy",style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,),),
-                    const SizedBox(height: 20),
+
+                    AppSpacing.hXL,
                     // النص اللي بيتكتب حرف حرف
                     if (_startTyping)
                       Text(
                         displayedText,
-                        style: const TextStyle(
-                          fontSize: 18,
+                        style: TextStyle(
+                          fontSize: AppSizes.xl,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                           letterSpacing: 1.2,

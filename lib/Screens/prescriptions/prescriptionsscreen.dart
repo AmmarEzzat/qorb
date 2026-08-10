@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/view_model/record_state.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
@@ -54,15 +56,15 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                     children: [
                       Icon(Icons.description_outlined,
                           size: 80, color: Colors.grey.shade300),
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
                       Text("لا يوجد روشتات",
-                          style: TextStyle(color: Colors.grey)),
+                          style: TextStyle(color: Colors.grey, fontSize: AppSizes.lg)),
                     ],
                   ),
                 );
               }
               return ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: state.records.length,
                 itemBuilder: (_, i) {
                   final record = state.records[i];

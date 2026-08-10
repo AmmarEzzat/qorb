@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../utils/Colors.dart';
 
 class PatientCard extends StatelessWidget {
@@ -20,26 +22,26 @@ class PatientCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(12),
+      margin: AppSpacing.cardMarginBottom,
+      padding: AppSpacing.cardPaddingSM,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            radius: 25,
+            radius: AppSizes.avatarMD / 2,
             backgroundColor: Colors.white,
             backgroundImage: patientPhotoUrl != null
                 ? NetworkImage(patientPhotoUrl!)
                 : null,
             child: patientPhotoUrl == null
                 ? Icon(Icons.person,
-                color: AppColors.blueColor, size: 25)
+                color: AppColors.blueColor, size: AppSizes.iconMD)
                 : null,
           ),
-          SizedBox(width: 12),
+          AppSpacing.wMD,
           // Info
           Expanded(
             child: Column(
@@ -47,15 +49,15 @@ class PatientCard extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.xl),
                 ),
                 Text(
                   nameAr,
-                  style: TextStyle(color: AppColors.greyColor, fontSize: 13),
+                  style: TextStyle(color: AppColors.greyColor, fontSize: AppSizes.md),
                 ),
                 Text(
                   username,
-                  style: TextStyle(color: AppColors.greyColor, fontSize: 13),
+                  style: TextStyle(color: AppColors.greyColor, fontSize: AppSizes.md),
                 ),
               ],
             ),
@@ -66,18 +68,18 @@ class PatientCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.access_time, size: 12, color: AppColors.greyColor),
-                  SizedBox(width: 4),
+                  Icon(Icons.access_time, size: AppSizes.xs, color: AppColors.greyColor),
+                  AppSpacing.wXS,
                   Text(
                     timeAgo, // ← هنا بيجي الوقت الحقيقي
-                    style: TextStyle(color: AppColors.greyColor, fontSize: 12),
+                    style: TextStyle(color: AppColors.greyColor, fontSize: AppSizes.sm),
                   ),
                 ],
               ),
             ],
           ),
-          SizedBox(width: 8),
-          Icon(Icons.arrow_forward_ios, size: 18, color: Colors.grey),
+          AppSpacing.wSM,
+          Icon(Icons.arrow_forward_ios, size: AppSizes.iconSM, color: Colors.grey),
         ],
       ),
     );

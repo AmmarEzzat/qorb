@@ -9,8 +9,8 @@ class MedicalRecordCard extends StatelessWidget {
   final String doctor;
   final String date;
   final RecordModel? record;
-  final bool showDelete; // ← جديد
-  final VoidCallback? onDelete; // ← جديد
+  final bool showDelete;
+  final VoidCallback? onDelete;
 
   const MedicalRecordCard({
     super.key,
@@ -19,7 +19,7 @@ class MedicalRecordCard extends StatelessWidget {
     required this.doctor,
     required this.date,
     this.record,
-    this.showDelete = false, // ← default false
+    this.showDelete = false,
     this.onDelete,
   });
 

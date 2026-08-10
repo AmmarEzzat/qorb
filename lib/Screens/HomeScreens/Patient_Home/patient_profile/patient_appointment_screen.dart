@@ -4,7 +4,10 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/book_appointment_screen.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
 class PatientAppointmentsScreen extends StatefulWidget {
@@ -19,6 +22,7 @@ class PatientAppointmentsScreen extends StatefulWidget {
 class _PatientAppointmentsScreenState
     extends State<PatientAppointmentsScreen> {
 
+   AppLocalizations get l10n => AppLocalizations.of(context)!;
   @override
   void initState() {
     super.initState();
@@ -40,8 +44,8 @@ class _PatientAppointmentsScreenState
           centerTitle: true,
           title: Column(
             children: [
-              Text("My Appointments", style: AppStyles.semi20white),
-              Text("مواعيدي", style: AppStyles.w800white),
+              Text(l10n.myAppointments, style: AppStyles.semi20white),
+
             ],
           ),
         ),
@@ -58,11 +62,11 @@ class _PatientAppointmentsScreenState
                     children: [
                       Icon(Icons.event_note,
                           size: 80, color: Colors.grey.shade300),
-                      SizedBox(height: 16),
-                      Text("لا يوجد مواعيد",
+                      AppSpacing.hLG,
+                      Text(l10n.noAppointments,
                           style: TextStyle(color: Colors.grey)),
-                      SizedBox(height: 8),
-                      Text("احجز موعد مع طبيبك",
+                      AppSpacing.hSM,
+                      Text(l10n.bookNewAppointment,
                           style: TextStyle(color: Colors.grey)),
                     ],
                   ),
@@ -70,7 +74,7 @@ class _PatientAppointmentsScreenState
               }
 
               return ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: state.appointments.length,
                 itemBuilder: (context, index) {
                   final apt = state.appointments[index];
@@ -88,20 +92,20 @@ class _PatientAppointmentsScreenState
                     direction: DismissDirection.endToStart,
                     background: Container(
                       alignment: Alignment.centerRight,
-                      padding: EdgeInsets.only(right: 16),
-                      margin: EdgeInsets.only(bottom: 12),
+                      padding: EdgeInsets.only(right: AppSizes.spaceLG),
+                      margin: AppSpacing.cardMarginBottom,
                       decoration: BoxDecoration(
                           color: Colors.red,
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                       child: Column(
                         mainAxisAlignment:
                         MainAxisAlignment.center,
                         children: [
                           Icon(Icons.delete, color: Colors.white),
-                          Text("حذف",
+                          Text(l10n.delete,
                               style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10)),
+                                  fontSize: AppSizes.xs)),
                         ],
                       ),
                     ),
@@ -110,16 +114,16 @@ class _PatientAppointmentsScreenState
                       await showDialog(
                         context: context,
                         builder: (_) => AlertDialog(
-                          title: Text("حذف الموعد"),
+                          title: Text(l10n.delete),
                           content: Text(
-                              "هل تريد حذف هذا الموعد؟"),
+                              l10n.doyouwanttodeletethisappointment),
                           actions: [
                             TextButton(
                                 onPressed: () {
                                   confirm = false;
                                   Navigator.pop(context);
                                 },
-                                child: Text("إلغاء")),
+                                child: Text(l10n.cancel)),
                             ElevatedButton(
                                 style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.red),
@@ -127,7 +131,7 @@ class _PatientAppointmentsScreenState
                                   confirm = true;
                                   Navigator.pop(context);
                                 },
-                                child: Text("حذف",
+                                child: Text(l10n.delete,
                                     style: TextStyle(
                                         color: Colors.white))),
                           ],
@@ -161,7 +165,7 @@ class _PatientAppointmentsScreenState
             }
           },
           icon: Icon(Icons.add, color: Colors.white),
-          label: Text("حجز موعد جديد",
+          label: Text(l10n.bookAppointment,
               style: TextStyle(color: Colors.white)),
         ),
       ),
@@ -170,11 +174,11 @@ class _PatientAppointmentsScreenState
 
   Widget _buildAppointmentCard(AppointmentModel apt) {
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(16),
+      margin: AppSpacing.cardMarginBottom,
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
         border: Border.all(
             color: apt.statusColor.withOpacity(0.3)),
       ),
@@ -187,27 +191,27 @@ class _PatientAppointmentsScreenState
               Row(
                 children: [
                   Container(
-                    padding: EdgeInsets.all(10),
+                    padding: EdgeInsets.all(AppSizes.spaceMD),
                     decoration: BoxDecoration(
                       color: AppColors.greenColor.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(Icons.medical_services_outlined,
-                        color: AppColors.greenColor, size: 24),
+                        color: AppColors.greenColor, size: AppSizes.iconMD),
                   ),
-                  SizedBox(width: 12),
+                  AppSpacing.wMD,
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text("Dr. ${apt.doctorName}",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 15,
+                            fontSize: AppSizes.lg,
                           )),
                       Text(apt.doctorSpecialization,
                           style: TextStyle(
                             color: AppColors.greenColor,
-                            fontSize: 12,
+                            fontSize: AppSizes.sm,
                           )),
                     ],
                   ),
@@ -215,53 +219,53 @@ class _PatientAppointmentsScreenState
               ),
               Container(
                 padding: EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 4),
+                    horizontal: AppSizes.spaceSM, vertical: AppSizes.spaceXS),
                 decoration: BoxDecoration(
                   color: apt.statusColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 ),
                 child: Text(apt.statusAr,
                     style: TextStyle(
                       color: apt.statusColor,
-                      fontSize: 11,
+                      fontSize: AppSizes.xs,
                       fontWeight: FontWeight.bold,
                     )),
               ),
             ],
           ),
 
-          SizedBox(height: 12),
+          AppSpacing.hMD,
           Divider(height: 1),
-          SizedBox(height: 12),
+          AppSpacing.hMD,
 
           Row(
             children: [
               _infoChip(Icons.calendar_today, apt.date),
-              SizedBox(width: 12),
+              AppSpacing.wMD,
               _infoChip(Icons.access_time, apt.time),
             ],
           ),
 
           if (apt.notes?.isNotEmpty == true) ...[
-            SizedBox(height: 8),
+            AppSpacing.hSM,
             Text("ملاحظات: ${apt.notes}",
-                style: TextStyle(color: Colors.grey, fontSize: 12)),
+                style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
           ],
 
           if (apt.status == 'pending') ...[
-            SizedBox(height: 12),
+            AppSpacing.hMD,
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: Colors.red),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                 ),
                 onPressed: () => context
                     .read<AppointmentCubit>()
                     .cancelAppointment(apt.id),
-                child: Text("إلغاء الموعد",
+                child: Text(l10n.cancelappointment,
                     style: TextStyle(color: Colors.red)),
               ),
             ),
@@ -270,16 +274,16 @@ class _PatientAppointmentsScreenState
           // ← تلميح إنه قابل للحذف
           if (apt.status == 'completed' ||
               apt.status == 'cancelled') ...[
-            SizedBox(height: 8),
+            AppSpacing.hSM,
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 Icon(Icons.swipe_left,
-                    size: 14, color: Colors.grey.shade400),
-                SizedBox(width: 4),
-                Text("اسحب للحذف",
+                    size: AppSizes.sm, color: Colors.grey.shade400),
+                AppSpacing.wXS,
+                Text(l10n.swipeToDelete,
                     style: TextStyle(
-                        color: Colors.grey.shade400, fontSize: 11)),
+                        color: Colors.grey.shade400, fontSize: AppSizes.xs)),
               ],
             ),
           ],
@@ -291,10 +295,10 @@ class _PatientAppointmentsScreenState
   Widget _infoChip(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: Colors.grey),
-        SizedBox(width: 4),
+        Icon(icon, size: AppSizes.sm, color: Colors.grey),
+        AppSpacing.wXS,
         Text(text,
-            style: TextStyle(color: Colors.grey, fontSize: 12)),
+            style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
       ],
     );
   }

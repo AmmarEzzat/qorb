@@ -3,34 +3,43 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'search_state.dart';
 
-
 class SearchCubit extends Cubit<SearchState> {
   SearchCubit() : super(SearchInitial());
 
-  final _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  void searchPatient(String query) async {
-    if (query.isEmpty) {
+  Future<void> searchPatient(String query) async {
+    if (query.trim().isEmpty) {
       emit(SearchInitial());
       return;
     }
-    if (query.length < 2) return; // ← انتظر على الأقل حرفين
+
+    if (query.trim().length < 2) {
+      return;
+    }
 
     emit(SearchLoading());
+
     try {
       final result = await _firestore
           .collection('users')
           .where('role', isEqualTo: 'patient')
           .get();
 
-      // ← Filter محلي أسهل وأشغال
-      final patients = result.docs
-          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-          .where((user) =>
-      (user.username ?? '').toLowerCase()
-          .contains(query.toLowerCase()) ||
-          (user.name ?? '').toLowerCase()
-              .contains(query.toLowerCase()))
+      final searchQuery = query.trim().toLowerCase();
+
+      final List<UserModel> patients = result.docs
+          .map(
+            (doc) => UserModel.fromJson(
+          doc.data(),
+          doc.id,
+        ),
+      )
+          .where(
+            (user) =>
+        (user.username ?? '').toLowerCase().contains(searchQuery) ||
+            (user.name ?? '').toLowerCase().contains(searchQuery),
+      )
           .toList();
 
       if (patients.isEmpty) {
@@ -42,25 +51,37 @@ class SearchCubit extends Cubit<SearchState> {
       emit(SearchError(e.toString()));
     }
   }
-  void searchDoctor(String query) async {
-    if (query.isEmpty) {
+
+  Future<void> searchDoctor(String query) async {
+    if (query.trim().isEmpty) {
       emit(SearchInitial());
       return;
     }
+
     emit(SearchLoading());
+
     try {
       final result = await _firestore
           .collection('users')
           .where('role', isEqualTo: 'doctor')
           .get();
 
-      final doctors = result.docs
-          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-          .where((user) =>
-      (user.name ?? '').toLowerCase()
-          .contains(query.toLowerCase()) ||
-          (user.specialization ?? '').toLowerCase()
-              .contains(query.toLowerCase()))
+      final searchQuery = query.trim().toLowerCase();
+
+      final List<UserModel> doctors = result.docs
+          .map(
+            (doc) => UserModel.fromJson(
+          doc.data(),
+          doc.id,
+        ),
+      )
+          .where(
+            (user) =>
+        (user.name ?? '').toLowerCase().contains(searchQuery) ||
+            (user.specialization ?? '')
+                .toLowerCase()
+                .contains(searchQuery),
+      )
           .toList();
 
       if (doctors.isEmpty) {

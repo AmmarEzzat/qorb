@@ -3,11 +3,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
+import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
 import 'package:shafy/Screens/assistant/assistant_management_screen.dart';
 import 'package:shafy/Screens/assistant/today_queue_screen.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../../../utils/Colors.dart';
 import '../../../appointments/doctor_schedule_screen.dart';
 import 'doctor_profile_screen.dart';
@@ -24,6 +28,7 @@ class DoctorDrawer extends StatefulWidget {
 class _DoctorDrawerState extends State<DoctorDrawer> {
   @override
   Widget build(BuildContext context) {
+    AppLocalizations l10n = AppLocalizations.of(context)!;
     final user = context.read<AuthCubit>().currentUser;
 
     return Drawer(
@@ -39,7 +44,7 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
                   builder: (context, state) {
                     final user = context.read<AuthCubit>().currentUser;
                     return CircleAvatar(
-                      radius: 30,
+                      radius: AppSizes.avatarSM,
                       backgroundColor: Colors.white,
                       backgroundImage: user?.photoUrl != null
                           ? NetworkImage(user!.photoUrl!) as ImageProvider
@@ -48,13 +53,13 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
                           ? Icon(
                               Icons.medical_services_outlined,
                               color: AppColors.blueColor,
-                              size: 30,
+                              size: AppSizes.iconLG,
                             )
                           : null,
                     );
                   },
                 ),
-                SizedBox(height: 8),
+                AppSpacing.hSM,
                 BlocBuilder<AuthCubit, AuthState>(
                   builder: (context, state) {
                     final user = context.read<AuthCubit>().currentUser;
@@ -66,12 +71,12 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontSize: AppSizes.lg,
                           ),
                         ),
                         Text(
                           user?.specialization ?? '',
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                          style: TextStyle(color: Colors.white70, fontSize: AppSizes.sm),
                         ),
                       ],
                     );
@@ -85,7 +90,7 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
               Icons.medical_services_outlined,
               color: AppColors.blueColor,
             ),
-            title: Text("Profile / الملف الشخصي"),
+            title: Text(l10n.profile),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, DoctorProfileScreen.route);
@@ -94,7 +99,7 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
           Divider(),
           ListTile(
             leading: Icon(Icons.calendar_month, color: AppColors.blueColor),
-            title: Text("جدول العمل"),
+            title: Text(l10n.scheduleTitle),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, DoctorScheduleScreen.route);
@@ -102,7 +107,7 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
           ),
           ListTile(
             leading: Icon(Icons.people_outline, color: AppColors.blueColor),
-            title: Text("الأسيستنتس"),
+            title: Text(l10n.myAssistants),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, AssistantsManagementScreen.route);
@@ -123,17 +128,28 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
           ),
           ListTile(
             leading: Icon(Icons.event_note, color: AppColors.blueColor),
-            title: Text("المواعيد"),
+            title: Text(l10n.appointments),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, DoctorAppointmentsScreen.route);
+            },
+          ),
+          ListTile(
+            leading: Icon(
+              Icons.medical_services_outlined,
+              color: AppColors.blueColor,
+            ),
+            title: Text("Shared Prescription"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, SharedPrescriptionsScreen.route);
             },
           ),
 
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
             title: Text(
-              "Logout / تسجيل الخروج",
+              l10n.logout,
               style: TextStyle(color: Colors.red),
             ),
             onTap: () async {

@@ -7,12 +7,16 @@ import 'package:shafy/features/view_model/family_cupit.dart';
 import 'package:shafy/features/view_model/family_member_model.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/features/view_model/user_model.dart';
-import '../utils/Colors.dart';
-import '../utils/app_Styles.dart';
-import '../utils/dialog_utils.dart';
-import '../widget/custom_elevated_button.dart';
-import '../widget/custom_text_field.dart';
-import '../Screens/medical_profile/doctor_view_patient_profile.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/app_text_styles.dart';
+import 'package:shafy/utils/dialog_utils.dart';
+import 'package:shafy/widget/custom_elevated_button.dart';
+import 'package:shafy/widget/custom_text_field.dart';
+import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 
 class WritePrescriptionScreen extends StatefulWidget {
   static const String route = "WritePrescriptionScreen";
@@ -25,8 +29,19 @@ class WritePrescriptionScreen extends StatefulWidget {
 
 class _WritePrescriptionScreenState
     extends State<WritePrescriptionScreen> {
+  bool _hasFollowUp = false;
+  int _followUpDays = 7;
+  final _followUpController = TextEditingController();
   final diagnosisController = TextEditingController();
   final notesController = TextEditingController();
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
+
+  // New Fields
+  final List<TextEditingController> _testControllers = [];
+  final List<TextEditingController> _scanControllers = [];
+  bool _hasWoundCare = false;
+  int _woundChangeDays = 1;
+  final _woundCareInstructionsController = TextEditingController();
 
   // ← دول بدل ما نعمل cast لـ UserModel مباشرة من الـ arguments
   String? selectedPatientId;
@@ -54,21 +69,23 @@ class _WritePrescriptionScreenState
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments;
 
-      // ← الحالة 1: جاي UserModel كامل (من البحث العادي)
+      print('DEBUG args type: ${args.runtimeType}');
+      print('DEBUG args: $args');
+
       if (args is UserModel) {
+        // ← من السيرش
         patient = args;
         selectedPatientId = args.uid;
         selectedPatientName = args.name;
-      }
-      // ← الحالة 2: جاي Map (من appointment مباشرة)
-      else if (args is Map) {
+      } else if (args is Map) {
+        // ← من الـ Appointment
         selectedPatientId = args['patientId']?.toString();
         selectedPatientName = args['patientName']?.toString();
-        _fetchPatient(); // ← هات بياناته الكاملة من Firestore
+        _fetchPatient();
       }
 
-      // ← جيب أفراد أسرة المريض بعد ما نعرف الـ id
-      if (selectedPatientId != null && selectedPatientId!.isNotEmpty) {
+      if (selectedPatientId != null &&
+          selectedPatientId!.isNotEmpty) {
         context.read<FamilyCubit>()
             .getFamilyMembersForPatient(selectedPatientId!);
       }
@@ -100,8 +117,16 @@ class _WritePrescriptionScreenState
   void dispose() {
     diagnosisController.dispose();
     notesController.dispose();
+    _followUpController.dispose();
+    _woundCareInstructionsController.dispose();
     for (var m in medicines) {
       m.values.forEach((c) => c.dispose());
+    }
+    for (var c in _testControllers) {
+      c.dispose();
+    }
+    for (var c in _scanControllers) {
+      c.dispose();
     }
     super.dispose();
   }
@@ -188,13 +213,13 @@ class _WritePrescriptionScreenState
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Patient Info + Medical Profile
                       Container(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
@@ -204,7 +229,7 @@ class _WritePrescriptionScreenState
                             Row(
                               children: [
                                 CircleAvatar(
-                                  radius: 30,
+                                  radius: AppSizes.avatarSM,
                                   backgroundColor: Colors.grey.shade200,
                                   backgroundImage: patient?.photoUrl != null
                                       ? NetworkImage(patient!.photoUrl!)
@@ -213,7 +238,7 @@ class _WritePrescriptionScreenState
                                       ? Icon(Icons.person, color: Colors.grey)
                                       : null,
                                 ),
-                                SizedBox(width: 12),
+                                AppSpacing.wMD,
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -226,7 +251,7 @@ class _WritePrescriptionScreenState
                                               patient?.name ?? 'Patient'),
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 15,
+                                            fontSize: AppSizes.lg,
                                           )),
                                       Text(
                                           patient != null
@@ -234,56 +259,67 @@ class _WritePrescriptionScreenState
                                               : "",
                                           style: TextStyle(
                                             color: Colors.grey,
-                                            fontSize: 12,
+                                            fontSize: AppSizes.sm,
                                           )),
                                     ],
                                   ),
                                 ),
 
-                                TextButton.icon(
-                                  onPressed: () {
-                                    if (selectedPatientId == null) return;
-                                    if (selectedMemberId == null) {
-                                      Navigator.pushNamed(
-                                        context,
-                                        DoctorViewPatientProfileScreen.route,
-                                        arguments: selectedPatientId,
-                                      );
-                                    } else {
-                                      final familyState =
-                                          context.read<FamilyCubit>().state;
-                                      if (familyState is FamilySuccess) {
-                                        final member = familyState.members
-                                            .firstWhere(
-                                                (m) => m.id == selectedMemberId);
-                                        showModalBottomSheet(
-                                          context: context,
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                              BorderRadius.vertical(
-                                                  top: Radius.circular(24))),
-                                          builder: (_) =>
-                                              FamilyMemberProfileSheet(
-                                                  member: member),
+                                Expanded(
+                                  child: TextButton.icon(
+                                    onPressed: () {
+                                      if (selectedPatientId == null) return;
+
+                                      if (selectedMemberId == null) {
+                                        Navigator.pushNamed(
+                                          context,
+                                          DoctorViewPatientProfileScreen.route,
+                                          arguments: selectedPatientId,
                                         );
+                                      } else {
+                                        final familyState = context.read<FamilyCubit>().state;
+
+                                        if (familyState is FamilySuccess) {
+                                          final member = familyState.members.firstWhere(
+                                                (m) => m.id == selectedMemberId,
+                                          );
+
+                                          showModalBottomSheet(
+                                            context: context,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.vertical(
+                                                top: Radius.circular(AppSizes.radiusXL),
+                                              ),
+                                            ),
+                                            builder: (_) => FamilyMemberProfileSheet(
+                                              member: member,
+                                            ),
+                                          );
+                                        }
                                       }
-                                    }
-                                  },
-                                  icon: Icon(
+                                    },
+                                    icon: Icon(
                                       Icons.medical_information_outlined,
-                                      color: AppColors.blueColor, size: 16),
-                                  label: Text(
+                                      color: AppColors.blueColor,
+                                      size: AppSizes.iconSM,
+                                    ),
+                                    label: Text(
                                       selectedMemberId == null
                                           ? "ملف المريض الطبي"
                                           : "ملف ${selectedMemberName ?? ''}",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          color: AppColors.blueColor,
-                                          fontSize: 11)),
+                                        color: AppColors.blueColor,
+                                        fontSize: AppSizes.xs,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
 
-                            Divider(height: 16),
+                            Divider(height: AppSizes.spaceLG),
 
                             // Family Member Selector
                             BlocBuilder<FamilyCubit, FamilyState>(
@@ -300,9 +336,9 @@ class _WritePrescriptionScreenState
                                     Text("الوصفة لـ:",
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 13,
+                                          fontSize: AppSizes.md,
                                         )),
-                                    SizedBox(height: 8),
+                                    AppSpacing.hSM,
 
                                     // المريض نفسه
                                     _buildSelectableCard(
@@ -337,12 +373,12 @@ class _WritePrescriptionScreenState
                           ],
                         ),
                       ),
-
-                      SizedBox(height: 16),
+                      AppSpacing.hLG
+                      ,
 
                       // Diagnosis
                       Container(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
@@ -353,14 +389,14 @@ class _WritePrescriptionScreenState
                             Row(
                               children: [
                                 Icon(Icons.description_outlined,
-                                    color: AppColors.blueColor, size: 18),
-                                SizedBox(width: 8),
+                                    color: AppColors.blueColor, size: AppSizes.iconSM),
+                                AppSpacing.wSM,
                                 Text("Diagnosis / التشخيص",
                                     style: TextStyle(
                                         fontWeight: FontWeight.bold)),
                               ],
                             ),
-                            SizedBox(height: 8),
+                            AppSpacing.wSM,
                             CustomTextField(
                               controller: diagnosisController,
                               hintText: "Enter diagnosis...",
@@ -372,41 +408,51 @@ class _WritePrescriptionScreenState
                         ),
                       ),
 
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
 
                       // Medications
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text("Medications / الأدوية",
+                          Expanded(
+                            child: Text(
+                              "Medications / الأدوية",
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              )),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.greenColor,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8)),
+                                fontSize: AppSizes.lg,
+                              ),
                             ),
-                            icon: Icon(Icons.add,
-                                color: Colors.white, size: 16),
-                            label: Text("إضافة دواء",
-                                style: TextStyle(color: Colors.white)),
-                            onPressed: addMedicine,
+                          ),
+
+                          const SizedBox(width: 8),
+
+                          // استخدام Flexible أو تحديد مقاس يمنع الـ Layout Crash
+                          Flexible(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.greenColor,
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                              ),
+                              icon: Icon(Icons.add,
+                                  color: Colors.white, size: AppSizes.iconSM),
+                              label: const Text("إضافة دواء",
+                                  style: TextStyle(color: Colors.white, fontSize: 12)),
+                              onPressed: addMedicine,
+                            ),
                           ),
                         ],
                       ),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
 
                       ListView.builder(
                         shrinkWrap: true,
-                        physics: NeverScrollableScrollPhysics(),
+                        physics: const NeverScrollableScrollPhysics(),
                         itemCount: medicines.length,
                         itemBuilder: (context, index) {
                           return Container(
-                            margin: EdgeInsets.only(bottom: 12),
-                            padding: EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
@@ -427,11 +473,11 @@ class _WritePrescriptionScreenState
                                       InkWell(
                                         onTap: () => removeMedicine(index),
                                         child: Icon(Icons.delete_outline,
-                                            color: Colors.red, size: 20),
+                                            color: Colors.red, size: AppSizes.iconMD),
                                       ),
                                   ],
                                 ),
-                                SizedBox(height: 8),
+                                AppSpacing.hSM,
                                 CustomTextField(
                                   controller: medicines[index]['name'],
                                   hintText: "e.g., Paracetamol",
@@ -439,7 +485,7 @@ class _WritePrescriptionScreenState
                                   labelStyle: TextStyle(
                                       color: AppColors.greyColor),
                                 ),
-                                SizedBox(height: 8),
+                                AppSpacing.hSM,
                                 Row(
                                   children: [
                                     Expanded(
@@ -452,7 +498,7 @@ class _WritePrescriptionScreenState
                                             color: AppColors.greyColor),
                                       ),
                                     ),
-                                    SizedBox(width: 8),
+                                    AppSpacing.wSM,
                                     Expanded(
                                       child: CustomTextField(
                                         controller:
@@ -465,11 +511,11 @@ class _WritePrescriptionScreenState
                                     ),
                                   ],
                                 ),
-                                SizedBox(height: 8),
+                                AppSpacing.hSM,
                                 CustomTextField(
                                   controller:
                                   medicines[index]['duration'],
-                                  hintText: "e.g., 7 أيام",
+                                  hintText: "مثال: 7 أيام",
                                   labelText: "المدة",
                                   labelStyle: TextStyle(
                                       color: AppColors.greyColor),
@@ -480,11 +526,88 @@ class _WritePrescriptionScreenState
                         },
                       ),
 
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
+
+                      // ━━━ Required Tests ━━━
+                      _sectionTitle("Required Tests / تحاليل مطلوبة", Icons.biotech_outlined, AppColors.blueColor, () {
+                        setState(() => _testControllers.add(TextEditingController()));
+                      }),
+                      AppSpacing.hSM,
+                      ...List.generate(_testControllers.length, (index) => _dynamicField(
+                          _testControllers[index], "اسم التحليل (مثال: CBC)", () {
+                        setState(() => _testControllers.removeAt(index));
+                      })),
+                      if (_testControllers.isEmpty) _emptyPlaceholder("لا يوجد تحاليل مطلوبة"),
+                      AppSpacing.hLG,
+
+                      // ━━━ Required Scans ━━━
+                      _sectionTitle("Required Scans / أشعة مطلوبة", Icons.image_search_outlined, AppColors.blueColor, () {
+                        setState(() => _scanControllers.add(TextEditingController()));
+                      }),
+                      AppSpacing.hSM,
+                      ...List.generate(_scanControllers.length, (index) => _dynamicField(
+                          _scanControllers[index], "اسم الأشعة (مثال: X-Ray)", () {
+                        setState(() => _scanControllers.removeAt(index));
+                      })),
+                      if (_scanControllers.isEmpty) _emptyPlaceholder("لا يوجد أشعة مطلوبة"),
+                      AppSpacing.hLG,
+
+                      // ━━━ Wound Care ━━━
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(Icons.healing_outlined, color: AppColors.greenColor, size: AppSizes.iconSM),
+                                    AppSpacing.wSM,
+                                    Text("Wound Care / العناية بالجرح", style: TextStyle(fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                                Switch(
+                                  value: _hasWoundCare,
+                                  activeColor: AppColors.greenColor,
+                                  onChanged: (v) => setState(() => _hasWoundCare = v),
+                                ),
+                              ],
+                            ),
+                            if (_hasWoundCare) ...[
+                              AppSpacing.hMD,
+                              Text("تغيير الضمادة كل:", style: AppTextStyles.bodySM),
+                              AppSpacing.hSM,
+                              Row(
+                                children: [
+                                  _woundDayChip("يومياً", 1),
+                                  _woundDayChip("يومين", 2),
+                                  _woundDayChip("3 أيام", 3),
+                                  _woundDayChip("أسبوع", 7),
+                                ],
+                              ),
+                              AppSpacing.hMD,
+                              CustomTextField(
+                                controller: _woundCareInstructionsController,
+                                hintText: "تعليمات العناية بالجرح...",
+                                labelText: "التعليمات",
+                                maxLines: 2,
+                                labelStyle: TextStyle(color: AppColors.greyColor),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      AppSpacing.hLG,
 
                       // Notes
                       Container(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
@@ -495,7 +618,7 @@ class _WritePrescriptionScreenState
                             Text("ملاحظات الطبيب",
                                 style: TextStyle(
                                     fontWeight: FontWeight.bold)),
-                            SizedBox(height: 8),
+                            AppSpacing.hSM,
                             CustomTextField(
                               controller: notesController,
                               hintText: "Enter notes...",
@@ -506,6 +629,81 @@ class _WritePrescriptionScreenState
                           ],
                         ),
                       ),
+                      Container(
+                        padding: EdgeInsets.all(AppSizes.spaceLG),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text("موعد المراجعة",
+                                    style: AppTextStyles.h4),
+                                Switch(
+                                  value: _hasFollowUp,
+                                  activeColor: AppColors.blueColor,
+                                  onChanged: (v) =>
+                                      setState(() => _hasFollowUp = v),
+                                ),
+                              ],
+                            ),
+
+                            if (_hasFollowUp) ...[
+                              AppSpacing.hMD,
+                              Text("راجعني بعد:",
+                                  style: AppTextStyles.bodyMD),
+                              AppSpacing.hSM,
+
+                              Row(
+                                children: [
+                                  _dayChip("3 أيام", 3),
+                                  _dayChip("أسبوع", 7),
+                                  _dayChip("أسبوعين", 14),
+                                  _dayChip("شهر", 30),
+                                ],
+                              ),
+
+                              AppSpacing.hSM,
+
+                              TextField(
+                                controller: _followUpController,
+                                decoration: InputDecoration(
+                                  hintText: "ملاحظات للمراجعة...",
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                          AppSizes.radiusMD)),
+                                ),
+                              ),
+
+                              AppSpacing.hMD,
+
+                              Container(
+                                padding: EdgeInsets.all(AppSizes.spaceMD),
+                                decoration: BoxDecoration(
+                                  color: AppColors.blueColor.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(
+                                      AppSizes.radiusMD),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.event_outlined,
+                                        color: AppColors.blueColor,
+                                        size: AppSizes.iconSM),
+                                    AppSpacing.wSM,
+                                    Text(
+                                        "موعد المراجعة: ${_getFollowUpDate()}",
+                                        style: AppTextStyles.bodyBlue),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -513,7 +711,7 @@ class _WritePrescriptionScreenState
 
               // Save Button
               Padding(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 child: CustomElevatedButton(
                   text: "إرسال الوصفة للمريض",
                   onbuttonClicked: () {
@@ -544,6 +742,9 @@ class _WritePrescriptionScreenState
                       'duration': m['duration']!.text,
                     }).toList();
 
+                    final tests = _testControllers.map((c) => c.text).where((t) => t.isNotEmpty).toList();
+                    final scans = _scanControllers.map((c) => c.text).where((s) => s.isNotEmpty).toList();
+
                     context.read<RecordsCubit>().savePrescription(
                       patientId: selectedPatientId!,
                       patientName: selectedMemberId != null
@@ -557,6 +758,15 @@ class _WritePrescriptionScreenState
                       notes: notesController.text,
                       isFamilyMember: selectedMemberId != null,
                       familyMemberId: selectedMemberId ?? '',
+                      requiredTests: tests,
+                      requiredScans: scans,
+                      hasWoundCare: _hasWoundCare,
+                      woundChangeDays: _woundChangeDays,
+                      woundCareInstructions: _woundCareInstructionsController.text,
+                      hasFollowUp: _hasFollowUp,
+                      followUpDate: _hasFollowUp ? DateTime.now().add(Duration(days: _followUpDays)) : null,
+                      followUpDays: _followUpDays,
+                      followUpNotes: _followUpController.text,
                     );
                   },
                 ),
@@ -577,8 +787,9 @@ class _WritePrescriptionScreenState
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: EdgeInsets.only(bottom: 8),
-        padding: EdgeInsets.all(12),
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.blueColor.withOpacity(0.1)
@@ -597,22 +808,159 @@ class _WritePrescriptionScreenState
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,
               color: isSelected
-                  ? AppColors.blueColor : Colors.grey,
+                  ? AppColors.blueColor
+                  : Colors.grey,
             ),
-            SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(subtitle,
+
+            AppSpacing.wMD,
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+
+                  Text(
+                    subtitle,
                     style: TextStyle(
-                        color: Colors.grey, fontSize: 12)),
-              ],
+                      color: Colors.grey,
+                      fontSize: AppSizes.sm,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
+
           ],
         ),
       ),
     );
+  }
+  Widget _dayChip(String label, int days) {
+    final selected = _followUpDays == days;
+    return GestureDetector(
+      onTap: () => setState(() => _followUpDays = days),
+      child: Container(
+        margin: EdgeInsets.only(right: AppSizes.spaceXS),
+        padding: EdgeInsets.symmetric(
+            horizontal: AppSizes.spaceMD,
+            vertical: AppSizes.spaceXS),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.blueColor : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(AppSizes.radiusXXL),
+          border: Border.all(
+              color: selected
+                  ? AppColors.blueColor : Colors.grey.shade300),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.grey,
+              fontSize: AppSizes.sm,
+              fontWeight: selected
+                  ? FontWeight.bold : FontWeight.normal,
+            )),
+      ),
+    );
+  }
+
+  Widget _woundDayChip(String label, int days) {
+    final selected = _woundChangeDays == days;
+    return GestureDetector(
+      onTap: () => setState(() => _woundChangeDays = days),
+      child: Container(
+        margin: EdgeInsets.only(right: AppSizes.spaceXS),
+        padding: EdgeInsets.symmetric(
+            horizontal: AppSizes.spaceMD,
+            vertical: AppSizes.spaceXS),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.greenColor : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(AppSizes.radiusXXL),
+          border: Border.all(
+              color: selected
+                  ? AppColors.greenColor : Colors.grey.shade300),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.grey,
+              fontSize: AppSizes.sm,
+              fontWeight: selected
+                  ? FontWeight.bold : FontWeight.normal,
+            )),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title, IconData icon, Color color, VoidCallback onAdd) {
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: AppSizes.iconSM),
+              AppSpacing.wSM,
+              Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: onAdd,
+          icon: Icon(Icons.add_circle_outline, color: AppColors.greenColor),
+        ),
+      ],
+    );
+  }
+
+  Widget _dynamicField(TextEditingController controller, String hint, VoidCallback onRemove) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: CustomTextField(
+              controller: controller,
+              hintText: hint,
+              labelStyle: TextStyle(color: AppColors.greyColor),
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            icon: Icon(Icons.remove_circle_outline, color: Colors.red.shade300),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyPlaceholder(String text) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Center(
+        child: Text(text, style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
+      ),
+    );
+  }
+
+  String _getFollowUpDate() {
+    final date = DateTime.now().add(
+        Duration(days: _followUpDays));
+    return '${date.day}/${date.month}/${date.year}';
   }
 }

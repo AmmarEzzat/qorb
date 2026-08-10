@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/assistant/add_assistant_screen.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
@@ -40,31 +42,31 @@ class _AssistantsManagementScreenState
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-              top: Radius.circular(24))),
+              top: Radius.circular(AppSizes.radiusXXL))),
       builder: (_) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: EdgeInsets.fromLTRB(AppSizes.spaceXL, AppSizes.spaceMD, AppSizes.spaceXL, AppSizes.spaceXXL),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
-                  width: 40, height: 4,
+                  width: AppSizes.avatarMD, height: AppSizes.spaceXS,
                   decoration: BoxDecoration(
                       color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2)),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                 ),
               ),
-              SizedBox(height: 16),
+              AppSpacing.hLG,
               Row(
                 children: [
                   CircleAvatar(
                       backgroundColor:
                       AppColors.blueColor.withOpacity(0.1),
                       child: Icon(Icons.person,
-                          color: AppColors.blueColor)),
-                  SizedBox(width: 12),
+                          color: AppColors.blueColor, size: AppSizes.iconMD)),
+                  AppSpacing.wMD,
                   Expanded(
                     child: Column(
                       crossAxisAlignment:
@@ -74,18 +76,18 @@ class _AssistantsManagementScreenState
                             assistant['assistantName'] ?? '',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontSize: AppSizes.lg,
                             )),
                         Text("تعديل الصلاحيات",
                             style: TextStyle(
                                 color: Colors.grey,
-                                fontSize: 12)),
+                                fontSize: AppSizes.sm)),
                       ],
                     ),
                   ),
                 ],
               ),
-              SizedBox(height: 20),
+              AppSpacing.hXL,
 
               _permSwitch(
                 title: "عرض المواعيد",
@@ -112,7 +114,7 @@ class _AssistantsManagementScreenState
                     setSheetState(() => manageQueue = v),
               ),
 
-              SizedBox(height: 20),
+              AppSpacing.hXL,
 
               Row(
                 children: [
@@ -120,27 +122,27 @@ class _AssistantsManagementScreenState
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.symmetric(
-                            vertical: 14),
+                            vertical: AppSizes.spaceLG),
                         shape: RoundedRectangleBorder(
                             borderRadius:
-                            BorderRadius.circular(12)),
+                            BorderRadius.circular(AppSizes.radiusMD)),
                       ),
                       onPressed: () =>
                           Navigator.pop(context),
                       child: Text("إلغاء"),
                     ),
                   ),
-                  SizedBox(width: 12),
+                  AppSpacing.wMD,
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.blueColor,
                         padding: EdgeInsets.symmetric(
-                            vertical: 14),
+                            vertical: AppSizes.spaceLG),
                         shape: RoundedRectangleBorder(
                             borderRadius:
-                            BorderRadius.circular(12)),
+                            BorderRadius.circular(AppSizes.radiusMD)),
                       ),
                       onPressed: () {
                         context.read<AssistantCubit>()
@@ -179,14 +181,14 @@ class _AssistantsManagementScreenState
     required Function(bool) onChanged,
   }) {
     return Container(
-      margin: EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.only(bottom: AppSizes.spaceMD),
       padding: EdgeInsets.symmetric(
-          horizontal: 12, vertical: 10),
+          horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceMD),
       decoration: BoxDecoration(
         color: value
             ? AppColors.blueColor.withOpacity(0.05)
             : Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
         border: Border.all(
             color: value
                 ? AppColors.blueColor.withOpacity(0.3)
@@ -197,8 +199,8 @@ class _AssistantsManagementScreenState
           Icon(icon,
               color: value
                   ? AppColors.blueColor : Colors.grey,
-              size: 22),
-          SizedBox(width: 12),
+              size: AppSizes.iconMD),
+          AppSpacing.wMD,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,11 +208,11 @@ class _AssistantsManagementScreenState
                 Text(title,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                      fontSize: AppSizes.md,
                     )),
                 Text(subtitle,
                     style: TextStyle(
-                        color: Colors.grey, fontSize: 11)),
+                        color: Colors.grey, fontSize: AppSizes.xs)),
               ],
             ),
           ),
@@ -272,18 +274,18 @@ class _AssistantsManagementScreenState
                       Icon(Icons.people_outline,
                           size: 80,
                           color: Colors.grey.shade300),
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
                       Text("لا يوجد أسيستنتس",
                           style: TextStyle(color: Colors.grey)),
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.blueColor),
                         onPressed: () => Navigator.pushNamed(
                             context, AddAssistantScreen.route),
-                        icon: Icon(Icons.add, color: Colors.white),
+                        icon: Icon(Icons.add, color: Colors.white, size: AppSizes.iconSM),
                         label: Text("إضافة أسيستنت",
-                            style: TextStyle(color: Colors.white)),
+                            style: TextStyle(color: Colors.white, fontSize: AppSizes.md)),
                       ),
                     ],
                   ),
@@ -291,7 +293,7 @@ class _AssistantsManagementScreenState
               }
 
               return ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: state.assistants.length,
                 itemBuilder: (_, i) {
                   final a = state.assistants[i];
@@ -300,11 +302,11 @@ class _AssistantsManagementScreenState
                   final isTerminated = status == 'terminated';
 
                   return Container(
-                    margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(16),
+                    margin: AppSpacing.cardMarginBottom,
+                    padding: AppSpacing.cardPadding,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                       border: isTerminated
                           ? Border.all(color: Colors.red.shade200)
                           : null,
@@ -326,9 +328,9 @@ class _AssistantsManagementScreenState
                                       ? AppColors.blueColor
                                       : isTerminated
                                       ? Colors.red
-                                      : Colors.orange),
+                                      : Colors.orange, size: AppSizes.iconMD),
                             ),
-                            SizedBox(width: 12),
+                            AppSpacing.wMD,
                             Expanded(
                               child: Column(
                                 crossAxisAlignment:
@@ -338,18 +340,18 @@ class _AssistantsManagementScreenState
                                       a['assistantName'] ?? '',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 14,
+                                        fontSize: AppSizes.md,
                                       )),
                                   Text(
                                       a['assistantEmail'] ?? '',
                                       style: TextStyle(
                                         color: Colors.grey,
-                                        fontSize: 12,
+                                        fontSize: AppSizes.sm,
                                       )),
-                                  SizedBox(height: 4),
+                                  AppSpacing.hXS,
                                   Container(
                                     padding: EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
+                                        horizontal: AppSizes.spaceSM, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: isAccepted
                                           ? Colors.green.shade50
@@ -357,7 +359,7 @@ class _AssistantsManagementScreenState
                                           ? Colors.red.shade50
                                           : Colors.orange.shade50,
                                       borderRadius:
-                                      BorderRadius.circular(6),
+                                      BorderRadius.circular(AppSizes.radiusSM),
                                     ),
                                     child: Text(
                                         isAccepted
@@ -371,7 +373,7 @@ class _AssistantsManagementScreenState
                                               : isTerminated
                                               ? Colors.red
                                               : Colors.orange,
-                                          fontSize: 11,
+                                          fontSize: AppSizes.xs,
                                         )),
                                   ),
                                 ],
@@ -390,7 +392,7 @@ class _AssistantsManagementScreenState
                                     icon: Icon(
                                         Icons.edit_outlined,
                                         color: AppColors.blueColor,
-                                        size: 20),
+                                        size: AppSizes.iconMD),
                                     tooltip: "تعديل الصلاحيات",
                                   ),
                                   // Remove
@@ -409,7 +411,7 @@ class _AssistantsManagementScreenState
                                     icon: Icon(
                                         Icons.person_off_outlined,
                                         color: Colors.red,
-                                        size: 20),
+                                        size: AppSizes.iconMD),
                                     tooltip: "إيقاف الأسيستنت",
                                   ),
                                 ],
@@ -419,21 +421,21 @@ class _AssistantsManagementScreenState
 
                         // Permissions Preview لو مقبول
                         if (isAccepted) ...[
-                          SizedBox(height: 10),
+                          AppSpacing.hMD,
                           Divider(height: 1),
-                          SizedBox(height: 10),
+                          AppSpacing.hMD,
                           Row(
                             children: [
                               _permBadge(
                                   "المواعيد",
                                   a['permissions']
                                   ['viewAppointments'] ?? false),
-                              SizedBox(width: 6),
+                              AppSpacing.wXS,
                               _permBadge(
                                   "إدارة المواعيد",
                                   a['permissions']
                                   ['manageAppointments'] ?? false),
-                              SizedBox(width: 6),
+                              AppSpacing.wXS,
                               _permBadge(
                                   "الانتظار",
                                   a['permissions']
@@ -467,11 +469,11 @@ class _AssistantsManagementScreenState
   Widget _permBadge(String label, bool value) {
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: 8, vertical: 3),
+          horizontal: AppSizes.spaceSM, vertical: 3),
       decoration: BoxDecoration(
         color: value
             ? Colors.green.shade50 : Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppSizes.radiusSM),
         border: Border.all(
             color: value
                 ? Colors.green.shade200
@@ -482,12 +484,12 @@ class _AssistantsManagementScreenState
         children: [
           Icon(
               value ? Icons.check : Icons.close,
-              size: 10,
+              size: AppSizes.xs,
               color: value ? Colors.green : Colors.grey),
           SizedBox(width: 3),
           Text(label,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: AppSizes.xs,
                 color: value ? Colors.green : Colors.grey,
               )),
         ],

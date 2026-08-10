@@ -3,15 +3,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 import 'dart:async';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_details_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_home_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/visit_notes_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
 import 'package:shafy/Screens/Selected_Role/selected_role_screen.dart';
+import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
 import 'package:shafy/Screens/appointments/doctor_schedule_screen.dart';
 import 'package:shafy/Screens/assistant/add_assistant_screen.dart';
 import 'package:shafy/Screens/assistant/assistant_home_screen.dart';
@@ -27,6 +31,7 @@ import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/Screens/vital_signs/vital_signs_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/features/rating/rating_cupit.dart';
@@ -34,7 +39,11 @@ import 'package:shafy/features/reminders/reminder_cupit.dart';
 import 'package:shafy/features/view_model/family_cupit.dart';
 import 'package:shafy/features/view_model/medical_profile_state.dart';
 import 'package:shafy/features/view_model/prescription_state.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/splash_screen/splash_screen.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/app_theme.dart';
+import 'package:shafy/utils/locale_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_profile_screen.dart';
 import 'Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
@@ -50,14 +59,19 @@ import 'features/view_model/auth_cubit.dart';
 import 'features/view_model/record_state.dart';
 import 'features/view_model/search_cupit.dart';
 import 'firebase_options.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
 
 final Completer<void> _firebaseReady = Completer<void>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // اظهر السبلاش فورًا — التهيئة تتم بالتوازي عشان أيقونة النظام متطولش
-  runApp(const MyApp());
+  runApp(ChangeNotifierProvider(
+    create: (_) => LocaleProvider(),
+    child: const MyApp(),
+  ),
+  );
 
   try {
     await Firebase.initializeApp(
@@ -117,6 +131,7 @@ void _setupBackgroundTasks() async {
 }
 
 class MyApp extends StatefulWidget {
+
   const MyApp({super.key});
 
   @override
@@ -151,10 +166,22 @@ class _MyAppState extends State<MyApp> {
   }
   @override
   Widget build(BuildContext context) {
+    final localeProvider = context.watch<LocaleProvider>();
+
     if (!_splashDone || _checkingOnboarding) {
-      return const MaterialApp(
+      return MaterialApp(
         debugShowCheckedModeBanner: false,
-        home: SplashScreen(),
+        theme: AppTheme.theme,
+        locale: localeProvider.locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => _buildResponsiveWrapper(context, child!),
+        home: const SplashScreen(),
       );
     }
 
@@ -162,9 +189,19 @@ class _MyAppState extends State<MyApp> {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const MaterialApp(
+          return MaterialApp(
             debugShowCheckedModeBanner: false,
-            home: Scaffold(
+            theme: AppTheme.theme,
+            locale: localeProvider.locale,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => _buildResponsiveWrapper(context, child!),
+            home: const Scaffold(
                 body: Center(child: CircularProgressIndicator())),
           );
         }
@@ -188,8 +225,17 @@ class _MyAppState extends State<MyApp> {
             ],
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
+              theme: AppTheme.theme,
+              locale: localeProvider.locale,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) => _buildResponsiveWrapper(context, child!),
               routes: {
-                OnboardingScreen.route: (_) => OnboardingScreen(),
                 LoginScreen.route: (_) => LoginScreen(),
                 RegisterScreen.route: (_) => RegisterScreen(),
                 SelectedRoleScreen.route: (_) => SelectedRoleScreen(),
@@ -205,36 +251,53 @@ class _MyAppState extends State<MyApp> {
                 PatientProfileScreen.route: (_) => PatientProfileScreen(),
                 DoctorProfileScreen.route: (_) => DoctorProfileScreen(),
                 DoctorScheduleScreen.route: (_) => DoctorScheduleScreen(),
-                MedicalProfileSetupScreen.route: (_) =>
-                    MedicalProfileSetupScreen(),
-                DoctorViewPatientProfileScreen.route: (_) =>
-                    DoctorViewPatientProfileScreen(),
+                MedicalProfileSetupScreen.route: (_) => MedicalProfileSetupScreen(),
+                DoctorViewPatientProfileScreen.route: (_) => DoctorViewPatientProfileScreen(),
                 ManageFamilyScreen.route: (_) => ManageFamilyScreen(),
                 MedicineReminderScreen.route: (_) => MedicineReminderScreen(),
-                DoctorAppointmentsScreen.route: (_) =>
-                    DoctorAppointmentsScreen(),
-                PatientAppointmentsScreen.route: (_) =>
-                    PatientAppointmentsScreen(),
+                DoctorAppointmentsScreen.route: (_) => DoctorAppointmentsScreen(),
+                PatientAppointmentsScreen.route: (_) => PatientAppointmentsScreen(),
                 DoctorsListScreen.route: (_) => DoctorsListScreen(),
                 DoctorDetailsScreen.route: (_) => DoctorDetailsScreen(),
-                BookAppointmentScreen.route: (_) => BookAppointmentScreen(),
                 LinkAssistantScreen.route: (_) => LinkAssistantScreen(),
-                AssistantsManagementScreen.route: (_) =>
-                    AssistantsManagementScreen(),
+                AssistantsManagementScreen.route: (_) => AssistantsManagementScreen(),
                 AddAssistantScreen.route: (_) => AddAssistantScreen(),
                 TodayQueueScreen.route: (_) => TodayQueueScreen(),
+                OnboardingScreen.route: (_) => OnboardingScreen(),
                 PrescriptionsScreen.route: (_) => PrescriptionsScreen(),
+                VitalSignsScreen.route: (_) => VitalSignsScreen(),
+                VisitNotesScreen.route: (_) => VisitNotesScreen(),
+                SharedPrescriptionsScreen.route: (_) =>SharedPrescriptionsScreen(),
+                PatientRecordsListScreen.route: (_) =>PatientRecordsListScreen(),
               },
               onGenerateRoute: (settings) {
+                if (settings.name == WritePrescriptionScreen.route) {
+                  return MaterialPageRoute(
+                    builder: (_) => WritePrescriptionScreen(),
+                    settings: settings,
+                  );
+                }
+                if (settings.name == BookAppointmentScreen.route) {
+                  return MaterialPageRoute(
+                    builder: (_) => BookAppointmentScreen(),
+                    settings: settings,
+                  );
+                }
                 if (settings.name == MedicalRecordDetailsScreen.route) {
                   return MaterialPageRoute(
                     builder: (_) => MedicalRecordDetailsScreen(),
                     settings: settings,
                   );
                 }
-                if (settings.name == WritePrescriptionScreen.route) {
+                if (settings.name == TodayQueueScreen.route) {
                   return MaterialPageRoute(
-                    builder: (_) => WritePrescriptionScreen(),
+                    builder: (_) => TodayQueueScreen(),
+                    settings: settings,
+                  );
+                }
+                if (settings.name == DoctorAppointmentsScreen.route) {
+                  return MaterialPageRoute(
+                    builder: (_) => DoctorAppointmentsScreen(),
                     settings: settings,
                   );
                 }
@@ -249,6 +312,18 @@ class _MyAppState extends State<MyApp> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildResponsiveWrapper(BuildContext context, Widget child) {
+    AppSizes.init(context);
+
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaleFactor:
+            MediaQuery.of(context).textScaleFactor.clamp(0.8, 1.2),
+      ),
+      child: child,
     );
   }
 }

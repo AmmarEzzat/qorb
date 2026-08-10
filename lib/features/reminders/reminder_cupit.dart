@@ -63,6 +63,7 @@ class ReminderCubit extends Cubit<ReminderState> {
     required String dose,
     required int frequency,
     required List<String> times,
+    int durationDays = 7,
   }) async {
     emit(ReminderLoading());
     try {
@@ -73,7 +74,6 @@ class ReminderCubit extends Cubit<ReminderState> {
         final parts = times[i].split(':');
         final hour = int.tryParse(parts[0]) ?? 8;
         final minute = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
-        // ← ID فريد ومستقر
         final id = (uid.hashCode.abs() + medicineName.hashCode.abs() + i)
             % 2147483647;
         notifIds.add(id);
@@ -93,6 +93,10 @@ class ReminderCubit extends Cubit<ReminderState> {
         'dose': dose,
         'frequency': frequency,
         'times': times,
+        'durationDays': durationDays,
+        'startDate': Timestamp.now(),
+        'endDate': Timestamp.fromDate(
+            DateTime.now().add(Duration(days: durationDays))),
         'isManual': true,
         'notificationIds': notifIds,
         'createdAt': Timestamp.now(),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_spacing.dart';
+import '../utils/app_sizes.dart';
 import '../utils/Colors.dart';
 
 class NotificationCard extends StatelessWidget {
@@ -27,11 +29,11 @@ class NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(16),
+      margin: AppSpacing.cardMarginBottom,
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,14 +43,14 @@ class NotificationCard extends StatelessWidget {
             children: [
               // Icon
               Container(
-                padding: EdgeInsets.all(8),
+                padding: AppSpacing.cardPaddingSM,
                 decoration: BoxDecoration(
                   color: iconColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+                child: Icon(icon, color: iconColor, size: AppSizes.iconMD),
               ),
-              SizedBox(width: 12),
+              AppSpacing.wMD,
 
               // Content
               Expanded(
@@ -58,29 +60,29 @@ class NotificationCard extends StatelessWidget {
                     Text(title,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          fontSize: AppSizes.md,
                         )),
                     Text(titleAr,
                         style: TextStyle(
                           color: Colors.grey,
-                          fontSize: 12,
+                          fontSize: AppSizes.sm,
                         )),
-                    SizedBox(height: 4),
+                    AppSpacing.hXS,
                     Text(subtitle,
                         style: TextStyle(
                           color: Colors.grey,
-                          fontSize: 12,
+                          fontSize: AppSizes.sm,
                         )),
-                    SizedBox(height: 4),
+                    AppSpacing.hXS,
                     Row(
                       children: [
                         Icon(Icons.access_time,
-                            size: 11, color: Colors.grey),
-                        SizedBox(width: 4),
+                            size: AppSizes.xs, color: Colors.grey),
+                        AppSpacing.wXS,
                         Text(time,
                             style: TextStyle(
                               color: Colors.grey,
-                              fontSize: 11,
+                              fontSize: AppSizes.xs,
                             )),
                       ],
                     ),
@@ -91,8 +93,8 @@ class NotificationCard extends StatelessWidget {
               // Unread Dot
               if (isUnread)
                 Container(
-                  width: 8,
-                  height: 8,
+                  width: AppSizes.spaceSM,
+                  height: AppSizes.spaceSM,
                   decoration: BoxDecoration(
                     color: AppColors.blueColor,
                     shape: BoxShape.circle,
@@ -103,20 +105,20 @@ class NotificationCard extends StatelessWidget {
 
           // Mark as Taken Button
           if (showMarkTaken) ...[
-            SizedBox(height: 12),
+            AppSpacing.hMD,
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.greenColor,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                   ),
                 ),
                 icon: Icon(Icons.check_circle_outline,
-                    color: Colors.white, size: 16),
+                    color: Colors.white, size: AppSizes.iconSM),
                 label: Text("Mark as Taken",
-                    style: TextStyle(color: Colors.white)),
+                    style: TextStyle(color: Colors.white, fontSize: AppSizes.md)),
                 onPressed: () {},
               ),
             ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 
 class SearchPatientCard extends StatelessWidget {
@@ -19,60 +21,105 @@ class SearchPatientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var height=MediaQuery.of(context).size.height;
-    var width=MediaQuery.of(context).size.width;
-
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(12),
+      margin: AppSpacing.cardMarginBottom,
+      padding: AppSpacing.cardPaddingSM,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.grey.shade200,
-            backgroundImage: photoUrl != null
-                ? NetworkImage(photoUrl!)
-                : null,
-            child: photoUrl == null
-                ? Icon(Icons.person, color: Colors.grey)
-                : null,
+          // Avatar
+          Container(
+            width: AppSizes.avatarMD,
+            height: AppSizes.avatarMD,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              shape: BoxShape.circle,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: photoUrl != null && photoUrl!.trim().isNotEmpty
+                ? Image.network(
+              photoUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Icon(
+                  Icons.person,
+                  color: Colors.grey,
+                  size: AppSizes.iconMD,
+                );
+              },
+            )
+                : Icon(
+              Icons.person,
+              color: Colors.grey,
+              size: AppSizes.iconMD,
+            ),
           ),
-          SizedBox(width: 12),
+          AppSpacing.wMD,
+
+          // Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(name,
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15)),
-                Row(
-                  children: [
-                    Text("@$username",
-                        style: TextStyle(
-                            color: AppColors.blueColor, fontSize: 12)),
-                    SizedBox(width: width*0.05),
-                    Text("Age: $age",
-                        style: TextStyle(
-                            color: Colors.grey, fontSize: 12)),
-                  ],
+                Text(
+                  name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: AppSizes.md,
+                    color: Colors.black,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  "@$username • Age: $age",
+                  style: TextStyle(
+                    color: Colors.grey,
+                    fontSize: AppSizes.sm,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
 
+          AppSpacing.wSM,
+
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.blueColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSizes.w(4),
+                vertical: AppSizes.h(1),
+              ),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+              ),
             ),
             onPressed: onSelect,
-            child: Text("اختيار",
-                style: TextStyle(color: Colors.white)),
+            child: Text(
+              "اختيار",
+              style: TextStyle(
+                fontSize: AppSizes.sm,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),

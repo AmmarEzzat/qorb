@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/family_cupit.dart';
 import 'package:shafy/features/view_model/family_member_model.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
@@ -101,7 +103,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
       isScrollControlled: true,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-              top: Radius.circular(24))),
+              top: Radius.circular(AppSizes.radiusXXL))),
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => DraggableScrollableSheet(
           initialChildSize: 0.9,
@@ -111,7 +113,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
           builder: (context, scrollController) => Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.of(context).viewInsets.bottom,
-              left: 16, right: 16, top: 16,
+              left: AppSizes.spaceLG, right: AppSizes.spaceLG, top: AppSizes.spaceLG,
             ),
             child: ListView(
               controller: scrollController,
@@ -119,23 +121,23 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                 // Handle
                 Center(
                   child: Container(
-                    width: 40, height: 4,
+                    width: AppSizes.avatarMD, height: AppSizes.spaceXS,
                     decoration: BoxDecoration(
                         color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                   ),
                 ),
-                SizedBox(height: 16),
+                AppSpacing.hLG,
 
                 Text(
                     existingMember != null
                         ? "تعديل بيانات ${existingMember.name}"
                         : "إضافة فرد من الأسرة",
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: AppSizes.xl,
                       fontWeight: FontWeight.bold,
                     )),
-                SizedBox(height: 16),
+                AppSpacing.hLG,
 
                 // ── البيانات الأساسية ──
                 _sectionTitle("البيانات الأساسية",
@@ -147,10 +149,10 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     labelText: "الاسم الكامل",
                     prefixIcon: Icon(Icons.person_outline),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                 ),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
 
                 DropdownButtonFormField<String>(
                   value: selectedRelation,
@@ -158,7 +160,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     labelText: "العلاقة",
                     prefixIcon: Icon(Icons.family_restroom),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                   items: relations.entries.map((e) =>
                       DropdownMenuItem(
@@ -171,7 +173,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     }
                   },
                 ),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
 
                 // Gender
                 Row(
@@ -184,7 +186,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                             Icons.male, selectedGender),
                       ),
                     ),
-                    SizedBox(width: 12),
+                    AppSpacing.wMD,
                     Expanded(
                       child: GestureDetector(
                         onTap: () =>
@@ -195,7 +197,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     ),
                   ],
                 ),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
 
                 DropdownButtonFormField<String>(
                   value: selectedBloodType,
@@ -204,7 +206,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     prefixIcon: Icon(Icons.water_drop_outlined,
                         color: Colors.red),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                   items: bloodTypes.map((type) =>
                       DropdownMenuItem(
@@ -217,7 +219,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     }
                   },
                 ),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
 
                 GestureDetector(
                   onTap: () async {
@@ -232,16 +234,16 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     }
                   },
                   child: Container(
-                    padding: EdgeInsets.all(16),
+                    padding: AppSpacing.cardPadding,
                     decoration: BoxDecoration(
                       border: Border.all(color: Colors.grey.shade400),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.cake_outlined,
-                            color: AppColors.greyColor),
-                        SizedBox(width: 12),
+                            color: AppColors.greyColor, size: AppSizes.iconSM),
+                        AppSpacing.wMD,
                         Text(
                             selectedBirthDate == null
                                 ? "تاريخ الميلاد"
@@ -249,13 +251,14 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                             style: TextStyle(
                               color: selectedBirthDate == null
                                   ? Colors.grey : Colors.black,
+                              fontSize: AppSizes.md,
                             )),
                       ],
                     ),
                   ),
                 ),
 
-                SizedBox(height: 20),
+                AppSpacing.hXL,
                 Divider(),
 
                 // ── البيانات الطبية ──
@@ -295,14 +298,14 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                       setState(() => permanentMeds.remove(item)),
                 ),
 
-                SizedBox(height: 20),
+                AppSpacing.hXL,
 
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.greenColor,
-                    padding: EdgeInsets.symmetric(vertical: 14),
+                    padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                   onPressed: () {
                     if (nameController.text.isEmpty ||
@@ -387,22 +390,22 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     children: [
                       Icon(Icons.family_restroom,
                           size: 80, color: Colors.grey.shade300),
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
                       Text("لا يوجد أفراد أسرة",
                           style: TextStyle(
                             color: Colors.grey,
-                            fontSize: 16,
+                            fontSize: AppSizes.lg,
                           )),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
                       Text("اضغط + لإضافة فرد",
-                          style: TextStyle(color: Colors.grey)),
+                          style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)),
                     ],
                   ),
                 );
               }
 
               return ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: state.members.length,
                 itemBuilder: (context, index) {
                   final member = state.members[index];
@@ -428,28 +431,28 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
 
   Widget _buildMemberCard(FamilyMemberModel member) {
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(16),
+      margin: AppSpacing.cardMarginBottom,
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
       ),
       child: Column(
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 28,
+                radius: AppSizes.avatarSM,
                 backgroundColor: (member.gender == 'male'
                     ? AppColors.blueColor : Colors.pink).withOpacity(0.1),
                 child: Icon(
                   member.gender == 'male' ? Icons.boy : Icons.girl,
                   color: member.gender == 'male'
                       ? AppColors.blueColor : Colors.pink,
-                  size: 30,
+                  size: AppSizes.iconLG,
                 ),
               ),
-              SizedBox(width: 12),
+              AppSpacing.wMD,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,18 +460,18 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     Text(member.name,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: AppSizes.lg,
                         )),
-                    SizedBox(height: 4),
+                    AppSpacing.hXS,
                     Row(
                       children: [
                         _badge(relations[member.relation] ?? '',
                             AppColors.greenColor),
-                        SizedBox(width: 6),
+                        AppSpacing.wXS,
                         Text("${member.age} ",
                             style: TextStyle(
-                                color: Colors.grey, fontSize: 12)),
-                        SizedBox(width: 6),
+                                color: Colors.grey, fontSize: AppSizes.sm)),
+                        AppSpacing.wXS,
                         _badge(member.bloodType, Colors.red),
                       ],
                     ),
@@ -483,7 +486,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                     onPressed: () =>
                         _showAddMemberSheet(existingMember: member),
                     icon: Icon(Icons.edit_outlined,
-                        color: AppColors.blueColor),
+                        color: AppColors.blueColor, size: AppSizes.iconMD),
                   ),
                   IconButton(
                     onPressed: () {
@@ -494,7 +497,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
                             .deleteFamilyMember(member.id),
                       );
                     },
-                    icon: Icon(Icons.delete_outline, color: Colors.red),
+                    icon: Icon(Icons.delete_outline, color: Colors.red, size: AppSizes.iconMD),
                   ),
                 ],
               ),
@@ -505,7 +508,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
           if (member.chronicDiseases.isNotEmpty ||
               member.drugAllergies.isNotEmpty ||
               member.permanentMeds.isNotEmpty) ...[
-            Divider(height: 16),
+            Divider(height: AppSizes.spaceLG),
             if (member.chronicDiseases.isNotEmpty)
               _medicalRow("أمراض مزمنة",
                   member.chronicDiseases, Colors.red),
@@ -523,14 +526,14 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
 
   Widget _badge(String text, Color color) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: AppSizes.spaceSM, vertical: 2),
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppSizes.radiusSM),
       ),
       child: Text(text,
           style: TextStyle(
-            color: color, fontSize: 11,
+            color: color, fontSize: AppSizes.xs,
             fontWeight: FontWeight.bold,
           )),
     );
@@ -538,20 +541,20 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
 
   Widget _medicalRow(String label, List<String> items, Color color) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 6),
+      padding: EdgeInsets.only(bottom: AppSizes.spaceXS),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text("$label: ",
               style: TextStyle(
                 color: color,
-                fontSize: 11,
+                fontSize: AppSizes.sm,
                 fontWeight: FontWeight.bold,
               )),
           Expanded(
             child: Text(items.join(' • '),
                 style: TextStyle(
-                    color: Colors.grey, fontSize: 11)),
+                    color: Colors.grey, fontSize: AppSizes.sm)),
           ),
         ],
       ),
@@ -559,15 +562,15 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
   }
   Widget _sectionTitle(String title, IconData icon, Color color) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 12, top: 8),
+      padding: EdgeInsets.only(bottom: AppSizes.spaceMD, top: AppSizes.spaceSM),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 18),
-          SizedBox(width: 6),
+          Icon(icon, color: color, size: AppSizes.iconSM),
+          AppSpacing.wXS,
           Text(title,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
+                fontSize: AppSizes.md,
                 color: color,
               )),
         ],
@@ -579,20 +582,20 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
       IconData icon, String selected) {
     bool isSelected = selected == value;
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 12),
+      padding: EdgeInsets.symmetric(vertical: AppSizes.spaceMD),
       decoration: BoxDecoration(
         color: isSelected ? AppColors.greenColor : Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
         border: Border.all(
             color: isSelected ? AppColors.greenColor : Colors.grey.shade300),
       ),
       child: Column(
         children: [
           Icon(icon,
-              color: isSelected ? Colors.white : Colors.grey),
+              color: isSelected ? Colors.white : Colors.grey, size: AppSizes.iconMD),
           Text(label,
               style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey)),
+                  color: isSelected ? Colors.white : Colors.grey, fontSize: AppSizes.md)),
         ],
       ),
     );
@@ -614,30 +617,30 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
           children: [
             Text(title,
                 style: TextStyle(
-                    fontWeight: FontWeight.w600, fontSize: 13)),
+                    fontWeight: FontWeight.w600, fontSize: AppSizes.md)),
             TextButton.icon(
               onPressed: onAdd,
-              icon: Icon(Icons.add, size: 14, color: color),
+              icon: Icon(Icons.add, size: AppSizes.sm, color: color),
               label: Text("إضافة",
-                  style: TextStyle(color: color, fontSize: 11)),
+                  style: TextStyle(color: color, fontSize: AppSizes.xs)),
             ),
           ],
         ),
         if (items.isEmpty)
           Text("لا يوجد",
-              style: TextStyle(color: Colors.grey, fontSize: 12))
+              style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm))
         else
           Wrap(
             spacing: 6,
             children: items.map((item) => Chip(
               label: Text(item,
-                  style: TextStyle(fontSize: 11)),
+                  style: TextStyle(fontSize: AppSizes.xs)),
               backgroundColor: color.withOpacity(0.1),
-              deleteIcon: Icon(Icons.close, size: 12),
+              deleteIcon: Icon(Icons.close, size: AppSizes.xs),
               onDeleted: () => onRemove(item),
             )).toList(),
           ),
-        Divider(height: 16),
+        Divider(height: AppSizes.spaceLG),
       ],
     );
   }

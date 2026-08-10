@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/record_state.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
@@ -52,7 +54,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     children: [
                       Icon(Icons.notifications_none,
                           size: 60, color: Colors.grey),
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
                       Text("لا يوجد إشعارات",
                           style: AppStyles.w800grey),
                     ],
@@ -60,15 +62,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 );
               }
               return ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: state.records.length,
                 itemBuilder: (context, index) {
                   final record = state.records[index];
                   return  Container(
-                    margin: EdgeInsets.only(bottom: 12),
+                    margin: AppSpacing.cardMarginBottom,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                       border: Border.all(color: Colors.orange.shade200),
                     ),
                     child: Column(
@@ -78,24 +80,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           Container(
                             width: double.infinity,
                             padding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
+                                horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                             decoration: BoxDecoration(
                               color: Colors.purple.shade50,
                               borderRadius: BorderRadius.only(
-                                topLeft: Radius.circular(12),
-                                topRight: Radius.circular(12),
+                                topLeft: Radius.circular(AppSizes.radiusMD),
+                                topRight: Radius.circular(AppSizes.radiusMD),
                               ),
                             ),
                             child: Row(
                               children: [
                                 Icon(Icons.family_restroom,
-                                    size: 14, color: Colors.purple),
-                                SizedBox(width: 6),
+                                    size: AppSizes.iconSM, color: Colors.purple),
+                                AppSpacing.wXS,
                                 Text(
                                     "هذه الوصفة لـ: ${record.patientName}",
                                     style: TextStyle(
                                       color: Colors.purple,
-                                      fontSize: 12,
+                                      fontSize: AppSizes.sm,
                                       fontWeight: FontWeight.bold,
                                     )),
                               ],
@@ -103,29 +105,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
 
                         Padding(
-                          padding: EdgeInsets.all(16),
+                          padding: AppSpacing.cardPadding,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
                                   Icon(Icons.description_outlined,
-                                      color: Colors.orange),
-                                  SizedBox(width: 8),
+                                      color: Colors.orange, size: AppSizes.iconMD),
+                                  AppSpacing.wSM,
                                   Expanded(
                                     child: Text(
                                         "وصفة طبية جديدة من Dr. ${record.doctorName}",
                                         style: TextStyle(
-                                            fontWeight: FontWeight.bold)),
+                                            fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
                                   ),
                                 ],
                               ),
-                              SizedBox(height: 8),
+                              AppSpacing.hSM,
                               Text(
                                   "التشخيص: ${record.diagnosis}",
                                   style: TextStyle(
-                                      color: Colors.grey, fontSize: 13)),
-                              SizedBox(height: 12),
+                                      color: Colors.grey, fontSize: AppSizes.md)),
+                              AppSpacing.hMD,
                               Row(
                                 children: [
                                   Expanded(
@@ -133,30 +135,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: AppColors.greenColor,
                                         shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(8)),
+                                            borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                                       ),
                                       onPressed: () {
                                         context.read<RecordsCubit>()
                                             .acceptRecord(record.id);
                                       },
                                       child: Text("قبول ✅",
-                                          style: TextStyle(color: Colors.white)),
+                                          style: TextStyle(color: Colors.white, fontSize: AppSizes.md)),
                                     ),
                                   ),
-                                  SizedBox(width: 8),
+                                  AppSpacing.wSM,
                                   Expanded(
                                     child: OutlinedButton(
                                       style: OutlinedButton.styleFrom(
                                         side: BorderSide(color: Colors.red),
                                         shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(8)),
+                                            borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                                       ),
                                       onPressed: () {
                                         context.read<RecordsCubit>()
                                             .rejectRecord(record.id);
                                       },
                                       child: Text("رفض ❌",
-                                          style: TextStyle(color: Colors.red)),
+                                          style: TextStyle(color: Colors.red, fontSize: AppSizes.md)),
                                     ),
                                   ),
                                 ],

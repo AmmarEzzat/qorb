@@ -8,6 +8,8 @@ import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/Screens/assistant/assistant_home_screen.dart';
 
 import '../../features/view_model/auth_cubit.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
@@ -110,7 +112,7 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
         body: isLoading
             ? Center(child: CircularProgressIndicator())
             : SingleChildScrollView(
-          padding: EdgeInsets.all(16),
+          padding: AppSpacing.cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -119,7 +121,7 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
               Center(
                 child: Column(
                   children: [
-                    SizedBox(height: 16),
+                    AppSpacing.hLG,
                     Container(
                       width: 80, height: 80,
                       decoration: BoxDecoration(
@@ -127,22 +129,22 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.support_agent_outlined,
-                          color: Colors.purple, size: 40),
+                          color: Colors.purple, size: AppSizes.iconXL),
                     ),
-                    SizedBox(height: 12),
+                    AppSpacing.hMD,
                     Text("ربط حساب الأسيستنت",
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: AppSizes.xl,
                           fontWeight: FontWeight.bold,
                         )),
-                    SizedBox(height: 8),
+                    AppSpacing.hSM,
                     Text(
                       "اختر الدعوة المرسلة إليك من الدكتور",
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 13),
+                          color: Colors.grey, fontSize: AppSizes.md),
                       textAlign: TextAlign.center,
                     ),
-                    SizedBox(height: 24),
+                    AppSpacing.hXX,
                   ],
                 ),
               ),
@@ -152,16 +154,16 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                 Text("الدعوات المنتظرة",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      fontSize: AppSizes.lg,
                     )),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
                 ...pendingInvitations.map((inv) =>
                     Container(
-                      margin: EdgeInsets.only(bottom: 12),
-                      padding: EdgeInsets.all(16),
+                      margin: AppSpacing.cardMarginBottom,
+                      padding: AppSpacing.cardPadding,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                         border: Border.all(
                             color: Colors.purple.withOpacity(0.3)),
                       ),
@@ -176,9 +178,9 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                                 Colors.purple.withOpacity(0.1),
                                 child: Icon(
                                     Icons.medical_services_outlined,
-                                    color: Colors.purple),
+                                    color: Colors.purple, size: AppSizes.iconMD),
                               ),
-                              SizedBox(width: 12),
+                              AppSpacing.wMD,
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment:
@@ -188,13 +190,13 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                                         "د. ${inv['doctorName'] ?? ''}",
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 15,
+                                          fontSize: AppSizes.lg,
                                         )),
                                     Text(
                                         "دعوة للعمل كأسيستنت",
                                         style: TextStyle(
                                           color: Colors.grey,
-                                          fontSize: 12,
+                                          fontSize: AppSizes.sm,
                                         )),
                                   ],
                                 ),
@@ -202,15 +204,15 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                             ],
                           ),
 
-                          SizedBox(height: 12),
+                          AppSpacing.hMD,
 
                           // Permissions Preview
                           Container(
-                            padding: EdgeInsets.all(10),
+                            padding: EdgeInsets.all(AppSizes.spaceMD),
                             decoration: BoxDecoration(
                               color: Colors.grey.shade50,
                               borderRadius:
-                              BorderRadius.circular(8),
+                              BorderRadius.circular(AppSizes.radiusSM),
                             ),
                             child: Column(
                               crossAxisAlignment:
@@ -219,10 +221,10 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                                 Text("الصلاحيات الممنوحة:",
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                      fontSize: AppSizes.sm,
                                       color: Colors.grey,
                                     )),
-                                SizedBox(height: 6),
+                                AppSpacing.hXS,
                                 _permChip(
                                     "عرض المواعيد",
                                     inv['permissions']
@@ -239,7 +241,7 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                             ),
                           ),
 
-                          SizedBox(height: 12),
+                          AppSpacing.hMD,
 
                           Row(
                             children: [
@@ -249,13 +251,13 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                                     backgroundColor: Colors.purple,
                                     shape: RoundedRectangleBorder(
                                         borderRadius:
-                                        BorderRadius.circular(10)),
+                                        BorderRadius.circular(AppSizes.radiusMD)),
                                   ),
                                   onPressed: () =>
                                       _acceptInvitation(inv['id']),
                                   child: Text("قبول الدعوة ✅",
                                       style: TextStyle(
-                                          color: Colors.white)),
+                                          color: Colors.white, fontSize: AppSizes.md)),
                                 ),
                               ),
                             ],
@@ -268,32 +270,32 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                 Center(
                   child: Column(
                     children: [
-                      SizedBox(height: 40),
+                      SizedBox(height: AppSizes.avatarLG),
                       Icon(Icons.mail_outline,
                           size: 60, color: Colors.grey.shade300),
-                      SizedBox(height: 16),
+                      AppSpacing.hLG,
                       Text("لا توجد دعوات منتظرة",
                           style: TextStyle(color: Colors.grey)),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
                       Text(
                         "اطلب من الدكتور إضافتك كأسيستنت\n"
                             "باستخدام إيميلك: "
                             "${FirebaseAuth.instance
                             .currentUser?.email ?? ''}",
                         style: TextStyle(
-                            color: Colors.grey, fontSize: 12),
+                            color: Colors.grey, fontSize: AppSizes.sm),
                         textAlign: TextAlign.center,
                       ),
-                      SizedBox(height: 24),
+                      AppSpacing.hXX,
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.purple),
                         onPressed: _loadMyInvitations,
                         icon: Icon(Icons.refresh,
-                            color: Colors.white),
+                            color: Colors.white, size: AppSizes.iconSM),
                         label: Text("تحديث",
                             style: TextStyle(
-                                color: Colors.white)),
+                                color: Colors.white, fontSize: AppSizes.md)),
                       ),
                     ],
                   ),

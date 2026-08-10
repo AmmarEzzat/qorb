@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+
 import 'package:shafy/utils/dialog_utils.dart';
 import '../../../utils/Colors.dart';
 import '../../../widget/custom_elevated_button.dart';
@@ -18,12 +20,13 @@ class BuildLoginButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is AuthLoading) {
           DialogUtils.showLoading(
             context: context,
-            message: "جاري تسجيل الدخول...",
+            message: l10n.loggingin,
           );
         }
         if (state is AuthSuccess) {
@@ -35,21 +38,21 @@ class BuildLoginButton extends StatelessWidget {
           DialogUtils.showMessage(
             context: context,
             message: state.message,
-            title: "خطأ",
-            posActionName: "حسناً",
+            title: l10n.error,
+            posActionName: l10n.ok,
           );
         }
       },
       child: CustomElevatedButton(
-        text: 'Login / تسجيل الدخول',
+        text: l10n.login,
         colorborder: AppColors.whiteColor,
         onbuttonClicked: () {
           if (emailController.text.isEmpty || passwordController.text.isEmpty) {
             DialogUtils.showMessage(
               context: context,
-              message: "من فضلك ادخل البيانات",
-              title: "خطأ",
-              posActionName: "حسناً",
+              message: l10n.fillAllFields,
+              title: l10n.error,
+              posActionName: l10n.error,
             );
             return;
           }

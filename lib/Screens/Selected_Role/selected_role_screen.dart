@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/assistant/link_assistant_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
@@ -49,22 +51,22 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: Padding(
-          padding: EdgeInsetsGeometry.symmetric(horizontal: width * 0.06),
+          padding: EdgeInsets.symmetric(horizontal: AppSizes.w(6)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SizedBox(height: height * 0.2),
+              SizedBox(height: AppSizes.h(20)),
               Text("Select Your Role",
-                  style: AppStyles.semi16black.copyWith(fontSize: 25)),
-              SizedBox(height: height * 0.02),
+                  style: AppStyles.semi16black.copyWith(fontSize: AppSizes.xl3)),
+              AppSpacing.hSM,
               Text("اختر دورك",
-                  style: AppStyles.w800grey.copyWith(fontSize: 28)),
-              SizedBox(height: height * 0.02),
+                  style: AppStyles.w800grey.copyWith(fontSize: AppSizes.xl4)),
+              AppSpacing.hSM,
               Text(
                 "Choose How You Want To use The App ",
-                style: AppStyles.w800grey.copyWith(fontSize: 15),
+                style: AppStyles.w800grey.copyWith(fontSize: AppSizes.lg),
               ),
-              SizedBox(height: height * 0.05),
+              AppSpacing.hXL,
 
               RoleCard(
                 title: "Doctor",
@@ -79,7 +81,7 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
                 },
               ),
 
-              SizedBox(height: height * 0.02),
+              AppSpacing.hSM,
 
               RoleCard(
                 title: "Patient",
@@ -94,7 +96,7 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
                 },
               ),
 
-              SizedBox(height: height * 0.02),
+              AppSpacing.hSM,
               GestureDetector(
                 onTap: () {
 
@@ -102,25 +104,25 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
                       context, LinkAssistantScreen.route);
                 },
                 child: Container(
-                  margin: EdgeInsets.only(bottom: 16),
-                  padding: EdgeInsets.all(20),
+                  margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                  padding: EdgeInsets.all(AppSizes.spaceXL),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                     border: Border.all(color: Colors.purple.shade200),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        padding: EdgeInsets.all(12),
+                        padding: AppSpacing.cardPaddingSM,
                         decoration: BoxDecoration(
                           color: Colors.purple.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                         ),
                         child: Icon(Icons.support_agent_outlined,
-                            color: Colors.purple, size: 30),
+                            color: Colors.purple, size: AppSizes.iconLG),
                       ),
-                      SizedBox(width: 16),
+                      AppSpacing.wLG,
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,28 +130,28 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
                             Text("أسيستنت / سكرتير",
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                                  fontSize: AppSizes.lg,
                                 )),
                             Text("Assistant",
                                 style: TextStyle(
                                   color: Colors.purple,
-                                  fontSize: 13,
+                                  fontSize: AppSizes.md,
                                 )),
-                            SizedBox(height: 4),
+                            AppSpacing.hXS,
                             Text(
                                 "تمت دعوتك من قِبل طبيب",
                                 style: TextStyle(
-                                    color: Colors.grey, fontSize: 12)),
+                                    color: Colors.grey, fontSize: AppSizes.sm)),
                           ],
                         ),
                       ),
                       Icon(Icons.arrow_forward_ios,
-                          color: Colors.purple, size: 16),
+                          color: Colors.purple, size: AppSizes.iconSM),
                     ],
                   ),
                 ),
               ),
-              SizedBox(height: height * 0.04),
+              SizedBox(height: AppSizes.h(4)),
             ],
           ),
         ),

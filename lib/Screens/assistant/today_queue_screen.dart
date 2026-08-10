@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
@@ -55,10 +57,10 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                 labelText: "اسم المريض",
                 prefixIcon: Icon(Icons.person_outline),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
               ),
             ),
-            SizedBox(height: 12),
+            AppSpacing.hMD,
             TextField(
               controller: phoneController,
               keyboardType: TextInputType.phone,
@@ -67,7 +69,7 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                 labelText: "رقم المحمول",
                 prefixIcon: Icon(Icons.phone_outlined),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
               ),
             ),
           ],
@@ -170,7 +172,7 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                   Container(
                     color: Colors.white,
                     padding: EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                        horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceMD),
                     child: Row(
                       mainAxisAlignment:
                       MainAxisAlignment.spaceAround,
@@ -197,11 +199,11 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                           Icon(Icons.queue_outlined,
                               size: 60,
                               color: Colors.grey.shade300),
-                          SizedBox(height: 16),
+                          AppSpacing.hLG,
                           Text("لا يوجد مرضى اليوم",
                               style: TextStyle(
                                   color: Colors.grey)),
-                          SizedBox(height: 8),
+                          AppSpacing.hSM,
                           Text("اضغط + لإضافة مريض",
                               style: TextStyle(
                                   color: Colors.grey)),
@@ -209,7 +211,7 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                       ),
                     )
                         : ListView.builder(
-                      padding: EdgeInsets.all(16),
+                      padding: AppSpacing.cardPadding,
                       itemCount: state.queue.length,
                       itemBuilder: (_, i) {
                         final patient = state.queue[i];
@@ -232,13 +234,13 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                           background: Container(
                             alignment: Alignment.centerRight,
                             padding: EdgeInsets.only(
-                                right: 16),
+                                right: AppSizes.spaceLG),
                             margin: EdgeInsets.only(
-                                bottom: 10),
+                                bottom: AppSizes.spaceMD),
                             decoration: BoxDecoration(
                                 color: Colors.red,
                                 borderRadius:
-                                BorderRadius.circular(14)),
+                                BorderRadius.circular(AppSizes.radiusLG)),
                             child: Column(
                               mainAxisAlignment:
                               MainAxisAlignment.center,
@@ -248,7 +250,7 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                                 Text("حذف",
                                     style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 11)),
+                                        fontSize: AppSizes.xs)),
                               ],
                             ),
                           ),
@@ -286,13 +288,13 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
       children: [
         Text('$count',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: AppSizes.xl2,
               fontWeight: FontWeight.bold,
               color: color,
             )),
         Text(label,
             style: TextStyle(
-                color: Colors.grey, fontSize: 11)),
+                color: Colors.grey, fontSize: AppSizes.xs)),
       ],
     );
   }
@@ -309,11 +311,11 @@ class _QueueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.only(bottom: 10),
-      padding: EdgeInsets.all(14),
+      margin: EdgeInsets.only(bottom: AppSizes.spaceMD),
+      padding: AppSpacing.cardPaddingSM,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
         border: Border.all(
             color: patient.statusColor.withOpacity(0.4),
             width: 1.5),
@@ -321,7 +323,7 @@ class _QueueCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 40, height: 40,
+            width: AppSizes.avatarMD, height: AppSizes.avatarMD,
             decoration: BoxDecoration(
               color: patient.statusColor.withOpacity(0.1),
               shape: BoxShape.circle,
@@ -330,12 +332,12 @@ class _QueueCard extends StatelessWidget {
               child: Text('${patient.orderNumber}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: AppSizes.lg,
                     color: patient.statusColor,
                   )),
             ),
           ),
-          SizedBox(width: 12),
+          AppSpacing.wMD,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,37 +345,37 @@ class _QueueCard extends StatelessWidget {
                 Text(patient.patientName,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: AppSizes.md,
                     )),
                 if (patient.patientPhone.isNotEmpty)
                   Text(patient.patientPhone,
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 12)),
+                          color: Colors.grey, fontSize: AppSizes.sm)),
                 Row(
                   children: [
                     Icon(patient.statusIcon,
-                        size: 12,
+                        size: AppSizes.sm,
                         color: patient.statusColor),
-                    SizedBox(width: 4),
+                    AppSpacing.wXS,
                     Text(patient.statusAr,
                         style: TextStyle(
                           color: patient.statusColor,
-                          fontSize: 11,
+                          fontSize: AppSizes.xs,
                           fontWeight: FontWeight.bold,
                         )),
                     if (patient.isManual) ...[
-                      SizedBox(width: 8),
+                      AppSpacing.wSM,
                       Container(
                         padding: EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1),
+                            horizontal: AppSizes.spaceXS, vertical: 1),
                         decoration: BoxDecoration(
                             color: Colors.orange.shade50,
                             borderRadius:
-                            BorderRadius.circular(4)),
+                            BorderRadius.circular(AppSizes.radiusSM)),
                         child: Text("يدوي",
                             style: TextStyle(
                               color: Colors.orange,
-                              fontSize: 10,
+                              fontSize: AppSizes.xs,
                             )),
                       ),
                     ],

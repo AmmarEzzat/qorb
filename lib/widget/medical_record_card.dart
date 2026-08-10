@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
 import 'package:shafy/features/view_model/record_model.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../utils/Colors.dart';
 
 class MedicalRecordCard extends StatelessWidget {
@@ -39,11 +41,11 @@ class MedicalRecordCard extends StatelessWidget {
         }
       },
       child: Container(
-        margin: EdgeInsets.only(bottom: 12),
-        padding: EdgeInsets.all(12),
+        margin: AppSpacing.cardMarginBottom,
+        padding: AppSpacing.cardPaddingSM,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
           border: isForFamily
               ? Border.all(color: Colors.purple.shade200)
               : null,
@@ -56,49 +58,49 @@ class MedicalRecordCard extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 6),
+                    horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                 decoration: BoxDecoration(
                   color: Colors.purple.shade50,
                   borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(8),
-                    topRight: Radius.circular(8),
+                    topLeft: Radius.circular(AppSizes.radiusSM),
+                    topRight: Radius.circular(AppSizes.radiusSM),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.family_restroom,
-                        size: 14, color: Colors.purple),
-                    SizedBox(width: 6),
+                        size: AppSizes.sm, color: Colors.purple),
+                    AppSpacing.wXS,
                     Text(
                         "هذه الوصفة لـ: $ownerName",
                         style: TextStyle(
                           color: Colors.purple,
-                          fontSize: 12,
+                          fontSize: AppSizes.sm,
                           fontWeight: FontWeight.bold,
                         )),
                   ],
                 ),
               ),
-              SizedBox(height: 8),
+              AppSpacing.hSM,
             ],
 
             Row(
               children: [
                 Container(
-                  padding: EdgeInsets.all(8),
+                  padding: EdgeInsets.all(AppSizes.spaceSM),
                   decoration: BoxDecoration(
                     color: isForFamily
                         ? Colors.purple.shade50
                         : Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                   ),
                   child: Icon(Icons.description_outlined,
                       color: isForFamily
                           ? Colors.purple
                           : AppColors.blueColor,
-                      size: 20),
+                      size: AppSizes.iconMD),
                 ),
-                SizedBox(width: 12),
+                AppSpacing.wMD,
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,20 +108,20 @@ class MedicalRecordCard extends StatelessWidget {
                       Text(title,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontSize: AppSizes.md,
                           )),
-                      SizedBox(height: 4),
+                      AppSpacing.hXS,
                       Text(doctor,
                           style: TextStyle(
-                              color: Colors.grey, fontSize: 12)),
+                              color: Colors.grey, fontSize: AppSizes.sm)),
                       Row(
                         children: [
                           Icon(Icons.calendar_today,
-                              size: 11, color: Colors.grey),
-                          SizedBox(width: 4),
+                              size: AppSizes.xs, color: Colors.grey),
+                          AppSpacing.wXS,
                           Text(date,
                               style: TextStyle(
-                                  color: Colors.grey, fontSize: 11)),
+                                  color: Colors.grey, fontSize: AppSizes.xs)),
                         ],
                       ),
                     ],
@@ -130,11 +132,11 @@ class MedicalRecordCard extends StatelessWidget {
                   GestureDetector(
                     onTap: onDelete,
                     child: Icon(Icons.delete_outline,
-                        color: Colors.red, size: 20),
+                        color: Colors.red, size: AppSizes.iconMD),
                   )
                 else
                   Icon(Icons.arrow_forward_ios,
-                      size: 14, color: Colors.grey),
+                      size: AppSizes.sm, color: Colors.grey),
               ],
             ),
           ],

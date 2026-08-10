@@ -2,20 +2,23 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
-import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
-import 'package:shafy/Screens/notification/notification_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
+import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/features/view_model/record_state.dart';
-import 'package:shafy/utils/dialog_utils.dart';
-import '../../../features/view_model/auth_cubit.dart';
-import '../../../features/view_model/auth_state.dart';
-import '../../../utils/Colors.dart';
-import '../../../utils/app_Styles.dart';
-import '../../../widget/patient_card.dart';
-import '../../../widget/stat_card.dart';
-import '../../assistant/today_queue_screen.dart';
-import 'search_patient_screen.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_text_styles.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/stat_card.dart';
+import 'package:shafy/Screens/assistant/today_queue_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
   static String route = "DoctorHomeScreen";
@@ -26,450 +29,376 @@ class DoctorHomeScreen extends StatefulWidget {
 }
 
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   @override
   void initState() {
     super.initState();
     context.read<AuthCubit>().getCurrentUser();
+
     context.read<RecordsCubit>().getDoctorRecords();
 
-    // تزامن التذكيرات ومواعيد اليوم في الـ Queue
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
       context.read<AssistantCubit>().syncTodayAppointmentsToQueue(uid);
     }
   }
 
-  String getTimeAgo(DateTime date) {
-    final diff = DateTime.now().difference(date);
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours} hours ago';
-    if (diff.inDays < 7) return '${diff.inDays} days ago';
-    return '${diff.inDays ~/ 7} weeks ago';
-  }
-
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
-
     return BlocBuilder<AuthCubit, AuthState>(
       builder: (context, state) {
         final user = context.read<AuthCubit>().currentUser;
+        final uid = user?.uid ?? '';
 
         return SafeArea(
           child: Scaffold(
             drawer: DoctorDrawer(),
             resizeToAvoidBottomInset: false,
             backgroundColor: Colors.grey.shade100,
-            body: Column(
-              children: [
-                // Header
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.only(
-                    bottom: height * 0.002,
-                    left: width * 0.03,
-                    right: width * 0.03,
-                    top: height * 0.02,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.blueColor,
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(30),
-                      bottomRight: Radius.circular(30),
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  // Header
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.only(
+                      bottom: AppSizes.h(0.2),
+                      left: AppSizes.w(3),
+                      right: AppSizes.w(3),
+                      top: AppSizes.h(2),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Builder(
-                            builder: (context) => InkWell(
-                              onTap: () => Scaffold.of(context).openDrawer(),
-                              child: Icon(Icons.menu,
-                                  color: Colors.white, size: 30),
-                            ),
-                          ),
-                        ],
+                    decoration: BoxDecoration(
+                      color: AppColors.blueColor,
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                        bottomRight: Radius.circular(AppSizes.radiusXXL),
                       ),
-
-                      SizedBox(height: height * 0.024),
-
-                      Center(
-                        child: Column(
-                          children: [
-                            BlocBuilder<AuthCubit, AuthState>(
-                              builder: (context, state) {
-                                final user = context.read<AuthCubit>().currentUser;
-                                return CircleAvatar(
-                                  radius: 45,
-                                  backgroundColor: Colors.white,
-                                  backgroundImage: user?.photoUrl != null
-                                      ? NetworkImage(user!.photoUrl!)
-                                      : null,
-                                  child: user?.photoUrl == null
-                                      ? Icon(Icons.medical_services_outlined,
-                                      color: AppColors.blueColor, size: 40)
-                                      : null,
-                                );
-                              },
-                            ),
-                            SizedBox(height: height * 0.015),
-                            Text(
-                              "Dr. ${user?.name ?? 'Doctor'}",
-                              style: AppStyles.semi20white,
-                              textAlign: TextAlign.center,
-                            ),
-                            SizedBox(height: height * 0.005),
-                            Text(
-                              "د. ${user?.name ?? ''}",
-                              style: AppStyles.w800white.copyWith(
-                                  color: Colors.white.withOpacity(0.9)),
-                              textAlign: TextAlign.center,
-                            ),
-                            SizedBox(height: height * 0.008),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                user?.specialization ?? '',
-                                style: AppStyles.w800white.copyWith(
-                                    fontSize: 14),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      SizedBox(height: height * 0.015),
-
-                      // Search Bar
-                      GestureDetector(
-                        onTap: () async {
-                          await Navigator.pushNamed(
-                              context, SearchPatientScreen.route);
-                          if (context.mounted) {
-                            context.read<RecordsCubit>().getDoctorRecords();
-                          }
-                        },
-                        child: AbsorbPointer(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.whiteColor,
-                              borderRadius: BorderRadius.circular(25),
-                            ),
-                            child: TextField(
-                              enabled: false,
-                              decoration: InputDecoration(
-                                hintText: "Search Patients by User Name...",
-                                prefixIcon: Icon(Icons.search,
-                                    color: Colors.grey),
-                                border: InputBorder.none,
-                                contentPadding:
-                                EdgeInsets.symmetric(vertical: 15),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: height * 0.05),
-                    ],
-                  ),
-                ),
-
-
-
-// ━━━ StatCards ━━━
-                BlocBuilder<RecordsCubit, RecordsState>(
-                  builder: (context, recordState) {
-                    final total = recordState is RecordsSuccess
-                        ? recordState.records.length.toString() : '0';
-
-                    final uid = context.read<AuthCubit>()
-                        .currentUser?.uid ?? '';
-
-                    return Transform.translate(
-                      offset: Offset(0, -30),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: width * 0.05),
-                        child: Row(
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            StatCard(
-                              number: total,
-                              label: "روشتات",
-                              icon: Icons.description_outlined,
-                              color: AppColors.blueColor,
-                            ),
-
-                            // Today's Appointments
-                            StreamBuilder<QuerySnapshot>(
-                              stream: FirebaseFirestore.instance
-                                  .collection('appointments')
-                                  .where('doctorId', isEqualTo: uid)
-                                  .where('date', isEqualTo: DateTime.now()
-                                  .toString().substring(0, 10))
-                                  .snapshots(),
-                              builder: (_, snap) {
-                                final count = snap.data?.docs.length ?? 0;
-                                return StatCard(
-                                  number: count.toString(),
-                                  label: "اليوم",
-                                  icon: Icons.today_outlined,
-                                  color: AppColors.greenColor,
-                                );
-                              },
-                            ),
-
-                            // Waiting Queue
-                            StreamBuilder<QuerySnapshot>(
-                              stream: FirebaseFirestore.instance
-                                  .collection('queue')
-                                  .where('doctorId', isEqualTo: uid)
-                                  .where('date', isEqualTo: DateTime.now()
-                                  .toString().substring(0, 10))
-                                  .where('status', isEqualTo: 'waiting')
-                                  .snapshots(),
-                              builder: (_, snap) {
-                                final count = snap.data?.docs.length ?? 0;
-                                return StatCard(
-                                  number: count.toString(),
-                                  label: "انتظار",
-                                  icon: Icons.queue_outlined,
-                                  color: Colors.orange,
-                                );
-                              },
+                            Builder(
+                              builder: (context) => InkWell(
+                                onTap: () => Scaffold.of(context).openDrawer(),
+                                child: Icon(Icons.menu,
+                                    color: Colors.white, size: AppSizes.iconLG),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    );
-                  },
-                ),
-
-// ━━━ Queue Status Card ━━━
-                StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('queue')
-                      .where('doctorId', isEqualTo:
-                  context.read<AuthCubit>().currentUser?.uid ?? '')
-                      .where('date', isEqualTo: DateTime.now()
-                      .toString().substring(0, 10))
-                      .where('status', isEqualTo: 'waiting')
-                      .snapshots(),
-                  builder: (_, snap) {
-                    final count = snap.data?.docs.length ?? 0;
-                    if (count == 0) return SizedBox();
-
-                    return Container(
-                      margin: EdgeInsets.symmetric(
-                          horizontal: width * 0.04, vertical: 8),
-                      padding: EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.orange.shade300),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.people_outline,
-                              color: Colors.orange, size: 28),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                                "في الانتظار: $count مريض الآن",
-                                style: TextStyle(
-                                  color: Colors.orange.shade700,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                )),
-                          ),
-                          GestureDetector(
-                            onTap: () => Navigator.pushNamed(
-                                context,
-                                TodayQueueScreen.route,
-                                arguments: context
-                                    .read<AuthCubit>().currentUser?.uid ?? ''),
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                  color: Colors.orange,
-                                  borderRadius: BorderRadius.circular(8)),
-                              child: Text("عرض",
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  )),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-
-                // Recent Patients Header
-                Padding(
-                  padding: EdgeInsets.only(
-                    left: width * 0.04,
-                    right: width * 0.04,
-                    bottom: 8,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text("Recent Patients",
-                          style: AppStyles.semi16black),
-                      Text(
-                          "اسحب لليسار للحذف",
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontSize: 11,
-                          )),
-                    ],
-                  ),
-                ),
-
-                // Records List
-                BlocBuilder<RecordsCubit, RecordsState>(
-                  builder: (context, recordState) {
-                    if (recordState is RecordsLoading) {
-                      return Expanded(
-                        child: Center(
-                            child: CircularProgressIndicator()),
-                      );
-                    }
-                    if (recordState is RecordsSuccess) {
-                      if (recordState.records.isEmpty) {
-                        return Expanded(
-                          child: Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.medical_services_outlined,
-                                    size: 60, color: Colors.grey),
-                                SizedBox(height: 16),
-                                Text("لا يوجد مرضى",
-                                    style: TextStyle(color: Colors.grey)),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-                      return Expanded(
-                        child: ListView.builder(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: width * 0.04,
-                            vertical: 4,
-                          ),
-                          itemCount: recordState.records.length,
-                          itemBuilder: (context, index) {
-                            final record = recordState.records[index];
-                            return Dismissible(
-                              key: Key(record.id),
-                              direction: DismissDirection.endToStart,
-                              background: Container(
-                                alignment: Alignment.centerRight,
-                                padding: EdgeInsets.only(right: 20),
-                                margin: EdgeInsets.only(bottom: 12),
+                        SizedBox(height: AppSizes.h(2.4)),
+                        Center(
+                          child: Column(
+                            children: [
+                              CircleAvatar(
+                                radius: AppSizes.avatarLG,
+                                backgroundColor: Colors.white,
+                                child: user?.photoUrl != null
+                                    ? ClipOval(
+                                  child: Image.network(
+                                    user!.photoUrl!,
+                                    width: AppSizes.avatarLG * 2,
+                                    height: AppSizes.avatarLG * 2,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        Icon(Icons.medical_services_outlined,
+                                            color: AppColors.blueColor,
+                                            size: AppSizes.iconXL),
+                                  ),
+                                )
+                                    : Icon(Icons.medical_services_outlined,
+                                    color: AppColors.blueColor,
+                                    size: AppSizes.iconXL),
+                              ),
+                              SizedBox(height: AppSizes.h(1.5)),
+                              Text(
+                                "Dr. ${user?.name ?? 'Doctor'}",
+                                style: AppStyles.semi20white,
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: AppSizes.h(0.5)),
+                              Text(
+                                "د. ${user?.name ?? ''}",
+                                style: AppStyles.w800white
+                                    .copyWith(color: Colors.white.withOpacity(0.9)),
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: AppSizes.h(0.8)),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                                 decoration: BoxDecoration(
-                                  color: Colors.red,
-                                  borderRadius: BorderRadius.circular(15),
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                                 ),
+                                child: Text(
+                                  user?.specialization ?? '',
+                                  style: AppStyles.w800white.copyWith(fontSize: AppSizes.md),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: AppSizes.h(1.5)),
+                        // Search Bar
+                        GestureDetector(
+                          onTap: () async {
+                            await Navigator.pushNamed(context, SearchPatientScreen.route);
+                            if (context.mounted) {
+                              context.read<RecordsCubit>().getDoctorRecords();
+                            }
+                          },
+                          child: AbsorbPointer(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: AppColors.whiteColor,
+                                borderRadius: BorderRadius.circular(AppSizes.radiusXL),
+                              ),
+                              child: TextField(
+                                enabled: false,
+                                decoration: InputDecoration(
+                                  hintText: l10n.searchPatientsbyUserName,
+                                  prefixIcon: Icon(Icons.search, color: Colors.grey),
+                                  border: InputBorder.none,
+                                  contentPadding:
+                                  EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: AppSizes.h(5)),
+                      ],
+                    ),
+                  ),
+
+                  // ━━━ StatCards ━━━
+
+                  BlocBuilder<RecordsCubit, RecordsState>(
+                    builder: (context, recordState) {
+                      final total = recordState is RecordsSuccess
+                          ? recordState.records.length.toString()
+                          : '0';
+
+                      return Transform.translate(
+                        offset: const Offset(0, -30),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              StatCard(
+                                number: total,
+                                label: l10n.prescriptions,
+                                icon: Icons.description_outlined,
+                                color: AppColors.blueColor,
+                              ),
+                              StreamBuilder<QuerySnapshot>(
+                                stream: FirebaseFirestore.instance
+                                    .collection('appointments')
+                                    .where('doctorId', isEqualTo: uid)
+                                    .where('date',
+                                    isEqualTo: DateTime.now().toString().substring(0, 10))
+                                    .snapshots(),
+                                builder: (_, snap) {
+                                  final count = snap.data?.docs.length ?? 0;
+                                  return StatCard(
+                                    number: count.toString(),
+                                    label: l10n.today,
+                                    icon: Icons.today_outlined,
+                                    color: AppColors.greenColor,
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+
+
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('shared_prescriptions')
+                        .where('toDoctorId', isEqualTo: uid)
+                        .where('status', isEqualTo: 'pending')
+                        .snapshots(),
+                    builder: (_, snap) {
+                      final count = snap.data?.docs.length ?? 0;
+                      if (count == 0) return const SizedBox();
+
+                      return GestureDetector(
+                        onTap: () =>
+                            Navigator.pushNamed(context, SharedPrescriptionsScreen.route),
+                        child: Container(
+                          margin: EdgeInsets.symmetric(
+                              horizontal: AppSizes.w(5), vertical: AppSizes.spaceSM),
+                          padding: EdgeInsets.all(AppSizes.spaceLG),
+                          decoration: BoxDecoration(
+                              color: Colors.teal,
+                              borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                              border: Border.all(color: Colors.teal)),
+                          child: Row(
+                            children: [
+                              Icon(Icons.share_outlined, color: Colors.white, size: AppSizes.iconMD),
+                              AppSpacing.wMD,
+                              Expanded(
                                 child: Column(
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(Icons.delete,
-                                        color: Colors.white, size: 28),
-                                    Text("حذف",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                        )),
+                                    Text("$count روشتة مشاركة معك",
+                                        style: AppTextStyles.h4.copyWith(color: Colors.white)),
+                                    Text("من المرضى للمراجعة", style: AppTextStyles.bodySM.copyWith(color: AppColors.whiteColor)),
                                   ],
                                 ),
                               ),
-                              confirmDismiss: (direction) async {
-                                bool confirm = false;
-                                await showDialog(
-                                  context: context,
-                                  builder: (context) => AlertDialog(
-                                    title: Row(
-                                      children: [
-                                        Icon(Icons.warning_amber,
-                                            color: Colors.red),
-                                        SizedBox(width: 8),
-                                        Text("تأكيد الحذف"),
-                                      ],
-                                    ),
-                                    content: Text(
-                                        "هل تريد حذف روشتة ${record.patientName}؟\nلن تتمكن من استعادتها."),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () {
-                                          confirm = false;
-                                          Navigator.pop(context);
-                                        },
-                                        child: Text("إلغاء",
-                                            style: TextStyle(
-                                                color: Colors.grey)),
-                                      ),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.red),
-                                        onPressed: () {
-                                          confirm = true;
-                                          Navigator.pop(context);
-                                        },
-                                        child: Text("حذف",
-                                            style: TextStyle(
-                                                color: Colors.white)),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                return confirm;
-                              },
-                              onDismissed: (direction) {
-                                context.read<RecordsCubit>()
-                                    .deleteRecord(record.id);
-                              },
-                              child: GestureDetector(
-                                onTap: () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    MedicalRecordDetailsScreen.route,
-                                    arguments: record,
-                                  );
-                                },
-                                child: PatientCard(
-                                  name: record.patientName,
-                                  nameAr: record.patientName,
-                                  username: record.patientId,
-                                  timeAgo: getTimeAgo(record.date),
-                                ),
-                              ),
-                            );
-                          },
+                              Icon(Icons.arrow_forward_ios,
+                                  color: Colors.white, size: AppSizes.iconSM),
+                            ],
+                          ),
                         ),
                       );
-                    }
-                    return Expanded(
-                        child: Center(child: Text("لا يوجد مرضى")));
-                  },
-                ),
-              ],
+                    },
+                  ),
+
+                  // Queue Status Card (المصدر الوحيد بقى لعدد الانتظار)
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('queue')
+                        .where('doctorId', isEqualTo: uid)
+                        .where('date', isEqualTo: DateTime.now().toString().substring(0, 10))
+                        .where('status', isEqualTo: 'waiting')
+                        .snapshots(),
+                    builder: (_, snap) {
+                      final count = snap.data?.docs.length ?? 0;
+                      if (count == 0) return const SizedBox();
+
+                      return Container(
+                        margin: EdgeInsets.symmetric(
+                            horizontal: AppSizes.w(4), vertical: AppSizes.spaceSM),
+                        padding: EdgeInsets.all(AppSizes.md),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade50,
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                          border: Border.all(color: Colors.orange.shade300),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.people_outline, color: Colors.orange, size: AppSizes.iconLG),
+                            AppSpacing.wMD,
+                            Expanded(
+                              child: Text("في الانتظار: $count مريض الآن",
+                                  style: TextStyle(
+                                    color: Colors.orange.shade700,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: AppSizes.md,
+                                  )),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.pushNamed(
+                                  context, TodayQueueScreen.route, arguments: uid),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
+                                decoration: BoxDecoration(
+                                    color: Colors.orange,
+                                    borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                                child: Text(l10n.view,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: AppSizes.sm,
+                                      fontWeight: FontWeight.bold,
+                                    )),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: AppSizes.w(4), vertical: AppSizes.spaceSM),
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pushNamed(context, PatientRecordsListScreen.route);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.blueColor,
+                        elevation: 1,
+                        padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.folder_shared_outlined,
+                              color: AppColors.blueColor, size: AppSizes.iconMD),
+                          AppSpacing.wMD,
+                          Expanded(
+                            child: Text(l10n.viewallprescriptions,
+                                style: AppStyles.semi16black
+                                    .copyWith(color: AppColors.blueColor)),
+                          ),
+                          Icon(Icons.arrow_forward_ios,
+                              color: AppColors.blueColor, size: AppSizes.iconSM),
+                        ],
+
+                      ),
+
+                    ),
+
+                  ),
+
+                  SizedBox(height: AppSizes.h(1)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: AppSizes.w(4), vertical: AppSizes.spaceSM),
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pushNamed(context, DoctorAppointmentsScreen.route);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.blueColor,
+                        elevation: 1,
+                        padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.event_note,
+                              color: AppColors.blueColor, size: AppSizes.iconMD),
+                          AppSpacing.wMD,
+                          Expanded(
+                            child: Text(l10n.appointments,
+                                style: AppStyles.semi16black
+                                    .copyWith(color: AppColors.blueColor)),
+                          ),
+                          Icon(Icons.arrow_forward_ios,
+                              color: AppColors.blueColor, size: AppSizes.iconSM),
+                        ],
+
+                      ),
+
+                    ),
+
+                  ),
+                  SizedBox(height: AppSizes.h(2)),
+
+                ],
+              ),
             ),
           ),
         );

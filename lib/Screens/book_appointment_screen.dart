@@ -8,9 +8,11 @@ import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_a
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/user_model.dart';
-import '../../utils/Colors.dart';
-import '../../utils/app_Styles.dart';
-import '../../utils/dialog_utils.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import '../utils/Colors.dart';
+import '../utils/app_Styles.dart';
+import '../utils/dialog_utils.dart';
 
 
 class BookAppointmentScreen extends StatefulWidget {
@@ -112,7 +114,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             barrierDismissible: false,
             builder: (dialogContext) => AlertDialog(
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusXL)),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -123,22 +125,22 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(Icons.check,
-                        color: Colors.white, size: 40),
+                        color: Colors.white, size: AppSizes.iconXL),
                   ),
-                  SizedBox(height: 16),
+                  AppSpacing.hLG,
                   Text("تم حجزك بنجاح! 🎉",
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: AppSizes.xl,
                         fontWeight: FontWeight.bold,
                       )),
-                  SizedBox(height: 8),
+                  AppSpacing.hSM,
                   Text(
                     "د. ${doctor.name ?? ''}\n$date - $time",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        color: Colors.grey, fontSize: 13),
+                        color: Colors.grey, fontSize: AppSizes.md),
                   ),
-                  SizedBox(height: 20),
+                  AppSpacing.hXL,
                   Row(
                     children: [
                       Expanded(
@@ -156,7 +158,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                           child: Text("الرئيسية"),
                         ),
                       ),
-                      SizedBox(width: 8),
+                      AppSpacing.wSM,
                       Expanded(
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
@@ -205,7 +207,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                 style: TextStyle(
                   color: Colors.black,
                   fontWeight: FontWeight.bold,
-                  fontSize: 16,
+                  fontSize: AppSizes.lg,
                 )),
             centerTitle: false,
           ),
@@ -216,7 +218,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                 Container(
                   width: double.infinity,
                   color: Colors.white,
-                  padding: EdgeInsets.all(20),
+                  padding: EdgeInsets.all(AppSizes.spaceXL),
                   child: Column(
                     children: [
                       Container(
@@ -232,10 +234,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                         ),
                         child: doctor.photoUrl == null
                             ? Icon(Icons.medical_services_outlined,
-                            color: AppColors.blueColor, size: 35)
+                            color: AppColors.blueColor, size: AppSizes.iconXL)
                             : null,
                       ),
-                      SizedBox(height: 12),
+                      AppSpacing.hMD,
                       RichText(
                         text: TextSpan(
                           children: [
@@ -243,35 +245,35 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                                 text: "دكتور ",
                                 style: TextStyle(
                                   color: Colors.grey,
-                                  fontSize: 16,
+                                  fontSize: AppSizes.lg,
                                 )),
                             TextSpan(
                                 text: doctor.name ?? '',
                                 style: TextStyle(
                                   color: Colors.black,
-                                  fontSize: 18,
+                                  fontSize: AppSizes.xl,
                                   fontWeight: FontWeight.bold,
                                 )),
                           ],
                         ),
                       ),
-                      SizedBox(height: 4),
+                      AppSpacing.hXS,
                       Text(doctor.specialization ?? '',
                           style: TextStyle(
                             color: AppColors.blueColor,
-                            fontSize: 14,
+                            fontSize: AppSizes.md,
                           )),
                     ],
                   ),
                 ),
 
-                SizedBox(height: 8),
+                AppSpacing.hSM,
 
                 // Patient Info Card
                 Container(
                   width: double.infinity,
                   color: Colors.white,
-                  padding: EdgeInsets.all(16),
+                  padding: AppSpacing.cardPadding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -283,10 +285,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                             user?.name ?? '',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: AppSizes.md,
                             )),
                       ),
-                      Divider(height: 16),
+                      Divider(height: AppSizes.spaceLG),
 
                       // رقم التليفون
                       _cardRow(
@@ -305,7 +307,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                           ),
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontSize: AppSizes.md,
                           ),
                         ),
                       ),
@@ -313,13 +315,13 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                   ),
                 ),
 
-                SizedBox(height: 8),
+                AppSpacing.hSM,
 
                 // Appointment Details
                 Container(
                   width: double.infinity,
                   color: Colors.white,
-                  padding: EdgeInsets.all(16),
+                  padding: AppSpacing.cardPadding,
                   child: Column(
                     children: [
                       _cardRow(
@@ -331,11 +333,11 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                             Text(time,
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                                  fontSize: AppSizes.lg,
                                 )),
                             Text(_getArabicDate(date),
                                 style: TextStyle(
-                                    color: Colors.grey, fontSize: 13)),
+                                    color: Colors.grey, fontSize: AppSizes.md)),
                           ],
                         ),
                       ),
@@ -343,22 +345,22 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                   ),
                 ),
 
-                SizedBox(height: 8),
+                AppSpacing.hSM,
 
                 // Notes
                 Container(
                   width: double.infinity,
                   color: Colors.white,
-                  padding: EdgeInsets.all(16),
+                  padding: AppSpacing.cardPadding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text("الأعراض (اختياري)",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontSize: AppSizes.md,
                           )),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
                       TextField(
                         controller: notesController,
                         maxLines: 3,
@@ -366,9 +368,9 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                         decoration: InputDecoration(
                           hintText: "مثل الكحة وآلام الظهر وما إلى ذلك.",
                           hintStyle: TextStyle(
-                              color: Colors.grey, fontSize: 12),
+                              color: Colors.grey, fontSize: AppSizes.sm),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                               borderSide: BorderSide(
                                   color: Colors.grey.shade300)),
                         ),
@@ -384,13 +386,13 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
 
           // Confirm Button
           bottomNavigationBar: Padding(
-            padding: EdgeInsets.all(16),
+            padding: AppSpacing.cardPadding,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
-                padding: EdgeInsets.symmetric(vertical: 16),
+                padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
               ),
               onPressed: () {
                 if (phoneController.text.isEmpty) {
@@ -412,10 +414,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                   notes: notesController.text,
                 );
               },
-              child: Text("تأكيد",
+              child: Text("تأكيد الحجز",
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 16,
+                    fontSize: AppSizes.lg,
                     fontWeight: FontWeight.bold,
                   )),
             ),
@@ -433,14 +435,14 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     return Row(
       children: [
         Expanded(child: child),
-        SizedBox(width: 16),
+        AppSpacing.wLG,
         Column(
           children: [
-            Icon(icon, color: AppColors.blueColor, size: 22),
+            Icon(icon, color: AppColors.blueColor, size: AppSizes.iconMD),
             if (label.isNotEmpty) ...[
               SizedBox(height: 2),
               Container(
-                width: 2, height: 8,
+                width: 2, height: AppSizes.spaceSM,
                 color: Colors.red,
               ),
             ],
@@ -458,9 +460,9 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-              top: Radius.circular(24))),
+              top: Radius.circular(AppSizes.radiusXXL))),
       builder: (_) => Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(AppSizes.spaceXX),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -473,36 +475,36 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               child: Icon(Icons.check,
                   color: Colors.white, size: 50),
             ),
-            SizedBox(height: 20),
-            Text("تم حجزك بنجاح",
+            AppSpacing.hXL,
+            Text("تم حجزك بنجاح! 🎉",
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: AppSizes.xl2,
                   fontWeight: FontWeight.bold,
                 )),
-            SizedBox(height: 8),
+            AppSpacing.hSM,
             RichText(
               text: TextSpan(
                 children: [
                   TextSpan(
                       text: "دكتور ",
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 14)),
+                          color: Colors.grey, fontSize: AppSizes.md)),
                   TextSpan(
                       text: doctor.name ?? '',
                       style: TextStyle(
                         color: Colors.black,
                         fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        fontSize: AppSizes.md,
                       )),
                 ],
               ),
             ),
-            SizedBox(height: 20),
+            AppSpacing.hXL,
             Container(
-              padding: EdgeInsets.all(16),
+              padding: AppSpacing.cardPadding,
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -513,28 +515,28 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                       Text(time,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontSize: AppSizes.lg,
                           )),
                       Text(_getArabicDate(date),
                           style: TextStyle(
-                              color: Colors.grey, fontSize: 13)),
+                              color: Colors.grey, fontSize: AppSizes.md)),
                     ],
                   ),
-                  SizedBox(width: 12),
+                  AppSpacing.wMD,
                   Icon(Icons.calendar_today,
                       color: AppColors.blueColor),
                 ],
               ),
             ),
-            SizedBox(height: 24),
+            AppSpacing.hXX,
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.symmetric(vertical: 14),
+                      padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                     ),
                     onPressed: () {
                       Navigator.popUntil(
@@ -544,14 +546,14 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                     child: Text("الرئيسية"),
                   ),
                 ),
-                SizedBox(width: 12),
+                AppSpacing.wMD,
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.greenColor,
-                      padding: EdgeInsets.symmetric(vertical: 14),
+                      padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                     ),
                     onPressed: () {
                       Navigator.popUntil(
@@ -565,7 +567,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                 ),
               ],
             ),
-            SizedBox(height: 8),
+            AppSpacing.hSM,
           ],
         ),
       ),

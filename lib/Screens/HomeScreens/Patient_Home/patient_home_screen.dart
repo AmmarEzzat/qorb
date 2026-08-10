@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
@@ -9,16 +10,19 @@ import 'package:shafy/Screens/notification/notification_screen.dart';
 import 'package:shafy/Screens/notification/notification_services.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/utils/dialog_utils.dart';
-import '../../../features/view_model/auth_cubit.dart';
-import '../../../features/view_model/auth_state.dart';
-import '../../../utils/Colors.dart';
-import '../../../utils/app_Styles.dart';
-import '../../../widget/medication_card.dart';
-import '../../../widget/prescription_card.dart';
-import '../../../widget/stat_card.dart';
-import '../../prescriptions/prescriptionsscreen.dart';
-import 'medical_record_details/medical_record_details_screen.dart';
-import '../../medicine_reminders/medicine_reminder_screen.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/medication_card.dart';
+import 'package:shafy/widget/prescription_card.dart';
+import 'package:shafy/widget/stat_card.dart';
+import 'package:shafy/Screens/prescriptions/prescriptionsscreen.dart';
+import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
+import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
+import 'package:shafy/utils/medicine_adherence.dart';
 
 class PatientHomeScreen extends StatefulWidget {
   static String route = "PatientHomeScreen";
@@ -30,6 +34,7 @@ class PatientHomeScreen extends StatefulWidget {
 }
 
 class _PatientHomeScreenState extends State<PatientHomeScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   int _waterCups = 0;
   final int _targetCups = 8;
   String _today = '';
@@ -88,9 +93,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
               borderRadius: BorderRadius.circular(12)),
           content: Row(
             children: [
-              Text("💧", style: TextStyle(fontSize: 20)),
-              SizedBox(width: 8),
-              Text("أحسنت! اكملت هدفك اليوم 🎉",
+              Text("💧", style: TextStyle(fontSize: AppSizes.xl2)),
+              AppSpacing.wSM,
+              Text(l10n.welldoneYoucompletedyourgoalfortoday,
                   style: TextStyle(color: Colors.white)),
             ],
           ),
@@ -100,65 +105,176 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   }
 
   void showSetReminderDialog(
-      BuildContext context,
-      String medicineName,
-      String dose,
-      int frequency,
-      ) {
+    BuildContext context,
+    String medicineName,
+    String dose,
+    int frequency,
+  ) {
     List<TimeOfDay> times = List.generate(
       frequency,
-          (i) => TimeOfDay(hour: 8 + (i * (24 ~/ frequency)), minute: 0),
+      (i) => TimeOfDay(hour: 8 + (i * (24 ~/ frequency)), minute: 0),
     );
+    int durationDays = 7; // Default
+    final durationController = TextEditingController(text: '7');
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: Text("تحديد مواعيد التذكير"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text("$medicineName - $frequency مرات يومياً"),
-              SizedBox(height: 16),
-              ...List.generate(frequency, (i) => ListTile(
-                title: Text(
-                    "الجرعة ${i + 1}: ${times[i].format(context)}"),
-                trailing: Icon(Icons.edit),
-                onTap: () async {
-                  final picked = await showTimePicker(
-                    context: context,
-                    initialTime: times[i],
-                  );
-                  if (picked != null) {
-                    setState(() => times[i] = picked);
-                  }
-                },
-              )),
-            ],
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppSizes.radiusXL)),
+          title: Text(l10n.setreminderdates,
+              textAlign: TextAlign.right, style: AppStyles.h3),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text("$medicineName - $frequency مرات يومياً",
+                    style: AppStyles.bodyMD),
+                AppSpacing.hLG,
+
+                // ← مدة العلاج
+                Text("مدة العلاج (أيام):", style: AppStyles.labelLG),
+                AppSpacing.hSM,
+
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      // ← Quick Selectors
+                      _dayChip("3", 3, durationDays, (v) => setState(() {
+                            durationDays = v;
+                            durationController.text = v.toString();
+                          })),
+                      _dayChip("5", 5, durationDays, (v) => setState(() {
+                            durationDays = v;
+                            durationController.text = v.toString();
+                          })),
+                      _dayChip("7", 7, durationDays, (v) => setState(() {
+                            durationDays = v;
+                            durationController.text = v.toString();
+                          })),
+                      _dayChip("10", 10, durationDays, (v) => setState(() {
+                            durationDays = v;
+                            durationController.text = v.toString();
+                          })),
+                      _dayChip("30", 30, durationDays, (v) => setState(() {
+                            durationDays = v;
+                            durationController.text = v.toString();
+                          })),
+                    ],
+                  ),
+                ),
+
+                AppSpacing.hSM,
+
+                // ← Custom Duration
+                TextField(
+                  controller: durationController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  onChanged: (v) {
+                    durationDays = int.tryParse(v) ?? 7;
+                    setState(() {});
+                  },
+                  decoration: InputDecoration(
+                    labelText: l10n.designateddays,
+                    suffixText: l10n.day,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                  ),
+                ),
+
+                AppSpacing.hLG,
+
+                // انتهاء التذكير
+                Container(
+                  padding: AppSpacing.cardPaddingSM,
+                  decoration: BoxDecoration(
+                    color: AppColors.greenColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.event_available_outlined,
+                          color: AppColors.greenColor, size: AppSizes.iconSM),
+                      AppSpacing.wSM,
+                      Text("ينتهي التذكير: ${_formatEndDate(durationDays)}",
+                          style: AppStyles.bodySM
+                              .copyWith(color: AppColors.greenColor)),
+                    ],
+                  ),
+                ),
+
+                AppSpacing.hLG,
+
+                // مواعيد الجرعات
+                Text(l10n.dosageschedule, style: AppStyles.labelLG),
+                ...List.generate(
+                    frequency,
+                    (i) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                              "الجرعة ${i + 1}: ${times[i].format(context)}",
+                              style: AppStyles.bodyMD),
+                          trailing: Icon(Icons.edit,
+                              size: AppSizes.iconSM,
+                              color: AppColors.blueColor),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: times[i],
+                            );
+                            if (picked != null) {
+                              setState(() => times[i] = picked);
+                            }
+                          },
+                        )),
+              ],
+            ),
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text("إلغاء")),
+                onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
             ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.greenColor,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                ),
                 onPressed: () async {
+                  final uid = FirebaseAuth.instance.currentUser!.uid;
+                  final timeStrings = times
+                      .map((t) =>
+                          '${t.hour}:${t.minute.toString().padLeft(2, '0')}')
+                      .toList();
+
                   await FirebaseFirestore.instance
-                      .collection('reminders').add({
-                    'patientId': FirebaseAuth
-                        .instance.currentUser!.uid,
+                      .collection('reminders')
+                      .add({
+                    'patientId': uid,
                     'medicineName': medicineName,
                     'dose': dose,
                     'frequency': frequency,
-                    'times': times.map((t) =>
-                    '${t.hour}:${t.minute.toString()
-                        .padLeft(2, '0')}').toList(),
+                    'times': timeStrings,
+                    'durationDays': durationDays,
+                    'startDate': Timestamp.now(),
+                    'endDate': Timestamp.fromDate(DateTime.now()
+                        .add(Duration(days: durationDays))),
+                    'isActive': true,
                     'createdAt': Timestamp.now(),
+                    'taken': {},
                   });
 
+                  // Schedule Notifications
                   for (int i = 0; i < times.length; i++) {
                     await NotificationService.scheduleDailyNotification(
-                      id: (DateTime.now().millisecondsSinceEpoch
-                          % 2147483647) + i,
+                      id: (DateTime.now().millisecondsSinceEpoch % 2147483647) +
+                          i,
                       medicineName: medicineName,
                       dose: dose,
                       hour: times[i].hour,
@@ -168,21 +284,49 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
                   if (context.mounted) {
                     Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("✅ تم تحديد التذكير")));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text("✅ تذكير لمدة $durationDays يوم"),
+                        backgroundColor: AppColors.greenColor));
                   }
                 },
-                child: Text("حفظ")),
+                child: Text(l10n.save, style: const TextStyle(color: Colors.white))),
           ],
         ),
       ),
     );
   }
 
+  Widget _dayChip(String label, int value, int selected, Function(int) onTap) {
+    final isSelected = selected == value;
+    return GestureDetector(
+      onTap: () => onTap(value),
+      child: Container(
+        margin: EdgeInsets.only(left: AppSizes.spaceXS),
+        padding: EdgeInsets.symmetric(
+            horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.greenColor : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+          border: Border.all(
+              color: isSelected ? AppColors.greenColor : Colors.grey.shade300),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : Colors.grey,
+              fontSize: AppSizes.sm,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            )),
+      ),
+    );
+  }
+
+  String _formatEndDate(int days) {
+    final endDate = DateTime.now().add(Duration(days: days));
+    return '${endDate.day}/${endDate.month}/${endDate.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
 
     return BlocBuilder<AuthCubit, AuthState>(
@@ -195,26 +339,26 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           resizeToAvoidBottomInset: false,
           body: Column(
             children: [
-              // ━━━ Header ━━━
+                // Header
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.only(
-                  bottom: height * 0.001,
-                  left: width * 0.03,
-                  right: width * 0.03,
-                  top: height * 0.02,
+                  bottom: AppSizes.h(0.1),
+                  left: AppSizes.w(3),
+                  right: AppSizes.w(3),
+                  top: AppSizes.h(2),
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.greenColor,
                   borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(35),
-                    bottomRight: Radius.circular(35),
+                    bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                    bottomRight: Radius.circular(AppSizes.radiusXXL),
                   ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: height * 0.025),
+                    SizedBox(height: AppSizes.h(2.5)),
 
                     Row(
                       mainAxisAlignment:
@@ -225,7 +369,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             onTap: () =>
                                 Scaffold.of(context).openDrawer(),
                             child: Icon(Icons.menu,
-                                color: Colors.white, size: 30),
+                                color: Colors.white, size: AppSizes.iconLG),
                           ),
                         ),
 
@@ -254,19 +398,19 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                 children: [
                                   Icon(
                                       Icons.notifications_outlined,
-                                      color: Colors.white, size: 30),
+                                      color: Colors.white, size: AppSizes.iconLG),
                                   if (count > 0)
                                     Positioned(
                                       right: 0, top: 0,
                                       child: Container(
-                                        padding: EdgeInsets.all(3),
+                                        padding: EdgeInsets.all(AppSizes.spaceXS),
                                         decoration: BoxDecoration(
                                             color: Colors.red,
                                             shape: BoxShape.circle),
                                         child: Text('$count',
                                             style: TextStyle(
                                                 color: Colors.white,
-                                                fontSize: 10)),
+                                                fontSize: AppSizes.xs)),
                                       ),
                                     ),
                                 ],
@@ -277,52 +421,60 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                       ],
                     ),
 
-                    SizedBox(height: height * 0.024),
+                    SizedBox(height: AppSizes.h(2.4)),
 
                     Center(
                       child: Column(
                         children: [
                           BlocBuilder<AuthCubit, AuthState>(
-                            builder: (_, __) {
+                            builder: (context, state) {
                               final u = context
                                   .read<AuthCubit>().currentUser;
                               return CircleAvatar(
-                                radius: 45,
+                                radius: AppSizes.avatarLG,
                                 backgroundColor: Colors.white,
-                                backgroundImage: u?.photoUrl != null
-                                    ? NetworkImage(u!.photoUrl!)
-                                    : null,
-                                child: u?.photoUrl == null
-                                    ? Icon(Icons.person,
-                                    color: AppColors.greenColor,
-                                    size: 40)
-                                    : null,
+                                child: u?.photoUrl != null
+                                    ? ClipOval(
+                                        child: Image.network(
+                                          u!.photoUrl!,
+                                          width: AppSizes.avatarLG * 2,
+                                          height: AppSizes.avatarLG * 2,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (context, error, stackTrace) =>
+                                              Icon(Icons.person,
+                                                  color: AppColors.greenColor,
+                                                  size: AppSizes.iconXL),
+                                        ),
+                                      )
+                                    : Icon(Icons.person,
+                                        color: AppColors.greenColor,
+                                        size: AppSizes.iconXL),
                               );
                             },
                           ),
 
-                          SizedBox(height: height * 0.02),
+                          SizedBox(height: AppSizes.h(2)),
 
                           Text(
-                            user?.name ?? 'Patient',
+                            user?.name ?? l10n.patient,
                             style: AppStyles.semi20white,
                             textAlign: TextAlign.center,
                           ),
 
-                          SizedBox(height: height * 0.01),
+                          SizedBox(height: AppSizes.h(1)),
 
                           Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 4),
+                                horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.15),
+                              color: Colors.white.withValues(alpha: 0.15),
                               borderRadius:
-                              BorderRadius.circular(20),
+                              BorderRadius.circular(AppSizes.radiusXL),
                             ),
                             child: Text(
                               "@${user?.username ?? ''}  •  age: ${user?.age ?? ''}",
                               style: AppStyles.w800white
-                                  .copyWith(fontSize: 14),
+                                  .copyWith(fontSize: AppSizes.md),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -330,7 +482,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                       ),
                     ),
 
-                    SizedBox(height: height * 0.04),
+                    SizedBox(height: AppSizes.h(4)),
                   ],
                 ),
               ),
@@ -345,21 +497,20 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                       .expand((r) => r.medicines).length : 0;
 
                   return Padding(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: width * 0.05),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
                       mainAxisAlignment:
                       MainAxisAlignment.spaceBetween,
                       children: [
                         StatCard(
                           number: recordsCount.toString(),
-                          label: "روشتات",
+                          label: l10n.prescription,
                           icon: Icons.description_outlined,
                           color: AppColors.greenColor,
                         ),
                         StatCard(
                           number: medsCount.toString(),
-                          label: "أدوية",
+                          label: l10n.medicines,
                           icon: Icons.medication_outlined,
                           color: Colors.orange,
                         ),
@@ -376,7 +527,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                 snap.data?.docs.length ?? 0;
                             return StatCard(
                               number: visits.toString(),
-                              label: "زيارات",
+                              label: l10n.visits,
                               icon: Icons.local_hospital_outlined,
                               color: AppColors.blueColor,
                             );
@@ -391,12 +542,11 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
               // ━━━ Body ━━━
               Expanded(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: width * 0.05),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
 
                       // ━━━ Next Appointment Card ━━━
                       StreamBuilder<QuerySnapshot>(
@@ -418,8 +568,8 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                           as Map<String, dynamic>;
 
                           return Container(
-                            margin: EdgeInsets.only(bottom: 12),
-                            padding: EdgeInsets.all(14),
+                            margin: AppSpacing.cardMarginBottom,
+                            padding: EdgeInsets.all(AppSizes.md),
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                   colors: [
@@ -428,22 +578,22 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                         .withOpacity(0.7),
                                   ]),
                               borderRadius:
-                              BorderRadius.circular(14),
+                              BorderRadius.circular(AppSizes.radiusLG),
                             ),
                             child: Row(
                               children: [
                                 Icon(Icons.event_available,
-                                    color: Colors.white, size: 28),
-                                SizedBox(width: 12),
+                                    color: Colors.white, size: AppSizes.iconLG),
+                                AppSpacing.wMD,
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                     CrossAxisAlignment.start,
                                     children: [
-                                      Text("موعدك القادم ⏰",
+                                      Text(l10n.nextAppointment,
                                           style: TextStyle(
                                               color: Colors.white70,
-                                              fontSize: 12)),
+                                              fontSize: AppSizes.sm)),
                                       Text(
                                           "د. ${next['doctorName'] ?? ''}"
                                               " • ${next['date'] ?? ''}"
@@ -451,7 +601,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                           style: TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 13,
+                                            fontSize: AppSizes.md,
                                           )),
                                     ],
                                   ),
@@ -464,24 +614,24 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
                       // ━━━ Health Tip ━━━
                       Container(
-                        margin: EdgeInsets.only(bottom: 12),
-                        padding: EdgeInsets.all(14),
+                        margin: AppSpacing.cardMarginBottom,
+                        padding: EdgeInsets.all(AppSizes.md),
                         decoration: BoxDecoration(
                           color: Colors.teal.shade50,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                           border: Border.all(
                               color: Colors.teal.shade200),
                         ),
                         child: Row(
                           children: [
                             Text("💡",
-                                style: TextStyle(fontSize: 22)),
-                            SizedBox(width: 10),
+                                style: TextStyle(fontSize: AppSizes.iconMD)),
+                            AppSpacing.wMD,
                             Expanded(
                               child: Text(_todayTip,
                                   style: TextStyle(
                                     color: Colors.teal.shade700,
-                                    fontSize: 13,
+                                    fontSize: AppSizes.md,
                                     height: 1.5,
                                   )),
                             ),
@@ -491,11 +641,11 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
                       // ━━━ Water Reminder Card ━━━
                       Container(
-                        margin: EdgeInsets.only(bottom: 16),
-                        padding: EdgeInsets.all(14),
+                        margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                        padding: EdgeInsets.all(AppSizes.md),
                         decoration: BoxDecoration(
                           color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                           border: Border.all(
                               color: Colors.blue.shade200),
                         ),
@@ -504,8 +654,8 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             Row(
                               children: [
                                 Text("💧",
-                                    style: TextStyle(fontSize: 22)),
-                                SizedBox(width: 10),
+                                    style: TextStyle(fontSize: AppSizes.iconMD)),
+                                AppSpacing.wMD,
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -515,13 +665,13 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                           style: TextStyle(
                                             color: Colors.blue.shade700,
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 14,
+                                            fontSize: AppSizes.md,
                                           )),
                                       Text(
                                           "$_waterCups / $_targetCups أكواب",
                                           style: TextStyle(
                                             color: Colors.blue.shade400,
-                                            fontSize: 12,
+                                            fontSize: AppSizes.sm,
                                           )),
                                     ],
                                   ),
@@ -532,28 +682,28 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                     onTap: _addWaterCup,
                                     child: Container(
                                       padding: EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 6),
+                                          horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                                       decoration: BoxDecoration(
                                           color: Colors.blue,
                                           borderRadius:
-                                          BorderRadius.circular(8)),
+                                          BorderRadius.circular(AppSizes.radiusSM)),
                                       child: Text("+ كوب",
                                           style: TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 12,
+                                            fontSize: AppSizes.sm,
                                           )),
                                     ),
                                   )
                                 else
                                   Text("✅",
-                                      style: TextStyle(fontSize: 22)),
+                                      style: TextStyle(fontSize: AppSizes.iconMD)),
                               ],
                             ),
-                            SizedBox(height: 10),
+                            AppSpacing.hMD,
                             // ← Progress Bar
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppSizes.spaceXS),
                               child: LinearProgressIndicator(
                                 value: _waterCups / _targetCups,
                                 backgroundColor:
@@ -564,7 +714,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                 minHeight: 6,
                               ),
                             ),
-                            SizedBox(height: 6),
+                            AppSpacing.hXS,
                             // ← أكواب صغيرة
                             Row(
                               mainAxisAlignment:
@@ -576,7 +726,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                 child: Text(
                                     i < _waterCups ? "💧" : "🫙",
                                     style: TextStyle(
-                                        fontSize: 16)),
+                                        fontSize: AppSizes.lg)),
                               )),
                             ),
                           ],
@@ -588,8 +738,8 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                         onTap: () => Navigator.pushNamed(
                             context, DoctorsListScreen.route),
                         child: Container(
-                          margin: EdgeInsets.only(bottom: 16),
-                          padding: EdgeInsets.all(14),
+                          margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                          padding: EdgeInsets.all(AppSizes.md),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                                 colors: [
@@ -598,35 +748,35 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                       .withOpacity(0.7),
                                 ]),
                             borderRadius:
-                            BorderRadius.circular(14),
+                            BorderRadius.circular(AppSizes.radiusLG),
                           ),
                           child: Row(
                             children: [
                               Icon(Icons.local_hospital_outlined,
-                                  color: Colors.white, size: 28),
-                              SizedBox(width: 12),
+                                  color: Colors.white, size: AppSizes.iconLG),
+                              AppSpacing.wMD,
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment:
                                   CrossAxisAlignment.start,
                                   children: [
-                                    Text("ابحث عن طبيب",
+                                    Text(l10n.searchDoctor,
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 15,
+                                          fontSize: AppSizes.lg,
                                         )),
                                     Text(
-                                        "تصفح أطباء شافي واحجز موعد",
+                                        l10n.browseShafidoctorsandbookanappointment,
                                         style: TextStyle(
                                           color: Colors.white70,
-                                          fontSize: 12,
+                                          fontSize: AppSizes.sm,
                                         )),
                                   ],
                                 ),
                               ),
                               Icon(Icons.arrow_forward_ios,
-                                  color: Colors.white, size: 16),
+                                  color: Colors.white, size: AppSizes.iconSM),
                             ],
                           ),
                         ),
@@ -637,20 +787,20 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                         mainAxisAlignment:
                         MainAxisAlignment.spaceBetween,
                         children: [
-                          Text("أدويتي اليوم 💊",
+                          Text(l10n.todayMedicines,
                               style: AppStyles.semi16black),
                           TextButton(
                             onPressed: () => Navigator.pushNamed(
                                 context,
                                 MedicineReminderScreen.route),
-                            child: Text("كل التذكيرات",
+                            child: Text(l10n.allreminders,
                                 style: TextStyle(
                                     color: AppColors.greenColor,
-                                    fontSize: 12)),
+                                    fontSize: AppSizes.sm)),
                           ),
                         ],
                       ),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
 
                       BlocBuilder<RecordsCubit, RecordsState>(
                         builder: (context, recordState) {
@@ -668,14 +818,14 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
                             if (allMedicines.isEmpty) {
                               return Container(
-                                padding: EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius:
                                     BorderRadius.circular(14)),
                                 child: Center(
-                                    child: Text("لا يوجد أدوية اليوم",
-                                        style: TextStyle(
+                                    child: Text(l10n.therearenomedicinestoday,
+                                        style: const TextStyle(
                                             color: Colors.grey))),
                               );
                             }
@@ -690,17 +840,15 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                     medicineIndex: medicine['medicineIndex'] ?? 0,
                                     patientId: medicine['patientId'] ?? '',
                                     startDate: medicine['startDate'] ?? DateTime.now(),
-                                    totalTimesPerDay: int.tryParse(
-                                        medicine['timing']?.toString()
-                                            ?? '1') ?? 1,
+                                    durationDays: parseDurationDays(
+                                        medicine['duration']?.toString()),
+                                    totalTimesPerDay: parseTimesPerDay(medicine),
                                     onSetReminder: () =>
                                         showSetReminderDialog(
                                           context,
                                           medicine['name'] ?? '',
                                           medicine['dose'] ?? '',
-                                          int.tryParse(medicine[
-                                          'frequency']?.toString()
-                                              ?? '1') ?? 1,
+                                          parseTimesPerDay(medicine),
                                         ),
                                   )).toList(),
                             );
@@ -716,40 +864,40 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                         mainAxisAlignment:
                         MainAxisAlignment.spaceBetween,
                         children: [
-                          Text("آخر الروشتات 📋",
+                          Text(l10n.latestprescriptions,
                               style: AppStyles.semi16black),
                           TextButton(
                             onPressed: () => Navigator.pushNamed(
                                 context,
                                 PrescriptionsScreen.route),
-                            child: Text("عرض الكل",
+                            child: Text(l10n.viewAll,
                                 style: TextStyle(
                                     color: AppColors.greenColor,
-                                    fontSize: 12)),
+                                    fontSize: AppSizes.sm)),
                           ),
                         ],
                       ),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
 
                       BlocBuilder<RecordsCubit, RecordsState>(
                         builder: (context, recordState) {
                           if (recordState is RecordsSuccess) {
                             if (recordState.records.isEmpty) {
                               return Container(
-                                padding: EdgeInsets.all(24),
+                                padding: EdgeInsets.all(AppSizes.spaceXX),
                                 decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius:
-                                    BorderRadius.circular(14)),
+                                    BorderRadius.circular(AppSizes.radiusLG)),
                                 child: Center(
                                   child: Column(
                                     children: [
                                       Icon(
                                           Icons.description_outlined,
-                                          size: 40,
+                                          size: AppSizes.iconXL,
                                           color: Colors.grey.shade300),
-                                      SizedBox(height: 8),
-                                      Text("لا يوجد روشتات",
+                                      AppSpacing.hSM,
+                                      Text(l10n.noPrescriptions,
                                           style: TextStyle(
                                               color: Colors.grey)),
                                     ],
@@ -773,7 +921,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                       DialogUtils.showDeleteConfirm(
                                         context: context,
                                         message:
-                                        "هل تريد حذف هذه الروشتة؟",
+                                        l10n.doyouwanttodeletethisprescription,
                                         onConfirm: () => context
                                             .read<RecordsCubit>()
                                             .deletePatientRecord(
@@ -787,7 +935,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                         },
                       ),
 
-                      SizedBox(height: 20),
+                      AppSpacing.hXL,
                     ],
                   ),
                 ),

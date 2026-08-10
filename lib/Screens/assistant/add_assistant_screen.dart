@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
@@ -101,7 +103,7 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
             ),
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.all(16),
+            padding: AppSpacing.cardPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -118,10 +120,10 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                           labelText: "الاسم الكامل",
                           prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                         ),
                       ),
-                      SizedBox(height: 12),
+                      AppSpacing.hMD,
                       TextField(
                         controller: emailController,
                         keyboardType: TextInputType.emailAddress,
@@ -130,10 +132,10 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                           hintText: "سيستخدمه للتسجيل في التطبيق",
                           prefixIcon: Icon(Icons.email_outlined),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                         ),
                       ),
-                      SizedBox(height: 12),
+                      AppSpacing.hMD,
                       TextField(
                         controller: phoneController,
                         keyboardType: TextInputType.phone,
@@ -141,14 +143,14 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                           labelText: "رقم المحمول",
                           prefixIcon: Icon(Icons.phone_outlined),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                         ),
                       ),
                     ],
                   ),
                 ),
 
-                SizedBox(height: 16),
+                AppSpacing.hLG,
 
                 // Permissions
                 _card(
@@ -187,16 +189,16 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                                 () => _manageWaitingList = val),
                       ),
 
-                      Divider(height: 24),
+                      Divider(height: AppSizes.spaceXX),
 
                       // Locked Permissions
                       Text("قريباً 🔒",
                           style: TextStyle(
                             color: Colors.grey,
-                            fontSize: 12,
+                            fontSize: AppSizes.sm,
                             fontWeight: FontWeight.bold,
                           )),
-                      SizedBox(height: 8),
+                      AppSpacing.hSM,
                       _permissionTile(
                         title: "عرض الملفات الطبية",
                         subtitle: "التشخيص والروشتات والملاحظات",
@@ -217,44 +219,44 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                   ),
                 ),
 
-                SizedBox(height: 24),
+                AppSpacing.hXX,
 
                 // Note
                 Container(
-                  padding: EdgeInsets.all(12),
+                  padding: AppSpacing.cardPaddingSM,
                   decoration: BoxDecoration(
                     color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                     border: Border.all(
                         color: Colors.blue.shade200),
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.info_outline,
-                          color: AppColors.blueColor, size: 18),
-                      SizedBox(width: 8),
+                          color: AppColors.blueColor, size: AppSizes.iconSM),
+                      AppSpacing.wSM,
                       Expanded(
                           child: Text(
                               "سيحتاج الأسيستنت للتسجيل في التطبيق "
                                   "بنفس الإيميل المدخل، ثم يدخل كود الربط.",
                               style: TextStyle(
                                 color: AppColors.blueColor,
-                                fontSize: 12,
+                                fontSize: AppSizes.sm,
                               ))),
                     ],
                   ),
                 ),
 
-                SizedBox(height: 24),
+                AppSpacing.hXX,
 
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blueColor,
-                      padding: EdgeInsets.symmetric(vertical: 16),
+                      padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                     ),
                     onPressed: () {
                       if (nameController.text.isEmpty ||
@@ -280,10 +282,10 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                     },
                     child: Text("إضافة الأسيستنت",
                         style: TextStyle(
-                            color: Colors.white, fontSize: 16)),
+                            color: Colors.white, fontSize: AppSizes.lg)),
                   ),
                 ),
-                SizedBox(height: 20),
+                AppSpacing.hXL,
               ],
             ),
           ),
@@ -303,13 +305,13 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
     return Opacity(
       opacity: enabled ? 1.0 : 0.5,
       child: Container(
-        margin: EdgeInsets.only(bottom: 8),
-        padding: EdgeInsets.all(12),
+        margin: EdgeInsets.only(bottom: AppSizes.spaceSM),
+        padding: AppSpacing.cardPaddingSM,
         decoration: BoxDecoration(
           color: value && enabled
               ? AppColors.blueColor.withOpacity(0.05)
               : Colors.grey.shade50,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
           border: Border.all(
               color: value && enabled
                   ? AppColors.blueColor.withOpacity(0.3)
@@ -320,8 +322,8 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
             Icon(icon,
                 color: value && enabled
                     ? AppColors.blueColor : Colors.grey,
-                size: 22),
-            SizedBox(width: 12),
+                size: AppSizes.iconMD),
+            AppSpacing.wMD,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,12 +331,12 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                   Text(title,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                        fontSize: AppSizes.md,
                         color: enabled ? Colors.black : Colors.grey,
                       )),
                   Text(subtitle,
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 11)),
+                          color: Colors.grey, fontSize: AppSizes.xs)),
                 ],
               ),
             ),
@@ -345,7 +347,7 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
               onChanged: onChanged,
             )
                 : Icon(Icons.lock_outline,
-                color: Colors.grey, size: 18),
+                color: Colors.grey, size: AppSizes.iconSM),
           ],
         ),
       ),
@@ -355,10 +357,10 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
   Widget _card({required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16),
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
       ),
       child: child,
     );
@@ -367,15 +369,15 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
   Widget _sectionTitle(
       String title, IconData icon, Color color) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 16),
+      padding: EdgeInsets.only(bottom: AppSizes.spaceLG),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 20),
-          SizedBox(width: 8),
+          Icon(icon, color: color, size: AppSizes.iconMD),
+          AppSpacing.wSM,
           Text(title,
               style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontSize: 16, color: color)),
+                  fontSize: AppSizes.lg, color: color)),
         ],
       ),
     );

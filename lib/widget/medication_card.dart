@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_Styles.dart';
 import '../features/medication/medication_adherence_service.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../utils/Colors.dart';
 import '../utils/medicine_adherence.dart';
 
@@ -127,52 +130,44 @@ class _MedicineCardState extends State<MedicineCard> {
   }
 
   void _showDayCompleteMessage() {
+    if (!mounted) return;
     final remainingDays = widget.durationDays - _courseDay;
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppSizes.radiusXL),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(remainingDays > 0 ? "🌙" : "🎉",
-                style: TextStyle(fontSize: 50)),
-            SizedBox(height: 16),
+                style: const TextStyle(fontSize: 50)),
+            AppSpacing.hLG,
             Text(
               remainingDays > 0
                   ? "أكملت جرعاتك اليوم ✅"
                   : "خلّصت مدة العلاج بالكامل ✅",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
+              style: AppStyles.h3,
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 8),
-            if (remainingDays > 0)
+            AppSpacing.hSM,
+            Text(
+              "اللهم اشفِه شفاءً لا يُغادر سقماً،\nولا يُبقي ألماً 🤲",
+              style: AppStyles.bodyMD.copyWith(
+                  color: Colors.grey, height: 1.8),
+              textAlign: TextAlign.center,
+            ),
+            if (remainingDays > 0) ...[
+              AppSpacing.hMD,
               Text(
-                "باقي $remainingDays يوم من مدة العلاج\n"
-                "نسبة التزامك: $_adherence%",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 14,
-                  height: 1.7,
-                ),
-                textAlign: TextAlign.center,
-              )
-            else
-              Text(
-                "نسبة التزامك النهائية: $_adherence%\n"
-                "اللهم اشفِه شفاءً لا يُغادر سقماً 🤲",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 14,
-                  height: 1.7,
-                ),
+                "باقي $remainingDays يوم من مدة العلاج",
+                style: AppStyles.bodySM,
                 textAlign: TextAlign.center,
               ),
+            ],
           ],
         ),
         actions: [
@@ -180,16 +175,17 @@ class _MedicineCardState extends State<MedicineCard> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.greenColor,
+                minimumSize: Size(AppSizes.w(40), AppSizes.btnSM),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                 ),
               ),
               onPressed: () => Navigator.pop(context),
               child: Text("آمين 🤍",
-                  style: TextStyle(color: Colors.white)),
+                  style: AppStyles.labelMDWhite),
             ),
           ),
-          SizedBox(height: 8),
+          AppSpacing.hSM,
         ],
       ),
     );
@@ -201,13 +197,13 @@ class _MedicineCardState extends State<MedicineCard> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.greenColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
         ),
         content: Row(
           children: [
             Icon(Icons.check_circle_outline,
-                color: Colors.white, size: 20),
-            SizedBox(width: 8),
+                color: Colors.white, size: AppSizes.iconMD),
+            AppSpacing.wSM,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,12 +213,13 @@ class _MedicineCardState extends State<MedicineCard> {
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
+                        fontSize: AppSizes.md,
                       )),
                   Text(
                     "باقي $remaining جرعة النهاردة • التزام $_adherence%",
                     style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 12,
+                      fontSize: AppSizes.sm,
                     ),
                   ),
                 ],
@@ -239,7 +236,7 @@ class _MedicineCardState extends State<MedicineCard> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Container(
-        margin: EdgeInsets.only(bottom: 10),
+        margin: EdgeInsets.only(bottom: AppSizes.spaceMD),
         height: 80,
         alignment: Alignment.center,
         child: SizedBox(
@@ -251,11 +248,11 @@ class _MedicineCardState extends State<MedicineCard> {
     }
 
     return Container(
-      margin: EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.only(bottom: AppSizes.spaceMD),
       padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _takenToday ? Colors.green.shade50 : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
         border: Border.all(
           color: _takenToday
               ? Colors.green.shade200
@@ -276,17 +273,17 @@ class _MedicineCardState extends State<MedicineCard> {
                   color: _takenToday
                       ? Colors.green.withOpacity(0.15)
                       : Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                 ),
                 child: Icon(
                   _takenToday
                       ? Icons.check_circle_outline
                       : Icons.medication_outlined,
                   color: _takenToday ? Colors.green : Colors.orange,
-                  size: 24,
+                  size: AppSizes.iconLG,
                 ),
               ),
-              SizedBox(width: 12),
+              AppSpacing.wMD,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,7 +295,7 @@ class _MedicineCardState extends State<MedicineCard> {
                             widget.name,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: AppSizes.md,
                               decoration: _takenToday
                                   ? TextDecoration.lineThrough
                                   : null,
@@ -311,16 +308,16 @@ class _MedicineCardState extends State<MedicineCard> {
                         if (widget.ownerName != null)
                           Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                                horizontal: AppSizes.spaceXS, vertical: 2),
                             decoration: BoxDecoration(
                               color: Colors.purple.shade50,
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                             ),
                             child: Text(
                               "لـ ${widget.ownerName}",
                               style: TextStyle(
                                 color: Colors.purple,
-                                fontSize: 10,
+                                fontSize: AppSizes.xs,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -334,20 +331,20 @@ class _MedicineCardState extends State<MedicineCard> {
                           child: Text(
                             widget.dose,
                             style: TextStyle(
-                                color: Colors.grey, fontSize: 12),
+                                color: Colors.grey, fontSize: AppSizes.sm),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Text(" • ",
                             style: TextStyle(color: Colors.grey)),
                         Icon(Icons.access_time,
-                            size: 12, color: Colors.grey),
+                            size: AppSizes.xs, color: Colors.grey),
                         SizedBox(width: 2),
                         Flexible(
                           child: Text(
                             widget.time,
                             style: TextStyle(
-                                color: Colors.grey, fontSize: 12),
+                                color: Colors.grey, fontSize: AppSizes.sm),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -356,7 +353,7 @@ class _MedicineCardState extends State<MedicineCard> {
                   ],
                 ),
               ),
-              SizedBox(width: 8),
+              AppSpacing.wSM,
               Column(
                 children: [
                   if (!_takenToday && !_courseFinished)
@@ -364,16 +361,16 @@ class _MedicineCardState extends State<MedicineCard> {
                       onTap: _markTaken,
                       child: Container(
                         padding: EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                            horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                         decoration: BoxDecoration(
                           color: AppColors.greenColor,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                         ),
                         child: Text(
                           "أخذت",
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 11,
+                            fontSize: AppSizes.xs,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -384,7 +381,7 @@ class _MedicineCardState extends State<MedicineCard> {
                       "✅ اليوم",
                       style: TextStyle(
                         color: Colors.green,
-                        fontSize: 11,
+                        fontSize: AppSizes.xs,
                         fontWeight: FontWeight.bold,
                       ),
                     )
@@ -393,11 +390,11 @@ class _MedicineCardState extends State<MedicineCard> {
                       "انتهت",
                       style: TextStyle(
                         color: Colors.grey,
-                        fontSize: 11,
+                        fontSize: AppSizes.xs,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  SizedBox(height: 6),
+                  AppSpacing.hXS,
                   GestureDetector(
                     onTap: widget.hasReminder
                         ? widget.onCancelReminder
@@ -405,22 +402,22 @@ class _MedicineCardState extends State<MedicineCard> {
                     child: widget.hasReminder
                         ? Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 3),
+                                horizontal: AppSizes.spaceXS, vertical: 3),
                             decoration: BoxDecoration(
                               color: Colors.red.shade50,
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                             ),
                             child: Text(
                               "إلغاء ⏰",
                               style: TextStyle(
                                 color: Colors.red,
-                                fontSize: 10,
+                                fontSize: AppSizes.xs,
                               ),
                             ),
                           )
                         : Icon(
                             Icons.notifications_outlined,
-                            size: 18,
+                            size: AppSizes.iconSM,
                             color: Colors.grey,
                           ),
                   ),
@@ -429,7 +426,7 @@ class _MedicineCardState extends State<MedicineCard> {
             ],
           ),
 
-          SizedBox(height: 10),
+          AppSpacing.hMD,
 
           // Daily dose progress
           Row(
@@ -437,55 +434,55 @@ class _MedicineCardState extends State<MedicineCard> {
               widget.totalTimesPerDay,
               (i) => Expanded(
                 child: Container(
-                  height: 4,
+                  height: AppSizes.spaceXS,
                   margin: EdgeInsets.only(
                       right: i < widget.totalTimesPerDay - 1 ? 4 : 0),
                   decoration: BoxDecoration(
                     color: i < _takenTodayCount
                         ? Colors.green
                         : Colors.grey.shade200,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                   ),
                 ),
               ),
             ),
           ),
 
-          SizedBox(height: 8),
+          AppSpacing.hSM,
 
           // Course + adherence
           Row(
             children: [
               Icon(Icons.calendar_today_outlined,
-                  size: 12, color: Colors.grey),
-              SizedBox(width: 4),
+                  size: AppSizes.xs, color: Colors.grey),
+              AppSpacing.wXS,
               Text(
                 "اليوم $_courseDay من ${widget.durationDays}",
-                style: TextStyle(color: Colors.grey, fontSize: 11),
+                style: TextStyle(color: Colors.grey, fontSize: AppSizes.xs),
               ),
               Spacer(),
               Container(
                 padding:
-                    EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    EdgeInsets.symmetric(horizontal: AppSizes.spaceSM, vertical: 3),
                 decoration: BoxDecoration(
                   color: _adherenceColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 ),
                 child: Text(
                   "التزام $_adherence%",
                   style: TextStyle(
                     color: _adherenceColor,
-                    fontSize: 11,
+                    fontSize: AppSizes.xs,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 4),
+          AppSpacing.hXS,
           Text(
             "$_totalTaken / $_expectedSoFar جرعة",
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 10),
+            style: TextStyle(color: Colors.grey.shade500, fontSize: AppSizes.xs),
           ),
         ],
       ),

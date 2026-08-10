@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAssistantOf(doctorId) {
+      return isSignedIn()
+        && userDoc().role == 'assistant'
+        && userDoc().linkedDoctorId == doctorId;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update, delete: if isSignedIn() && request.auth.uid == userId;
+
+      match /family_members/{memberId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn() && (
+        resource.data.doctorId == request.auth.uid ||
+        resource.data.patientId == request.auth.uid ||
+        isAssistantOf(resource.data.doctorId)
+      );
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        resource.data.doctorId == request.auth.uid ||
+        resource.data.patientId == request.auth.uid ||
+        isAssistantOf(resource.data.doctorId)
+      );
+    }
+
+    match /queue/{queueId} {
+      allow read: if isSignedIn() && (
+        resource.data.doctorId == request.auth.uid ||
+        isAssistantOf(resource.data.doctorId)
+      );
+      allow create: if isSignedIn() && (
+        request.resource.data.doctorId == request.auth.uid ||
+        isAssistantOf(request.resource.data.doctorId)
+      );
+      allow update, delete: if isSignedIn() && (
+        resource.data.doctorId == request.auth.uid ||
+        isAssistantOf(resource.data.doctorId)
+      );
+    }
+
+    match /invitations/{invitationId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /doctors/{doctorId}/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == doctorId;
+    }
+
+    match /records/{recordId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /reminders/{reminderId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /medication_adherence/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /ratings/{ratingId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /medical_profiles/{profileId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}

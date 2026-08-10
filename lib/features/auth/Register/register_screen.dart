@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 
 import '../../../Screens/Selected_Role/selected_role_screen.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../../utils/Colors.dart';
 import '../../../utils/app_Styles.dart';
 import '../../../widget/custom_elevated_button.dart';
@@ -20,6 +23,7 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final nameController = TextEditingController();
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final emailController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final passwordController = TextEditingController();
@@ -35,8 +39,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Widget build(BuildContext context) {
 
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,10 +49,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         title: Container(
           child: Column(
             children: [
-              Icon(Icons.monitor_heart, size: 100, color: Colors.white),
-              Text("Create Account", style: AppStyles.semi20white),
-              SizedBox(height: height * 0.001),
-              Text("انشاء حساب جديد", style: AppStyles.w800white),
+              Text(l10n.appName, style: TextStyle(
+                color: AppColors.whiteColor,
+                fontSize: AppSizes.xl5,
+                fontWeight: FontWeight.bold,
+              ),),
+              Text(l10n.createaccount, style: AppStyles.semi20white),
+              SizedBox(height: AppSizes.h(0.1)),
+
             ],
           ),
         ),
@@ -64,12 +70,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Column(
             children: [
               Container(
-                height: height * 0.02,
+                height: AppSizes.h(2),
                 decoration: BoxDecoration(
                   color: AppColors.blueColor,
                   borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(30),
-                    bottomRight: Radius.circular(30),
+                    bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                    bottomRight: Radius.circular(AppSizes.radiusXXL),
                   ),
                 ),
               ),
@@ -79,22 +85,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 elevation: 5,
                 color: AppColors.whiteColor,
-                margin: EdgeInsetsGeometry.all(20),
+                margin: EdgeInsets.all(AppSizes.spaceXL),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadiusGeometry.circular(20),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                 ),
 
                 child: Column(
                   children: [
                     Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: width * 0.05,
-                        vertical: height * 0.02,
+                        horizontal: AppSizes.w(5),
+                        vertical: AppSizes.h(2),
                       ),
                       child: CustomTextField(
                         controller: nameController,
-                        hintText: "Enter your full name ",
-                        labelText: "full name / الاسم كامل",
+                        hintText: l10n.enteryourfullname,
+                        labelText: l10n.fullName,
                         labelStyle: TextStyle(color: AppColors.blackColor),
                         prefixIcon: Icon(
                           Icons.person,
@@ -106,13 +112,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: width * 0.05,
-                        vertical: height * 0.02,
+                        horizontal: AppSizes.w(5),
+                        vertical: AppSizes.h(2),
                       ),
                       child: CustomTextField(
                         controller: emailController,
-                        hintText: "Enter your email ",
-                        labelText: "Email / البريد الالكتروني",
+                        hintText: l10n.pleaseenteryouremailaddress,
+                        labelText: l10n.email,
                         labelStyle: TextStyle(color: AppColors.blackColor),
                         prefixIcon: Icon(
                           Icons.email_outlined,
@@ -123,13 +129,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: width * 0.05,
-                        vertical: height * 0.02,
+                        horizontal: AppSizes.w(5),
+                        vertical: AppSizes.h(2),
                       ),
                       child: CustomTextField(
                         controller: passwordController,
-                        hintText: "Enter your password  ",
-                        labelText: "Password / كلمة المرور",
+                        hintText: l10n.enteryourpassword,
+                        labelText: l10n.password,
                         obscureText: true,
                         maxLines: 1,
                         labelStyle: TextStyle(color: AppColors.blackColor),
@@ -139,16 +145,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: width * 0.05,
-                        vertical: height * 0.02,
+                        horizontal: AppSizes.w(5),
+                        vertical: AppSizes.h(2),
                       ),
                       child: CustomTextField(
 
                         maxLines: 1,
                         controller: confirmPasswordController,
                         obscureText: true,
-                        hintText: "Enter your password ",
-                        labelText: "Password / تاكيد كلمة المرور ",
+                        hintText: l10n.enteryourpassword,
+                        labelText: l10n.confirmPassword,
 
                         labelStyle: TextStyle(color: AppColors.blackColor),
                         prefixIcon: Icon(
@@ -163,7 +169,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.all(15),
+                      padding: EdgeInsets.all(AppSizes.spaceLG),
                       child:
                       BuildRegisterButton(
                         nameController: nameController,

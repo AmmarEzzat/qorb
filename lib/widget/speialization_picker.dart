@@ -1,6 +1,8 @@
 // lib/widget/specialization_picker.dart
 
 import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../utils/Colors.dart';
 import '../utils/specializations.dart';
 
@@ -25,7 +27,7 @@ class SpecializationPicker extends StatefulWidget {
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-              top: Radius.circular(24))),
+              top: Radius.circular(AppSizes.radiusXXL))),
       builder: (_) => SpecializationPicker(
         selectedValue: current,
         onSelected: (val) {
@@ -73,42 +75,42 @@ class _SpecializationPickerState
         children: [
           Center(
             child: Container(
-              margin: EdgeInsets.only(top: 12),
-              width: 40, height: 4,
+              margin: EdgeInsets.only(top: AppSizes.spaceMD),
+              width: AppSizes.avatarMD, height: AppSizes.spaceXS,
               decoration: BoxDecoration(
                   color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2)),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
             ),
           ),
-          SizedBox(height: 12),
+          AppSpacing.hMD,
 
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            padding: AppSpacing.screenPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text("اختر التخصص الطبي",
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: AppSizes.xl,
                       fontWeight: FontWeight.bold,
                     )),
-                SizedBox(height: 12),
+                AppSpacing.hMD,
                 TextField(
                   controller: searchController,
                   onChanged: _filter,
                   decoration: InputDecoration(
                     hintText: "ابحث عن تخصص...",
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: Icon(Icons.search, size: AppSizes.iconMD),
                     suffixIcon: searchController.text.isNotEmpty
                         ? IconButton(
-                        icon: Icon(Icons.clear),
+                        icon: Icon(Icons.clear, size: AppSizes.iconMD),
                         onPressed: () {
                           searchController.clear();
                           _filter('');
                         })
                         : null,
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                     contentPadding: EdgeInsets.symmetric(
                         vertical: 10),
                   ),
@@ -117,18 +119,18 @@ class _SpecializationPickerState
             ),
           ),
 
-          SizedBox(height: 8),
+          AppSpacing.hSM,
           Divider(height: 1),
 
           Expanded(
             child: filtered.isEmpty
                 ? Center(
                 child: Text("لا توجد نتائج",
-                    style: TextStyle(color: Colors.grey)))
+                    style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)))
                 : ListView.builder(
               controller: sc,
               padding: EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 8),
+                  horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceSM),
               itemCount: filtered.length,
               itemBuilder: (_, i) {
                 // ← spec هنا String مباشرة
@@ -140,7 +142,7 @@ class _SpecializationPickerState
                   title: Text(
                       spec, // ← String مباشرة
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppSizes.md,
                         color: isSelected
                             ? AppColors.blueColor
                             : Colors.black87,
@@ -150,13 +152,13 @@ class _SpecializationPickerState
                       )),
                   trailing: isSelected
                       ? Icon(Icons.check_circle,
-                      color: AppColors.blueColor)
+                      color: AppColors.blueColor, size: AppSizes.iconSM)
                       : null,
                   tileColor: isSelected
                       ? AppColors.blueColor.withOpacity(0.05)
                       : null,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
                   onTap: () => widget.onSelected(spec),
                 );
               },

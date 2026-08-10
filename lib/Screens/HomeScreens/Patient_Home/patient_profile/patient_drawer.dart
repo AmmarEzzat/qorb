@@ -8,7 +8,11 @@ import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_p
 import 'package:shafy/Screens/family/manage_family_screen.dart';
 import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
+import 'package:shafy/Screens/vital_signs/vital_signs_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../../../features/auth/login/login_screen.dart';
 import '../../../../utils/Colors.dart';
 import '../../../notification/notification_screen.dart';
@@ -25,7 +29,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
   @override
   Widget build(BuildContext context) {
     final user = context.read<AuthCubit>().currentUser;
-
+    AppLocalizations  l10n = AppLocalizations.of(context)!;
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -37,7 +41,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 CircleAvatar(
-                  radius: 30,
+                  radius: AppSizes.avatarSM,
                   backgroundColor: Colors.white,
                   backgroundImage: user?.photoUrl != null
                       ? NetworkImage(user!.photoUrl!) as ImageProvider
@@ -46,29 +50,29 @@ class _PatientDrawerState extends State<PatientDrawer> {
                       ? Icon(
                           Icons.person,
                           color: AppColors.greenColor,
-                          size: 35,
+                          size: AppSizes.iconXL,
                         )
                       : null,
                 ),
-                SizedBox(height: 8),
+                AppSpacing.hSM,
                 Text(
                   user?.name ?? '',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: AppSizes.lg,
                   ),
                 ),
                 Text(
                   "@${user?.username ?? ''}",
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: Colors.white70, fontSize: AppSizes.md),
                 ),
               ],
             ),
           ),
           ListTile(
             leading: Icon(Icons.person_outline, color: AppColors.greenColor),
-            title: Text("Profile / الملف الشخصي"),
+            title: Text(l10n.profile),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, PatientProfileScreen.route);
@@ -76,21 +80,31 @@ class _PatientDrawerState extends State<PatientDrawer> {
           ),
           ListTile(
             leading: Icon(Icons.alarm, color: AppColors.greenColor),
-            title: Text("تذكيرات الأدوية"),
+            title: Text(l10n.medicineReminders),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, MedicineReminderScreen.route);
             },
           ),
           ListTile(
+            leading: Icon(Icons.monitor_heart_outlined,
+                color: AppColors.greenColor),
+            title: Text(l10n.myhealthmeasurements),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, VitalSignsScreen.route);
+            },
+          ),
+
+          ListTile(
             leading: Icon(
               Icons.local_hospital_outlined,
               color: AppColors.greenColor,
             ),
-            title: Text("أطباء شافي"),
+            title: Text(l10n.shafydoctors),
             subtitle: Text(
-              "تصفح الأطباء واحجز موعد",
-              style: TextStyle(fontSize: 11),
+              l10n.browsedoctorsandbookanappointment,
+              style: TextStyle(fontSize: AppSizes.xs),
             ),
             onTap: () {
               Navigator.pop(context);
@@ -99,7 +113,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
           ),
           ListTile(
             leading: Icon(Icons.calendar_today, color: AppColors.greenColor),
-            title: Text("مواعيدي"),
+            title: Text(l10n.myAppointments),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, PatientAppointmentsScreen.route);
@@ -110,7 +124,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
               Icons.medical_information_outlined,
               color: AppColors.greenColor,
             ),
-            title: Text("الملف الطبي"),
+            title: Text(l10n.medicalProfile),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, MedicalProfileSetupScreen.route);
@@ -118,7 +132,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
           ),
           ListTile(
             leading: Icon(Icons.family_restroom, color: AppColors.greenColor),
-            title: Text("إدارة الأسرة"),
+            title: Text(l10n.familyManagement),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, ManageFamilyScreen.route);
@@ -129,7 +143,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
               Icons.notifications_outlined,
               color: AppColors.greenColor,
             ),
-            title: Text("Notifications / الإشعارات"),
+            title: Text(l10n.notifications),
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, NotificationsScreen.route);
@@ -139,7 +153,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
             title: Text(
-              "Logout / تسجيل الخروج",
+             l10n.logout,
               style: TextStyle(color: Colors.red),
             ),
             onTap: () async {

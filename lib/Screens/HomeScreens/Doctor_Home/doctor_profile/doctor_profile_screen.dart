@@ -1,14 +1,21 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
-import '../../../../utils/Colors.dart';
-import '../../../../utils/app_Styles.dart';
-import '../../../../utils/dialog_utils.dart';
-import '../../../../widget/custom_elevated_button.dart';
+
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/dialog_utils.dart';
+import 'package:shafy/utils/cloudinary_service.dart';
+import 'package:shafy/utils/locale_provider.dart';
+import 'package:shafy/widget/custom_elevated_button.dart';
 
 class DoctorProfileScreen extends StatefulWidget {
   static const String route = "DoctorProfileScreen";
@@ -20,6 +27,7 @@ class DoctorProfileScreen extends StatefulWidget {
 
 class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   File? _localPhoto;
+  bool _uploadingPhoto = false;
   final summaryController = TextEditingController();
   final addressController = TextEditingController();
   final priceController = TextEditingController();
@@ -45,25 +53,56 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
 
 
   Future<void> _pickPhoto() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 70,
-      maxWidth: 500,
-    );
-    if (picked != null) {
-      setState(() => _localPhoto = File(picked.path));
-      if (context.mounted) {
-        // ← نفس الاستدعاء، بس الـ Cubit بقى بيستخدم Cloudinary من جواه
-        await context.read<AuthCubit>().uploadProfilePhoto(File(picked.path));
+    try {
+      final authCubit = context.read<AuthCubit>();
+      if (kIsWeb) {
+        // ← على Web استخدم طريقة مختلفة
+        final picker = ImagePicker();
+        final picked = await picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 70,
+          maxWidth: 500,
+        );
+        if (picked == null) return;
+
+        // على Web الـ File مش بيشتغل بنفس الطريقة
+        // لازم نستخدم bytes
+        final bytes = await picked.readAsBytes();
+
+        setState(() => _uploadingPhoto = true);
+
+
+        final url = await CloudinaryService.uploadImageBytes(
+            bytes, picked.name);
+
+        if (url != null && mounted) {
+          await authCubit.updatePhotoUrl(url);
+        }
+      } else {
+        // ← على Mobile عادي
+        final picker = ImagePicker();
+        final picked = await picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 70,
+          maxWidth: 500,
+        );
+        if (picked == null) return;
+
+        setState(() {
+          _localPhoto = File(picked.path);
+          _uploadingPhoto = true;
+        });
+
+        await authCubit.uploadProfilePhoto(File(picked.path));
       }
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-
+    final l10n = AppLocalizations.of(context)!;
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is AuthError) {
@@ -89,11 +128,15 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
               title: Column(
                 children: [
                   Text("Profile", style: AppStyles.semi20white),
-                  Text("الملف الشخصي", style: AppStyles.w800white),
+                  const Text("الملف الشخصي", style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold
+                  )),
                 ],
               ),
             ),
-            body: state is AuthLoading
+            body: (state is AuthLoading && !_uploadingPhoto)
                 ? Center(child: CircularProgressIndicator())
                 : SingleChildScrollView(
                     child: Column(
@@ -101,46 +144,61 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         // Header
                         Container(
                           width: double.infinity,
-                          padding: EdgeInsets.symmetric(vertical: 24),
+                          padding: EdgeInsets.symmetric(vertical: AppSizes.spaceXX),
                           decoration: BoxDecoration(
                             color: AppColors.blueColor,
                             borderRadius: BorderRadius.only(
-                              bottomLeft: Radius.circular(30),
-                              bottomRight: Radius.circular(30),
+                              bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                              bottomRight: Radius.circular(AppSizes.radiusXXL),
                             ),
                           ),
                           child: Column(
                             children: [
                               // Photo
                               GestureDetector(
-                                onTap: _pickPhoto,
+                                onTap: _uploadingPhoto ? null : _pickPhoto,
                                 child: Stack(
                                   children: [
                                     CircleAvatar(
-                                      radius: 50,
+                                      radius: AppSizes.avatarLG,
                                       backgroundColor: Colors.white,
-                                      backgroundImage: _localPhoto != null
-                                          ? FileImage(_localPhoto!)
-                                                as ImageProvider
-                                          : photoUrl != null
-                                          ? NetworkImage(photoUrl)
-                                                as ImageProvider
-                                          : null,
-                                      child:
-                                          _localPhoto == null &&
-                                              photoUrl == null
-                                          ? Icon(
-                                              Icons.medical_services_outlined,
-                                              color: AppColors.blueColor,
-                                              size: 50,
-                                            )
-                                          : null,
+                                      child: ClipOval(
+                                        child: _localPhoto != null
+                                            ? Image.file(_localPhoto!,
+                                                width: AppSizes.avatarLG * 2,
+                                                height: AppSizes.avatarLG * 2,
+                                                fit: BoxFit.cover)
+                                            : photoUrl != null
+                                                ? Image.network(photoUrl,
+                                                    width: AppSizes.avatarLG * 2,
+                                                    height: AppSizes.avatarLG * 2,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (ctx, _, __) =>
+                                                        Icon(Icons.medical_services_outlined,
+                                                            color: AppColors.blueColor,
+                                                            size: 50))
+                                                : Icon(Icons.medical_services_outlined,
+                                                    color: AppColors.blueColor,
+                                                    size: 50),
+                                      ),
                                     ),
+                                    if (_uploadingPhoto)
+                                      Positioned.fill(
+                                        child: CircleAvatar(
+                                          radius: AppSizes.avatarLG,
+                                          backgroundColor: Colors.black45,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    if (!_uploadingPhoto)
                                     Positioned(
                                       bottom: 0,
                                       right: 0,
                                       child: Container(
-                                        padding: EdgeInsets.all(6),
+                                        padding: EdgeInsets.all(AppSizes.spaceXS),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           shape: BoxShape.circle,
@@ -152,7 +210,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                         child: Icon(
                                           Icons.camera_alt,
                                           color: AppColors.blueColor,
-                                          size: 14,
+                                          size: AppSizes.sm,
                                         ),
                                       ),
                                     ),
@@ -160,7 +218,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 ),
                               ),
 
-                              SizedBox(height: height * 0.015),
+                              SizedBox(height: AppSizes.h(1.5)),
                               Text(
                                 "Dr. ${user?.name ?? ''}",
                                 style: AppStyles.semi20white,
@@ -169,21 +227,21 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 "د. ${user?.name ?? ''}",
                                 style: AppStyles.w800white,
                               ),
-                              SizedBox(height: height * 0.01),
+                              SizedBox(height: AppSizes.h(1)),
                               Container(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
+                                  horizontal: AppSizes.spaceMD,
+                                  vertical: AppSizes.spaceXS,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                                 ),
                                 child: Text(
                                   user?.specialization ?? '',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 13,
+                                    fontSize: AppSizes.md,
                                   ),
                                 ),
                               ),
@@ -191,37 +249,44 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           ),
                         ),
 
-                        SizedBox(height: height * 0.02),
+                        SizedBox(height: AppSizes.h(2)),
 
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          padding: AppSpacing.screenPadding,
                           child: Column(
                             children: [
                               // Info Cards
                               _infoCard(
-                                Icons.email_outlined,
-                                "Email",
-                                user?.email ?? '',
+                                icon: Icons.email_outlined,
+                                label: "Email",
+                                value: user?.email ?? '',
                               ),
                               _infoCard(
-                                Icons.medical_services_outlined,
-                                "Specialization",
-                                user?.specialization ?? '',
+                                icon: Icons.medical_services_outlined,
+                                label: "Specialization",
+                                value: user?.specialization ?? '',
                               ),
                               _infoCard(
-                                Icons.badge_outlined,
-                                "License",
-                                user?.licenseNumber ?? '',
+                                icon: Icons.badge_outlined,
+                                label: "License",
+                                value: user?.licenseNumber ?? '',
                               ),
                               _infoCard(
-                                Icons.verified_outlined,
-                                "Status",
-                                (user?.isVerified ?? false)
+                                icon: Icons.verified_outlined,
+                                label: "Status",
+                                value: (user?.isVerified ?? false)
                                     ? "Verified ✅"
                                     : "Pending ⏳",
                               ),
-
-                              SizedBox(height: 12),
+                             _infoCard(
+                                icon: Icons.language_outlined,
+                                label: l10n.language,
+                                value: context.watch<LocaleProvider>().isArabic
+                                    ? "العربية 🇪🇬"
+                                    : "English 🇬🇧",
+                                onTap: () => context.read<LocaleProvider>().toggleLocale(),
+                              ),
+                              AppSpacing.hMD,
 
                               // Summary Card
                               _editableCard(
@@ -246,7 +311,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                     color: user?.summary?.isNotEmpty == true
                                         ? Colors.black87
                                         : Colors.grey,
-                                    fontSize: 13,
+                                    fontSize: AppSizes.md,
                                     height: 1.5,
                                   ),
                                 ),
@@ -256,13 +321,13 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                   decoration: InputDecoration(
                                     hintText: "اكتب نبذة عنك...",
                                     border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                                     ),
                                   ),
                                 ),
                               ),
 
-                              SizedBox(height: 12),
+                              AppSpacing.hMD,
 
                               // Clinic Card
                               _editableCard(
@@ -293,10 +358,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                       children: [
                                         Icon(
                                           Icons.location_on,
-                                          size: 14,
+                                          size: AppSizes.xs,
                                           color: Colors.grey,
                                         ),
-                                        SizedBox(width: 6),
+                                        AppSpacing.wXS,
                                         Expanded(
                                           child: Text(
                                             user?.clinicAddress?.isNotEmpty ==
@@ -311,21 +376,21 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                                       true
                                                   ? Colors.black87
                                                   : Colors.grey,
-                                              fontSize: 13,
+                                              fontSize: AppSizes.md,
                                             ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height: 8),
+                                    AppSpacing.hSM,
                                     Row(
                                       children: [
                                         Icon(
                                           Icons.payments_outlined,
-                                          size: 14,
+                                          size: AppSizes.xs,
                                           color: Colors.grey,
                                         ),
-                                        SizedBox(width: 6),
+                                        AppSpacing.wXS,
                                         Text(
                                           user?.consultationPrice != null &&
                                                   user!.consultationPrice! > 0
@@ -339,7 +404,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                                     user!.consultationPrice! > 0
                                                 ? AppColors.greenColor
                                                 : Colors.grey,
-                                            fontSize: 13,
+                                            fontSize: AppSizes.md,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -360,12 +425,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                         ),
                                         border: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(
-                                            10,
+                                            AppSizes.radiusMD,
                                           ),
                                         ),
                                       ),
                                     ),
-                                    SizedBox(height: 12),
+                                    AppSpacing.hMD,
                                     TextField(
                                       controller: priceController,
                                       keyboardType: TextInputType.number,
@@ -375,10 +440,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                         prefixIcon: Icon(
                                           Icons.payments_outlined,
                                         ),
-                                        suffixText: "جنيه",
+                                        suffixText: l10n.egp,
                                         border: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(
-                                            10,
+                                            AppSizes.radiusMD,
                                           ),
                                         ),
                                       ),
@@ -387,11 +452,11 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 ),
                               ),
 
-                              SizedBox(height: height * 0.04),
+                              SizedBox(height: AppSizes.h(4)),
 
                               CustomElevatedButton(
                                 colorborder: AppColors.whiteColor,
-                                text: "Logout / تسجيل الخروج",
+                                text: l10n.logout,
                                 backgroundColor: Colors.red,
                           onbuttonClicked: () async {
                             await context.read<AuthCubit>().logout();
@@ -406,7 +471,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             ],
                           ),
                         ),
-                        SizedBox(height: height * 0.05),
+                        SizedBox(height: AppSizes.h(5)),
                       ],
                     ),
                   ),
@@ -416,38 +481,51 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     );
   }
 
-  Widget _infoCard(IconData icon, String label, String value) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 10),
-      padding: EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.blueColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
+  Widget _infoCard({
+    required IconData icon,
+    required String label,
+    required String value,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+
+      child: Container(
+        margin: EdgeInsets.only(bottom: AppSizes.spaceMD),
+        padding: EdgeInsets.all(AppSizes.md),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(AppSizes.spaceSM),
+              decoration: BoxDecoration(
+                color: AppColors.blueColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+              ),
+              child: Icon(icon, color: AppColors.blueColor, size: AppSizes.iconSM),
             ),
-            child: Icon(icon, color: AppColors.blueColor, size: 18),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(color: Colors.grey, fontSize: 11)),
-                Text(
-                  value,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ],
+            AppSpacing.wMD,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: TextStyle(color: Colors.grey, fontSize: AppSizes.xs)),
+                  Text(
+                    value,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.md),
+                  ),
+                ],
+              ),
+
             ),
-          ),
-        ],
+            if (onTap != null)
+              Icon(Icons.arrow_forward_ios,
+                  size: AppSizes.xs, color: Colors.grey),
+          ],
+        ),
       ),
     );
   }
@@ -464,10 +542,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16),
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,13 +555,13 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
             children: [
               Row(
                 children: [
-                  Icon(icon, color: AppColors.blueColor, size: 18),
-                  SizedBox(width: 8),
+                  Icon(icon, color: AppColors.blueColor, size: AppSizes.iconSM),
+                  AppSpacing.wSM,
                   Text(
                     title,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: AppSizes.md,
                       color: AppColors.blueColor,
                     ),
                   ),
@@ -503,15 +581,14 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.blueColor,
                             padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
+                              horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS,
                             ),
                             minimumSize: Size(0, 0),
                           ),
                           onPressed: onSave,
                           child: Text(
                             "حفظ",
-                            style: TextStyle(color: Colors.white, fontSize: 12),
+                            style: TextStyle(color: Colors.white, fontSize: AppSizes.sm),
                           ),
                         ),
                       ],
@@ -521,12 +598,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       icon: Icon(
                         Icons.edit_outlined,
                         color: Colors.grey,
-                        size: 18,
+                        size: AppSizes.iconSM,
                       ),
                     ),
             ],
           ),
-          SizedBox(height: 8),
+          AppSpacing.hSM,
           isEditing ? editChild : displayChild,
         ],
       ),

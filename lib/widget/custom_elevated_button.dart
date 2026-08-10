@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 
 import '../utils/Colors.dart';
+import '../utils/app_spacing.dart';
+import '../utils/app_sizes.dart';
 import '../utils/app_Styles.dart';
 
 class CustomElevatedButton extends StatelessWidget {
@@ -32,11 +34,11 @@ class CustomElevatedButton extends StatelessWidget {
       style: ElevatedButton.styleFrom(
         backgroundColor: backgroundColor ?? AppColors.blueColor,
         padding: EdgeInsets.symmetric(
-          horizontal: width * 0.03,
-          vertical: height * 0.02,
+          horizontal: AppSizes.w(3),
+          vertical: AppSizes.h(2),
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadiusGeometry.circular(25),
+          borderRadius: BorderRadius.circular(AppSizes.radiusXL),
           side: BorderSide(
             width: 2,
             color: colorborder ?? AppColors.blueColor,

@@ -4,18 +4,24 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 
 abstract class SearchState {}
+
 class SearchInitial extends SearchState {}
+
 class SearchLoading extends SearchState {}
+
 class SearchSuccess extends SearchState {
   final List<UserModel> patients;
+
   SearchSuccess(this.patients);
 }
+
 class SearchEmpty extends SearchState {}
+
 class SearchError extends SearchState {
   final String message;
+
   SearchError(this.message);
 }
-
 // search_cubit.dart
 class SearchCubit extends Cubit<SearchState> {
   SearchCubit() : super(SearchInitial());

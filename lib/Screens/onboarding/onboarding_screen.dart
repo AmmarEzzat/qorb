@@ -1,9 +1,14 @@
-// lib/Screens/onboarding/onboarding_screen.dart
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/login/login_screen.dart';
 import '../../utils/Colors.dart';
+import '../../utils/app_sizes.dart';
+import '../../utils/app_text_styles.dart';
+import '../../utils/app_spacing.dart';
+import '../../utils/locale_provider.dart';
+import '../../widget/language_toggle.dart';
 
 class OnboardingScreen extends StatefulWidget {
   static const String route = "OnboardingScreen";
@@ -17,33 +22,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  final List<OnboardingData> _pages = [
-    OnboardingData(
+  List<_OnboardingData> _getPages(AppLocalizations l10n) => [
+    _OnboardingData(
       icon: Icons.medical_services_outlined,
-      color: Color(0xFF1565C0),
-      title: "ابحث عن طبيبك بسهولة",
-      titleEn: "Find Your Doctor Easily",
-      description:
-      "ابحث بين عشرات الأطباء المتخصصين،\n"
-          "شوف مواعيدهم وأسعارهم، واحجز في ثواني.",
+      color: AppColors.blueColor,
+      title: l10n.onboarding1Title,
+      description: l10n.onboarding1Desc,
     ),
-    OnboardingData(
+    _OnboardingData(
       icon: Icons.description_outlined,
-      color: Color(0xFF2E7D32),
-      title: "روشتات رقمية آمنة",
-      titleEn: "Safe Digital Prescriptions",
-      description:
-      "الدكتور بيبعتلك الروشتة على موبايلك مباشرة،\n"
-          "وبتتحفظ في سجلك الطبي للأبد.",
+      color: AppColors.greenColor,
+      title: l10n.onboarding2Title,
+      description: l10n.onboarding2Desc,
     ),
-    OnboardingData(
+    _OnboardingData(
       icon: Icons.people_outline,
-      color: Color(0xFF6A1B9A),
-      title: "اهتم بصحة أسرتك كلها",
-      titleEn: "Care for Your Whole Family",
-      description:
-      "أضف أفراد أسرتك واحجز لهم مواعيد،\n"
-          "وتابع سجلاتهم الطبية في مكان واحد.",
+      color: Colors.purple,
+      title: l10n.onboarding3Title,
+      description: l10n.onboarding3Desc,
     ),
   ];
 
@@ -64,83 +60,104 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
+    final l10n = AppLocalizations.of(context)!;
+    final pages = _getPages(l10n);
+    final isAr = context.watch<LocaleProvider>().isArabic;
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-            // Skip Button
-            Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: TextButton(
-                  onPressed: _finishOnboarding,
-                  child: Text("تخطي",
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 14,
-                      )),
-                ),
+            // ━━━ Top Bar ━━━
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSizes.spaceLG,
+                vertical: AppSizes.spaceMD,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // ← Language Toggle
+                  _LanguageToggleButton(),
+
+                  // ← Skip Button
+                  TextButton(
+                    onPressed: _finishOnboarding,
+                    child: Text(
+                        l10n.skip,
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: AppSizes.md,
+                        )),
+                  ),
+                ],
               ),
             ),
 
-            // Pages
+            // ━━━ Pages ━━━
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
                 onPageChanged: (i) =>
                     setState(() => _currentPage = i),
-                itemCount: _pages.length,
+                itemCount: pages.length,
                 itemBuilder: (_, i) =>
-                    _buildPage(_pages[i], height, width),
+                    _buildPage(pages[i]),
               ),
             ),
 
-            // Dots + Button
+            // ━━━ Bottom ━━━
             Padding(
-              padding: EdgeInsets.fromLTRB(24, 0, 24, 32),
+              padding: EdgeInsets.fromLTRB(
+                AppSizes.spaceXX,
+                0,
+                AppSizes.spaceXX,
+                AppSizes.spaceXX,
+              ),
               child: Column(
                 children: [
                   // Dots
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(_pages.length, (i) =>
+                    children: List.generate(pages.length, (i) =>
                         AnimatedContainer(
                           duration: Duration(milliseconds: 300),
-                          margin: EdgeInsets.symmetric(horizontal: 4),
-                          width: _currentPage == i ? 24 : 8,
-                          height: 8,
+                          margin: EdgeInsets.symmetric(
+                              horizontal: AppSizes.spaceXS),
+                          width: _currentPage == i
+                              ? AppSizes.spaceXX : AppSizes.spaceSM,
+                          height: AppSizes.spaceSM,
                           decoration: BoxDecoration(
                             color: _currentPage == i
-                                ? _pages[_currentPage].color
+                                ? pages[_currentPage].color
                                 : Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(
+                                AppSizes.spaceXS),
                           ),
                         )),
                   ),
 
-                  SizedBox(height: 32),
+                  AppSpacing.hXX,
 
                   // Button
                   SizedBox(
                     width: double.infinity,
-                    height: 56,
+                    height: AppSizes.btnLG,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor:
-                        _pages[_currentPage].color,
+                        pages[_currentPage].color,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(
+                                AppSizes.radiusLG)),
                         elevation: 0,
                       ),
                       onPressed: () {
-                        if (_currentPage < _pages.length - 1) {
+                        if (_currentPage < pages.length - 1) {
                           _pageController.nextPage(
-                            duration: Duration(milliseconds: 400),
+                            duration: Duration(
+                                milliseconds: 400),
                             curve: Curves.easeInOut,
                           );
                         } else {
@@ -148,12 +165,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         }
                       },
                       child: Text(
-                          _currentPage < _pages.length - 1
-                              ? "التالي"
-                              : "ابدأ الآن",
+                          _currentPage < pages.length - 1
+                              ? l10n.next
+                              : l10n.startNow,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 16,
+                            fontSize: AppSizes.lg,
                             fontWeight: FontWeight.bold,
                           )),
                     ),
@@ -167,58 +184,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildPage(
-      OnboardingData data, double height, double width) {
+  Widget _buildPage(_OnboardingData data) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 32),
+      padding: EdgeInsets.symmetric(
+          horizontal: AppSizes.spaceXXL),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           // Icon Circle
           Container(
-            width: width * 0.5,
-            height: width * 0.5,
+            width: AppSizes.w(55),
+            height: AppSizes.w(55),
             decoration: BoxDecoration(
               color: data.color.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(
               data.icon,
-              size: width * 0.25,
+              size: AppSizes.w(25),
               color: data.color,
             ),
           ),
 
-          SizedBox(height: height * 0.06),
+          AppSpacing.hXXL,
 
           Text(
             data.title,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
+            style: AppTextStyles.h1.copyWith(
+                color: data.color),
             textAlign: TextAlign.center,
           ),
 
-          SizedBox(height: 8),
-
-          Text(
-            data.titleEn,
-            style: TextStyle(
-              fontSize: 14,
-              color: data.color,
-              fontWeight: FontWeight.w500,
-            ),
-            textAlign: TextAlign.center,
-          ),
-
-          SizedBox(height: height * 0.03),
+          AppSpacing.hMD,
 
           Text(
             data.description,
-            style: TextStyle(
-              fontSize: 16,
+            style: AppTextStyles.bodyLG.copyWith(
               color: Colors.grey.shade600,
               height: 1.8,
             ),
@@ -230,18 +231,59 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class OnboardingData {
+// ━━━ Language Toggle Button ━━━
+class _LanguageToggleButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<LocaleProvider>();
+    final isAr = provider.isArabic;
+
+    return GestureDetector(
+      onTap: () => provider.toggleLocale(),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSizes.spaceMD,
+          vertical: AppSizes.spaceXS,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.blueColor.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(
+              AppSizes.radiusXXL),
+          border: Border.all(
+              color: AppColors.blueColor.withOpacity(0.3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+                isAr ? "🇬🇧" : "🇪🇬",
+                style: TextStyle(fontSize: AppSizes.lg)),
+            SizedBox(width: AppSizes.spaceXS),
+            Text(
+                isAr ? "EN" : "عربي",
+                style: TextStyle(
+                  color: AppColors.blueColor,
+                  fontSize: AppSizes.sm,
+                  fontWeight: FontWeight.bold,
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ━━━ Data Model ━━━
+class _OnboardingData {
   final IconData icon;
   final Color color;
   final String title;
-  final String titleEn;
   final String description;
 
-  OnboardingData({
+  _OnboardingData({
     required this.icon,
     required this.color,
     required this.title,
-    required this.titleEn,
     required this.description,
   });
 }

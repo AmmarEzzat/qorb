@@ -1,11 +1,11 @@
 {
-    "name": "shafy",
+    "name": "shafy - شافي",
     "short_name": "shafy",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#2196F3",
+    "theme_color": "#2196F3",
+    "description": "تطبيق شافي لمتابعة المواعيد والجرعات الطبية والملفات الصحية.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

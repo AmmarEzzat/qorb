@@ -1,14 +1,21 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
-import '../../../../features/view_model/auth_cubit.dart';
-import '../../../../features/view_model/auth_state.dart';
-import '../../../../utils/Colors.dart';
-import '../../../../utils/app_Styles.dart';
-import '../../../../utils/dialog_utils.dart';
-import '../../../../widget/custom_elevated_button.dart';
+import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/dialog_utils.dart';
+import 'package:shafy/utils/cloudinary_service.dart';
+import 'package:shafy/widget/custom_elevated_button.dart';
+
+import 'package:shafy/utils/locale_provider.dart';
 
 class PatientProfileScreen extends StatefulWidget {
   static const String route = "PatientProfileScreen";
@@ -20,26 +27,54 @@ class PatientProfileScreen extends StatefulWidget {
 }
 
 class _PatientProfileScreenState extends State<PatientProfileScreen> {
+  late AppLocalizations l10n=AppLocalizations.of(context)!;
+
   File? _localPhoto;
   bool _uploadingPhoto = false;
 
   Future<void> _pickPhoto() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 70,
-      maxWidth: 500,
-    );
-    if (picked == null) return;
-
-    final file = File(picked.path);
-    setState(() {
-      _localPhoto = file;
-      _uploadingPhoto = true;
-    });
-
     try {
-      await context.read<AuthCubit>().uploadProfilePhoto(file);
+      final authCubit = context.read<AuthCubit>();
+      if (kIsWeb) {
+        // ← على Web استخدم طريقة مختلفة
+        final picker = ImagePicker();
+        final picked = await picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 70,
+          maxWidth: 500,
+        );
+        if (picked == null) return;
+
+        // على Web الـ File مش بيشتغل بنفس الطريقة
+        // لازم نستخدم bytes
+        final bytes = await picked.readAsBytes();
+
+        setState(() => _uploadingPhoto = true);
+
+        // ← Upload bytes على Cloudinary
+        final url = await CloudinaryService.uploadImageBytes(
+            bytes, picked.name);
+
+        if (url != null && mounted) {
+          await authCubit.updatePhotoUrl(url);
+        }
+      } else {
+        // ← على Mobile عادي
+        final picker = ImagePicker();
+        final picked = await picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 70,
+          maxWidth: 500,
+        );
+        if (picked == null) return;
+
+        setState(() {
+          _localPhoto = File(picked.path);
+          _uploadingPhoto = true;
+        });
+
+        await authCubit.uploadProfilePhoto(File(picked.path));
+      }
     } finally {
       if (mounted) setState(() => _uploadingPhoto = false);
     }
@@ -47,22 +82,21 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is AuthError) {
           DialogUtils.showMessage(
             context: context,
             message: state.message,
-            title: "خطأ",
-            posActionName: "حسناً",
+            title: l10n.error,
+            posActionName: l10n.ok,
           );
         }
       },
       builder: (context, state) {
         final user = context.read<AuthCubit>().currentUser;
         final photoUrl = user?.photoUrl;
+
 
         return SafeArea(
           child: Scaffold(
@@ -73,8 +107,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               centerTitle: true,
               title: Column(
                 children: [
-                  Text("Profile", style: AppStyles.semi20white),
-                  Text("الملف الشخصي", style: AppStyles.w800white),
+                  Text(l10n.profile, style: AppStyles.semi20white),
                 ],
               ),
             ),
@@ -84,12 +117,12 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   // Header
                   Container(
                     width: double.infinity,
-                    padding: EdgeInsets.symmetric(vertical: 24),
+                    padding: EdgeInsets.symmetric(vertical: AppSizes.spaceXX),
                     decoration: BoxDecoration(
                       color: AppColors.greenColor,
                       borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(30),
-                        bottomRight: Radius.circular(30),
+                        bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                        bottomRight: Radius.circular(AppSizes.radiusXXL),
                       ),
                     ),
                     child: Column(
@@ -100,26 +133,32 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                           child: Stack(
                             children: [
                               CircleAvatar(
-                                radius: 45,
+                                radius: AppSizes.avatarLG,
                                 backgroundColor: Colors.white,
-                                backgroundImage: _localPhoto != null
-                                    ? FileImage(_localPhoto!)
-                                as ImageProvider
-                                    : photoUrl != null
-                                    ? NetworkImage(photoUrl)
-                                as ImageProvider
-                                    : null,
-                                child: _localPhoto == null &&
-                                    photoUrl == null
-                                    ? Icon(Icons.person,
-                                    color: AppColors.greenColor,
-                                    size: 50)
-                                    : null,
+                                child: ClipOval(
+                                  child: _localPhoto != null
+                                      ? Image.file(_localPhoto!,
+                                          width: AppSizes.avatarLG * 2,
+                                          height: AppSizes.avatarLG * 2,
+                                          fit: BoxFit.cover)
+                                      : photoUrl != null
+                                          ? Image.network(photoUrl,
+                                              width: AppSizes.avatarLG * 2,
+                                              height: AppSizes.avatarLG * 2,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (ctx, _, __) =>
+                                                  Icon(Icons.person,
+                                                      color: AppColors.greenColor,
+                                                      size: 50))
+                                          : Icon(Icons.person,
+                                              color: AppColors.greenColor,
+                                              size: 50),
+                                ),
                               ),
                               if (_uploadingPhoto)
                                 Positioned.fill(
                                   child: CircleAvatar(
-                                    radius: 45,
+                                    radius: AppSizes.avatarLG,
                                     backgroundColor: Colors.black45,
                                     child: CircularProgressIndicator(
                                       color: Colors.white,
@@ -131,7 +170,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                 Positioned(
                                   bottom: 0, right: 0,
                                   child: Container(
-                                    padding: EdgeInsets.all(6),
+                                    padding: EdgeInsets.all(AppSizes.spaceXS),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       shape: BoxShape.circle,
@@ -141,66 +180,74 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                     ),
                                     child: Icon(Icons.camera_alt,
                                         color: AppColors.greenColor,
-                                        size: 14),
+                                        size: AppSizes.sm),
                                   ),
                                 ),
                             ],
                           ),
                         ),
-                        SizedBox(height: height * 0.02),
+                        SizedBox(height: AppSizes.h(2)),
                         Text(user?.name ?? '',
                             style: AppStyles.semi20white),
                         Text(user?.email ?? '',
                             style: AppStyles.w800white),
-                        SizedBox(height: height * 0.02),
+                        SizedBox(height: AppSizes.h(2)),
                         Container(
                           padding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 4),
+                              horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(20),
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                           ),
                           child: Text(
                               user?.username ?? '',
                               style: TextStyle(
-                                  color: Colors.white, fontSize: 13)),
+                                  color: Colors.white, fontSize: AppSizes.md)),
                         ),
                       ],
                     ),
                   ),
 
-                  SizedBox(height: height * 0.05),
+                  SizedBox(height: AppSizes.h(5)),
 
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    padding: AppSpacing.screenPadding,
                     child: Column(
                       children: [
                         _buildInfoCard(
                           icon: Icons.email_outlined,
-                          label: "Email / البريد",
+                          label: l10n.email,
                           value: user?.email ?? '',
                         ),
                         _buildInfoCard(
                           icon: Icons.phone_outlined,
-                          label: "Phone / الهاتف",
+                          label: l10n.assistantPhone,
                           value: user?.phone ?? '',
                         ),
                         _buildInfoCard(
                           icon: Icons.cake_outlined,
-                          label: "Age / العمر",
+                          label: l10n.appointmentDate,
                           value: user?.age ?? '',
                         ),
                         _buildInfoCard(
                           icon: Icons.alternate_email,
-                          label: "Username",
+                          label: l10n.patient,
                           value: user?.username ?? '',
                         ),
+                        _buildInfoCard(
+                          icon: Icons.language_outlined,
+                          label: l10n.language,
+                          value: context.watch<LocaleProvider>().isArabic
+                              ? "العربية 🇪🇬"
+                              : "English 🇬🇧",
+                          onTap: () => context.read<LocaleProvider>().toggleLocale(),
+                        ),
 
-                        SizedBox(height: height * 0.05),
+                        SizedBox(height: AppSizes.h(5)),
 
                         CustomElevatedButton(
                           colorborder: AppColors.whiteColor,
-                          text: "Logout / تسجيل الخروج",
+                          text: l10n.logout,
                           backgroundColor: Colors.red,
                           onbuttonClicked: () async {
                             await context.read<AuthCubit>().logout();
@@ -215,7 +262,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       ],
                     ),
                   ),
-                  SizedBox(height: height * 0.05),
+
+                  SizedBox(height: AppSizes.h(5)),
                 ],
               ),
             ),
@@ -229,36 +277,45 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     required IconData icon,
     required String label,
     required String value,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.greenColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: AppSpacing.cardMarginBottom,
+        padding: AppSpacing.cardPadding,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(AppSizes.spaceSM),
+              decoration: BoxDecoration(
+                color: AppColors.greenColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+              ),
+              child: Icon(icon, color: AppColors.greenColor, size: AppSizes.iconMD),
             ),
-            child: Icon(icon, color: AppColors.greenColor, size: 20),
-          ),
-          SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: TextStyle(color: Colors.grey, fontSize: 12)),
-              Text(value,
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 14)),
-            ],
-          ),
-        ],
+            AppSpacing.wMD,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
+                  Text(value,
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+                ],
+              ),
+            ),
+            if (onTap != null)
+              Icon(Icons.arrow_forward_ios,
+                  size: AppSizes.xs, color: Colors.grey),
+          ],
+        ),
       ),
     );
   }

@@ -31,20 +31,22 @@ class AuthCubit extends Cubit<AuthState> {
 
       final role = doc.data()?['role'] ?? '';
       currentUser = UserModel.fromJson(doc.data()!, credential.user!.uid);
-      emit(AuthSuccess(role));
+      if (!isClosed) emit(AuthSuccess(role));
 
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') {
-        emit(AuthError('البريد الإلكتروني غير موجود'));
-      } else if (e.code == 'wrong-password') {
-        emit(AuthError('كلمة المرور غلط'));
-      } else if (e.code == 'invalid-credential') {
-        emit(AuthError('البريد أو كلمة المرور غلط'));
-      } else {
-        emit(AuthError(e.message ?? 'حدث خطأ'));
+      if (!isClosed) {
+        if (e.code == 'user-not-found') {
+          emit(AuthError('البريد الإلكتروني غير موجود'));
+        } else if (e.code == 'wrong-password') {
+          emit(AuthError('كلمة المرور غلط'));
+        } else if (e.code == 'invalid-credential') {
+          emit(AuthError('البريد أو كلمة المرور غلط'));
+        } else {
+          emit(AuthError(e.message ?? 'حدث خطأ'));
+        }
       }
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
 
@@ -66,17 +68,19 @@ class AuthCubit extends Cubit<AuthState> {
         'createdAt': Timestamp.now(),
       });
 
-      emit(AuthSuccess(''));
+      if (!isClosed) emit(AuthSuccess(''));
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'weak-password') {
-        emit(AuthError('كلمة المرور ضعيفة'));
-      } else if (e.code == 'email-already-in-use') {
-        emit(AuthError('البريد الإلكتروني مستخدم بالفعل'));
-      } else {
-        emit(AuthError(e.message ?? 'حدث خطأ'));
+      if (!isClosed) {
+        if (e.code == 'weak-password') {
+          emit(AuthError('كلمة المرور ضعيفة'));
+        } else if (e.code == 'email-already-in-use') {
+          emit(AuthError('البريد الإلكتروني مستخدم بالفعل'));
+        } else {
+          emit(AuthError(e.message ?? 'حدث خطأ'));
+        }
       }
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
 
@@ -95,9 +99,9 @@ class AuthCubit extends Cubit<AuthState> {
           .collection('users')
           .doc(uid)
           .update({'role': role});
-      emit(AuthSuccess(role));
+      if (!isClosed) emit(AuthSuccess(role));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
 
@@ -133,9 +137,9 @@ class AuthCubit extends Cubit<AuthState> {
       // ← جيب البيانات وحدث currentUser
       await getCurrentUser();
 
-      emit(ProfileSaved(role));
+      if (!isClosed) emit(ProfileSaved(role));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
 
@@ -147,21 +151,21 @@ class AuthCubit extends Cubit<AuthState> {
           .doc(uid)
           .get();
       currentUser = UserModel.fromJson(doc.data()!, uid);
-      emit(AuthSuccess(currentUser!.role));
+      if (!isClosed) emit(AuthSuccess(currentUser!.role));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
   Future<void> uploadProfilePhoto(File imageFile) async {
     try {
-      emit(AuthLoading());
+      if (!isClosed) emit(AuthLoading());
       final uid = _auth.currentUser!.uid;
 
       // ← رفع على Cloudinary بدل Firebase Storage
       final url = await CloudinaryService.uploadImage(imageFile);
 
       if (url == null) {
-        emit(AuthError('فشل رفع الصورة، حاول مرة أخرى'));
+        if (!isClosed) emit(AuthError('فشل رفع الصورة، حاول مرة أخرى'));
         return;
       }
 
@@ -171,9 +175,26 @@ class AuthCubit extends Cubit<AuthState> {
           .update({'photoUrl': url});
 
       currentUser = currentUser?.copyWith(photoUrl: url);
-      emit(AuthSuccess(currentUser!.role));
+      if (!isClosed) emit(AuthSuccess(currentUser!.role));
     } catch (e) {
-      emit(AuthError('فشل رفع الصورة: ${e.toString()}'));
+      if (!isClosed) emit(AuthError('فشل رفع الصورة: ${e.toString()}'));
+    }
+  }
+
+  Future<void> updatePhotoUrl(String url) async {
+    try {
+      if (!isClosed) emit(AuthLoading());
+      final uid = _auth.currentUser!.uid;
+
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .update({'photoUrl': url});
+
+      currentUser = currentUser?.copyWith(photoUrl: url);
+      if (!isClosed) emit(AuthSuccess(currentUser!.role));
+    } catch (e) {
+      if (!isClosed) emit(AuthError('فشل تحديث الصورة: ${e.toString()}'));
     }
   }
 
@@ -187,29 +208,14 @@ class AuthCubit extends Cubit<AuthState> {
           .doc(uid)
           .update({'summary': summary});
 
-      currentUser = UserModel(
-        uid: currentUser!.uid,
-        ratingCount: currentUser!.ratingCount,
-        linkedDoctorId: currentUser!.linkedDoctorId,
-        linkedDoctorName: currentUser!.linkedDoctorName,
-        name: currentUser!.name,
-        email: currentUser!.email,
-        role: currentUser!.role,
-        photoUrl: currentUser!.photoUrl,
-        specialization: currentUser!.specialization,
-        licenseNumber: currentUser!.licenseNumber,
-        summary: summary, // ← الجديد
-        isVerified: currentUser!.isVerified,
-        username: currentUser!.username,
-        birthDate: currentUser!.birthDate,
-        phone: currentUser!.phone,
-      );
+      currentUser = currentUser?.copyWith(summary: summary);
 
-      emit(AuthSuccess(currentUser!.role));
+      if (!isClosed) emit(AuthSuccess(currentUser!.role));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
+
   Future<void> updateClinicInfo({
     required String address,
     required double price,
@@ -220,31 +226,15 @@ class AuthCubit extends Cubit<AuthState> {
         'clinicAddress': address,
         'consultationPrice': price,
       });
-      currentUser = UserModel(
-        uid: currentUser!.uid,
-        name: currentUser!.name,
-        email: currentUser!.email,
-        role: currentUser!.role,
-        photoUrl: currentUser!.photoUrl,
-        specialization: currentUser!.specialization,
-        licenseNumber: currentUser!.licenseNumber,
-        summary: currentUser!.summary,
-        isVerified: currentUser!.isVerified,
-        username: currentUser!.username,
-        birthDate: currentUser!.birthDate,
-        phone: currentUser!.phone,
+
+      currentUser = currentUser?.copyWith(
         clinicAddress: address,
         consultationPrice: price,
-        rating: currentUser!.rating,
-        ratingCount: currentUser!.ratingCount,
-        linkedDoctorId: currentUser!.linkedDoctorId,
-        linkedDoctorName: currentUser!.linkedDoctorName,
-
-
       );
-      emit(AuthSuccess(currentUser!.role));
+
+      if (!isClosed) emit(AuthSuccess(currentUser!.role));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError(e.toString()));
     }
   }
 

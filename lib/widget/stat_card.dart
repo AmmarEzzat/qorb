@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 
+import '../utils/app_spacing.dart';
+import '../utils/app_sizes.dart';
 import '../utils/Colors.dart';
 import '../utils/app_Styles.dart';
 
@@ -24,11 +26,11 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? AppColors.greenColor;
     return Container(
-      width: 100,
-      padding: EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      width: AppSizes.w(28),
+      padding: EdgeInsets.symmetric(vertical: AppSizes.spaceMD, horizontal: AppSizes.spaceSM),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
         boxShadow: [
           BoxShadow(
               color: c.withOpacity(0.1),
@@ -38,17 +40,17 @@ class StatCard extends StatelessWidget {
       child: Column(
         children: [
           if (icon != null)
-            Icon(icon, color: c, size: 22),
-          SizedBox(height: 4),
+            Icon(icon, color: c, size: AppSizes.iconMD),
+          AppSpacing.hXS,
           Text(number,
               style: TextStyle(
-                fontSize: 22,
+                fontSize: AppSizes.xl2,
                 fontWeight: FontWeight.bold,
                 color: c,
               )),
           Text(label,
               style: TextStyle(
-                  color: Colors.grey, fontSize: 11)),
+                  color: Colors.grey, fontSize: AppSizes.xs)),
         ],
       ),
     );

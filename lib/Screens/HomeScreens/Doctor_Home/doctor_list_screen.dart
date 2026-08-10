@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_card.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/specializations.dart';
 
@@ -20,6 +22,16 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   List<UserModel> filteredDoctors = [];
   String selectedSpec = "الكل";
   bool isLoading = true;
+  bool selectMode = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map && args['selectMode'] == true) {
+      selectMode = true;
+    }
+  }
 
   @override
   void initState() {
@@ -36,14 +48,29 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   Future<void> _loadDoctors() async {
     setState(() => isLoading = true);
     try {
-      final result = await FirebaseFirestore.instance
+      var result = await FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: 'doctor')
-          .get(GetOptions(source: Source.server));
+          .get();
 
-      final doctors = result.docs
+      var doctors = result.docs
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
           .toList();
+
+      if (doctors.isEmpty) {
+        final allUsers = await FirebaseFirestore.instance
+            .collection('users')
+            .get();
+
+        doctors = allUsers.docs
+            .where((doc) {
+              final role =
+                  (doc.data()['role'] ?? '').toString().trim().toLowerCase();
+              return role == 'doctor';
+            })
+            .map((doc) => UserModel.fromJson(doc.data(), doc.id))
+            .toList();
+      }
 
       setState(() {
         allDoctors = doctors;
@@ -52,7 +79,14 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
       _filter();
     } catch (e) {
+      if (!mounted) return;
       setState(() => isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("تعذر تحميل الأطباء: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -78,9 +112,6 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
-
     return SafeArea(
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
@@ -90,16 +121,16 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
             Container(
               width: double.infinity,
               padding: EdgeInsets.only(
-                top: height * 0.025,
-                bottom: height * 0.025,
-                left: width * 0.04,
-                right: width * 0.04,
+                top: AppSizes.h(2.5),
+                bottom: AppSizes.h(2.5),
+                left: AppSizes.w(4),
+                right: AppSizes.w(4),
               ),
               decoration: BoxDecoration(
                 color: AppColors.greenColor,
                 borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
+                  bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                  bottomRight: Radius.circular(AppSizes.radiusXXL),
                 ),
               ),
               child: Column(
@@ -108,16 +139,16 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                   InkWell(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.arrow_back,
-                        color: Colors.white, size: 26),
+                        color: Colors.white, size: AppSizes.iconLG),
                   ),
-                  SizedBox(height: 12),
+                  AppSpacing.hMD,
                   Text("أطباء شافي", style: AppStyles.semi20white),
                   Text("ابحث عن طبيبك", style: AppStyles.w800white),
-                  SizedBox(height: 12),
+                  AppSpacing.hMD,
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(25),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                     ),
                     child: TextField(
                       controller: searchController,
@@ -137,7 +168,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                             : null,
                         border: InputBorder.none,
                         contentPadding:
-                        EdgeInsets.symmetric(vertical: 14),
+                        EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                       ),
                     ),
                   ),
@@ -147,11 +178,11 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
             // Filter
             SizedBox(
-              height: 48,
+              height: AppSizes.btnSM,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 padding: EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 6),
+                    horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                 itemCount:
                 AppSpecializations.byCategory.keys.length + 1,
                 itemBuilder: (context, index) {
@@ -166,13 +197,13 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                       _filter();
                     },
                     child: Container(
-                      margin: EdgeInsets.only(right: 8),
+                      margin: EdgeInsets.only(right: AppSizes.spaceSM),
                       padding: EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 4),
+                          horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.greenColor : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                         border: Border.all(
                             color: isSelected
                                 ? AppColors.greenColor
@@ -182,7 +213,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                           style: TextStyle(
                             color: isSelected
                                 ? Colors.white : Colors.grey,
-                            fontSize: 12,
+                            fontSize: AppSizes.sm,
                             fontWeight: isSelected
                                 ? FontWeight.bold : FontWeight.normal,
                           )),
@@ -195,21 +226,21 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
             // Count
             Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 6),
+                  horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text("${filteredDoctors.length} طبيب",
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 12)),
+                          color: Colors.grey, fontSize: AppSizes.sm)),
                   TextButton.icon(
                     onPressed: _loadDoctors,
                     icon: Icon(Icons.refresh,
-                        size: 16, color: AppColors.greenColor),
+                        size: AppSizes.iconSM, color: AppColors.greenColor),
                     label: Text("تحديث",
                         style: TextStyle(
                             color: AppColors.greenColor,
-                            fontSize: 12)),
+                            fontSize: AppSizes.sm)),
                   ),
                 ],
               ),
@@ -227,7 +258,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                     Icon(Icons.search_off,
                         size: 60,
                         color: Colors.grey.shade300),
-                    SizedBox(height: 16),
+                    AppSpacing.hLG,
                     Text("لا يوجد أطباء",
                         style: TextStyle(color: Colors.grey)),
                   ],
@@ -237,13 +268,17 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                 onRefresh: _loadDoctors,
                 child: ListView.builder(
                   padding: EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 4),
+                      horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
                   itemCount: filteredDoctors.length,
                   itemBuilder: (context, index) {
                     final doctor = filteredDoctors[index];
                     return DoctorCard(
                       doctor: doctor,
                       index: index,
+                      selectMode: selectMode,
+                      onSelect: (selected) {
+                        Navigator.pop(context, selected);
+                      },
                     );
                   },
                 ),

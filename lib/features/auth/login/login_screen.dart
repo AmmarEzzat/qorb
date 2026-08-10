@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/app_text_styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 
 import '../../../Screens/forget_password/forget_password_screen.dart';
@@ -22,6 +26,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
@@ -38,15 +43,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
 
+    final l10n = AppLocalizations.of(context)!;
     return BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthLoading) {
             DialogUtils.showLoading(
               context: context,
-              message: "جاري تسجيل الدخول...",
+              message: l10n.loggingin,
             );
           } else {
             // ← أغلق الـ Loading عند أي state تاني
@@ -61,8 +65,8 @@ class _LoginScreenState extends State<LoginScreen> {
             DialogUtils.showMessage(
               context: context,
               message: state.message,
-              title: "خطأ",
-              posActionName: "حسناً",
+              title: l10n.error,
+              posActionName: l10n.ok,
             );
           }
         },
@@ -76,7 +80,11 @@ class _LoginScreenState extends State<LoginScreen> {
           title: Container(
             alignment: Alignment.center,
 
-            child: Icon(Icons.monitor_heart, size: 80, color: Colors.white),
+            child: Text(l10n.appName, style: TextStyle(
+              color: AppColors.whiteColor,
+              fontSize: AppSizes.xl5,
+              fontWeight: FontWeight.bold,
+            ),),
           ),
 
           centerTitle: true,
@@ -87,12 +95,12 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               children: [
                 Container(
-                  height: height * 0.10,
+                  height: AppSizes.h(10),
                   decoration: BoxDecoration(
                     color: AppColors.blueColor,
                     borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(25),
-                      bottomRight: Radius.circular(25),
+                      bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                      bottomRight: Radius.circular(AppSizes.radiusXXL),
                     ),
                   ),
                   child: Column(
@@ -101,10 +109,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            "Welcome Back",
+                            l10n.welcomeback,
+
                             style: TextStyle(
                               color: AppColors.whiteColor,
-                              fontSize: 25,
+                              fontSize: AppSizes.xl3,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -116,36 +125,36 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 Card(
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadiusGeometry.circular(20),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                   ),
                   shadowColor: AppColors.blueColor,
                   elevation: 5,
                   color: AppColors.whiteColor,
-                  margin: EdgeInsetsGeometry.symmetric(
-                    vertical: height * 0.03,
-                    horizontal: width * 0.03,
+                  margin: EdgeInsets.symmetric(
+                    vertical: AppSizes.h(3),
+                    horizontal: AppSizes.w(3),
                   ),
 
                   child: Column(
                     children: [
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: width * 0.05,
-                          vertical: height * 0.02,
+                          horizontal: AppSizes.w(5),
+                          vertical: AppSizes.h(2),
                         ),
                         child: CustomTextField(
 
                           borderColor: AppColors.greyColor,
                           controller: emailController,
-                          hintText: "Enter your email ",
-                          labelText: "email/البريد الالكتروني",
+                          hintText: l10n.email,
+                          labelText: l10n.email,
                           labelStyle: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: AppColors.greyColor,
                           ),
                           hintStyle: TextStyle(color: AppColors.blackColor),
                           style: TextStyle(
-                            fontSize: 25,
+                            fontSize: AppSizes.xl3,
                             fontWeight: FontWeight.bold,
                             color: AppColors.greyColor,
                           ),
@@ -157,21 +166,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: width * 0.05,
-                          vertical: height * 0.02,
+                          horizontal: AppSizes.w(5),
+                          vertical: AppSizes.h(2),
                         ),
                         child: CustomTextField(
 
                           controller: passwordController,
-                          hintText: "Enter your password",
+                          hintText: l10n.password,
                           maxLines: 1,
                           borderColor: AppColors.greyColor,
                           obscureText: true,
-                          labelText: "Password / كلمة المرور",
+                          labelText: l10n.password,
                           labelStyle: TextStyle(
                             color: AppColors.greyColor,
 
-                            fontSize: 15,
+                            fontSize: AppSizes.lg,
                             fontWeight: FontWeight.bold,
                           ),
                           prefixIcon: Icon(
@@ -186,8 +195,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: width * 0.05,
-                          vertical: height * 0.02,
+                          horizontal: AppSizes.w(5),
+                          vertical: AppSizes.h(2),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
@@ -199,10 +208,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               },
 
                               child: Text(
-                                "Forget password?",
+                                l10n.forgetPassword,
                                 style: TextStyle(
                                   color: AppColors.blueColor,
                                   fontWeight: FontWeight.bold,
+                                  fontSize: AppSizes.md,
                                 ),
                               ),
                             ),
@@ -211,14 +221,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: width * 0.05,
-                          vertical: height * 0.02,
+                          horizontal: AppSizes.w(5),
+                          vertical: AppSizes.h(2),
                         ),
                         child: Container(
                           child: Padding(
                             padding: EdgeInsets.symmetric(
-                              horizontal: width * 0.05,
-                              vertical: height * 0.02,
+                              horizontal: AppSizes.w(5),
+                              vertical: AppSizes.h(2),
                             ),
                             child: BuildLoginButton(emailController: emailController, passwordController: passwordController,),
                           ),
@@ -226,8 +236,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: width * 0.05,
-                          vertical: height * 0.02,
+                          horizontal: AppSizes.w(5),
+                          vertical: AppSizes.h(2),
                         ),
                       ),
                     ],
@@ -239,8 +249,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          "Don’t Have Account ? ",
-                          style: TextStyle(color: AppColors.blackColor),
+                          l10n.dontHaveAccount,
+                          style: TextStyle(color: AppColors.blackColor, fontSize: AppSizes.md),
                         ),
                         InkWell(
                           onTap: () {
@@ -248,11 +258,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
 
                           child: Text(
-                            "Create Account",
+                            l10n.createaccount,
                             style: TextStyle(
                               color: AppColors.blueColor,
                               fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontSize: AppSizes.lg,
                             ),
                           ),
                         ),
@@ -268,20 +278,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           },
                           child: Text(
-                            "سجل الان",
+                            "Register Now",
                             style: TextStyle(
                               color: AppColors.blueColor,
                               fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontSize: AppSizes.lg,
                             ),
-                          ),
-                        ),
-                        Text(
-                          " ? ليس لديك حساب ",
-                          style: TextStyle(
-                            color: AppColors.greyColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
                           ),
                         ),
                       ],

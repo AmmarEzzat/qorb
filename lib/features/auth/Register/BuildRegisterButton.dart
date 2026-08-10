@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/Selected_Role/selected_role_screen.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import '../../../utils/Colors.dart';
 import '../../../widget/custom_elevated_button.dart';
@@ -23,6 +24,8 @@ class BuildRegisterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is! AuthLoading) {
@@ -31,7 +34,7 @@ class BuildRegisterButton extends StatelessWidget {
         if (state is AuthLoading) {
           DialogUtils.showLoading(
             context: context,
-            message: "جاري إنشاء الحساب...",
+            message: l10n.accountcreationisunderway,
           );
           return;
         }
@@ -49,14 +52,14 @@ class BuildRegisterButton extends StatelessWidget {
           DialogUtils.showMessage(
             context: context,
             message: state.message,
-            title: "خطأ",
-            posActionName: "حسناً",
+            title: l10n.error,
+            posActionName: l10n.ok,
           );
         }
       },
       builder: (context, state) {
         return CustomElevatedButton(
-          text: "Register / تسجيل",
+          text: l10n.register,
           backgroundColor: AppColors.blueColor,
           stylebutton: TextStyle(
             fontSize: 20,
@@ -68,9 +71,9 @@ class BuildRegisterButton extends StatelessWidget {
                 passwordController.text.isEmpty) {
               DialogUtils.showMessage(
                 context: context,
-                message: "من فضلك ادخل كل البيانات",
-                title: "خطأ",
-                posActionName: "حسناً",
+                message: l10n.pleaseenterallthedata,
+                title: l10n.error,
+                posActionName: l10n.ok,
               );
               return;
             }
@@ -78,9 +81,9 @@ class BuildRegisterButton extends StatelessWidget {
                 confirmPasswordController.text) {
               DialogUtils.showMessage(
                 context: context,
-                message: "كلمة المرور مش متطابقة",
-                title: "خطأ",
-                posActionName: "حسناً",
+                message: l10n.passwordMismatch,
+                title: l10n.error,
+                posActionName: l10n.ok,
               );
               return;
             }

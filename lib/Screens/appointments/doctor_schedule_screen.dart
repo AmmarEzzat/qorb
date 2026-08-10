@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 
@@ -110,7 +112,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
           children: [
             Expanded(
               child: ListView.builder(
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 itemCount: days.length,
                 itemBuilder: (context, index) {
                   final day = days[index];
@@ -119,11 +121,11 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                   final isWorking = dayData['isWorking'] as bool;
 
                   return Container(
-                    margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(16),
+                    margin: AppSpacing.cardMarginBottom,
+                    padding: AppSpacing.cardPadding,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                       border: isWorking
                           ? Border.all(color: AppColors.blueColor)
                           : null,
@@ -139,13 +141,13 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                                 Text(dayAr,
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 15,
+                                      fontSize: AppSizes.lg,
                                     )),
-                                SizedBox(width: 8),
+                                AppSpacing.wSM,
                                 Text(day,
                                     style: TextStyle(
                                       color: Colors.grey,
-                                      fontSize: 12,
+                                      fontSize: AppSizes.sm,
                                     )),
                               ],
                             ),
@@ -168,18 +170,18 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                                 child: GestureDetector(
                                   onTap: () => _pickTime(day, true),
                                   child: Container(
-                                    padding: EdgeInsets.all(12),
+                                    padding: AppSpacing.cardPaddingSM,
                                     decoration: BoxDecoration(
                                       color: Colors.grey.shade100,
                                       borderRadius:
-                                      BorderRadius.circular(8),
+                                      BorderRadius.circular(AppSizes.radiusSM),
                                     ),
                                     child: Column(
                                       children: [
                                         Text("من",
                                             style: TextStyle(
                                                 color: Colors.grey,
-                                                fontSize: 11)),
+                                                fontSize: AppSizes.xs)),
                                         Text(
                                             dayData['startTime'],
                                             style: TextStyle(
@@ -191,26 +193,26 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                                   ),
                                 ),
                               ),
-                              SizedBox(width: 8),
+                              AppSpacing.wSM,
                               Text("→",
                                   style: TextStyle(color: Colors.grey)),
-                              SizedBox(width: 8),
+                              AppSpacing.wSM,
                               Expanded(
                                 child: GestureDetector(
                                   onTap: () => _pickTime(day, false),
                                   child: Container(
-                                    padding: EdgeInsets.all(12),
+                                    padding: AppSpacing.cardPaddingSM,
                                     decoration: BoxDecoration(
                                       color: Colors.grey.shade100,
                                       borderRadius:
-                                      BorderRadius.circular(8),
+                                      BorderRadius.circular(AppSizes.radiusSM),
                                     ),
                                     child: Column(
                                       children: [
                                         Text("لحد",
                                             style: TextStyle(
                                                 color: Colors.grey,
-                                                fontSize: 11)),
+                                                fontSize: AppSizes.xs)),
                                         Text(
                                             dayData['endTime'],
                                             style: TextStyle(
@@ -224,13 +226,13 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                               ),
                             ],
                           ),
-                          SizedBox(height: 8),
+                          AppSpacing.hSM,
                           Row(
                             children: [
                               Text("مدة الكشف:",
                                   style: TextStyle(
-                                      color: Colors.grey, fontSize: 12)),
-                              SizedBox(width: 8),
+                                      color: Colors.grey, fontSize: AppSizes.sm)),
+                              AppSpacing.wSM,
                               Expanded(
                                 child: Wrap(
                                   spacing: 6,
@@ -242,7 +244,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                                         labelStyle: TextStyle(
                                           color: dayData['duration'] == d
                                               ? Colors.white : Colors.black,
-                                          fontSize: 11,
+                                          fontSize: AppSizes.xs,
                                         ),
                                         onSelected: (sel) {
                                           if (sel) {
@@ -265,15 +267,15 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
 
             // Save Button
             Padding(
-              padding: EdgeInsets.all(16),
+              padding: AppSpacing.cardPadding,
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.blueColor,
-                    padding: EdgeInsets.symmetric(vertical: 16),
+                    padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                   onPressed: () async {
                     setState(() => isLoading = true);

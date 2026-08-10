@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/medical_profile_model.dart';
 import 'package:shafy/features/view_model/medical_profile_state.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import '../../Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
@@ -21,6 +24,7 @@ class MedicalProfileSetupScreen extends StatefulWidget {
 
 class _MedicalProfileSetupScreenState
     extends State<MedicalProfileSetupScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final heightController = TextEditingController();
   final weightController = TextEditingController();
   final emergencyController = TextEditingController();
@@ -81,7 +85,7 @@ class _MedicalProfileSetupScreenState
           controller: _addController,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: "اكتب هنا...",
+            hintText: l10n.writehere,
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12)),
           ),
@@ -89,7 +93,7 @@ class _MedicalProfileSetupScreenState
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text("إلغاء")),
+              child: Text(l10n.cancel)),
           ElevatedButton(
               style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.greenColor),
@@ -99,7 +103,7 @@ class _MedicalProfileSetupScreenState
                 }
                 Navigator.pop(context);
               },
-              child: Text("إضافة",
+              child: Text(l10n.add,
                   style: TextStyle(color: Colors.white))),
         ],
       ),
@@ -120,25 +124,25 @@ class _MedicalProfileSetupScreenState
           children: [
             Text(title,
                 style: TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 14)),
+                    fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
             TextButton.icon(
               onPressed: () => _showAddDialog(addLabel, items),
-              icon: Icon(Icons.add, size: 16, color: color),
-              label: Text("إضافة",
-                  style: TextStyle(color: color, fontSize: 12)),
+              icon: Icon(Icons.add, size: AppSizes.iconSM, color: color),
+              label: Text(l10n.add,
+                  style: TextStyle(color: color, fontSize: AppSizes.sm)),
             ),
           ],
         ),
         if (items.isEmpty)
-          Text("لا يوجد",
-              style: TextStyle(color: Colors.grey, fontSize: 12))
+          Text(l10n.nothing,
+              style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm))
         else
           Wrap(
-            spacing: 8,
+            spacing: AppSizes.spaceSM,
             children: items.map((item) => Chip(
-              label: Text(item, style: TextStyle(fontSize: 12)),
+              label: Text(item, style: TextStyle(fontSize: AppSizes.sm)),
               backgroundColor: color.withOpacity(0.1),
-              deleteIcon: Icon(Icons.close, size: 14),
+              deleteIcon: Icon(Icons.close, size: AppSizes.sm),
               onDeleted: () => setState(() => items.remove(item)),
             )).toList(),
           ),
@@ -149,15 +153,14 @@ class _MedicalProfileSetupScreenState
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
+
 
     return BlocConsumer<MedicalProfileCubit, MedicalProfileState>(
       listener: (context, state) {
         if (state is MedicalProfileLoading && _dataLoaded) {
           DialogUtils.showLoading(
             context: context,
-            message: "جاري حفظ الملف الطبي...",
+            message: l10n.medicalfilebeingsaved,
           );
         }
         if (state is MedicalProfileSuccess && !_dataLoaded) {
@@ -168,7 +171,7 @@ class _MedicalProfileSetupScreenState
           DialogUtils.hideLoading(context);
           DialogUtils.showMessage(
             context: context,
-            message: "✅ تم حفظ الملف الطبي بنجاح",
+            message: l10n.themedicalfilewassuccessfullysaved,
             title: "تم",
             posActionName: "حسناً",
             posAction: () {
@@ -190,8 +193,8 @@ class _MedicalProfileSetupScreenState
           DialogUtils.showMessage(
             context: context,
             message: state.message,
-            title: "خطأ",
-            posActionName: "حسناً",
+            title: l10n.error,
+            posActionName: l10n.ok,
           );
         }
       },
@@ -206,9 +209,9 @@ class _MedicalProfileSetupScreenState
               title: Column(
                 children: [
                   Text(
-                      _isEditMode ? "تعديل الملف الطبي" : "الملف الطبي",
+                      _isEditMode ? l10n.medicalfileedit : l10n.medicalProfile,
                       style: AppStyles.semi20white),
-                  Text("Medical Profile", style: AppStyles.w800white),
+                  Text(l10n.medicalProfile, style: AppStyles.w800white),
                 ],
               ),
               // actions: [
@@ -224,7 +227,7 @@ class _MedicalProfileSetupScreenState
             body: state is MedicalProfileLoading && !_dataLoaded
                 ? Center(child: CircularProgressIndicator())
                 : SingleChildScrollView(
-              padding: EdgeInsets.all(16),
+              padding: AppSpacing.cardPadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -233,42 +236,42 @@ class _MedicalProfileSetupScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSectionTitle("البيانات الأساسية",
+                        _buildSectionTitle(l10n.basicdata,
                             Icons.person_outline, AppColors.greenColor),
 
                         // Gender
-                        Text("الجنس",
+                        Text(l10n.gender,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                              fontSize: AppSizes.md,
                             )),
-                        SizedBox(height: 8),
+                        AppSpacing.hSM,
                         Row(
                           children: [
                             _buildGenderCard('male', 'ذكر', Icons.male),
-                            SizedBox(width: 12),
+                            AppSpacing.wMD,
                             _buildGenderCard('female', 'أنثى', Icons.female),
                           ],
                         ),
 
-                        SizedBox(height: 16),
+                        AppSpacing.hLG,
 
                         // Blood Type
-                        Text("فصيلة الدم",
+                        Text(l10n.bloodType,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                              fontSize: AppSizes.md,
                             )),
-                        SizedBox(height: 8),
+                        AppSpacing.hSM,
                         Wrap(
-                          spacing: 8,
+                          spacing: AppSizes.spaceSM,
                           children: bloodTypes.map((type) => ChoiceChip(
                             label: Text(type),
                             selected: selectedBloodType == type,
                             selectedColor: AppColors.greenColor,
                             labelStyle: TextStyle(
                                 color: selectedBloodType == type
-                                    ? Colors.white : Colors.black),
+                                    ? Colors.white : Colors.black, fontSize: AppSizes.sm),
                             onSelected: (selected) {
                               if (selected) {
                                 setState(() => selectedBloodType = type);
@@ -277,32 +280,32 @@ class _MedicalProfileSetupScreenState
                           )).toList(),
                         ),
 
-                        SizedBox(height: 16),
+                        AppSpacing.hLG,
 
                         Row(
                           children: [
                             Expanded(
                               child: CustomTextField(
                                 controller: heightController,
-                                labelText: "الطول (cm)",
+                                labelText: l10n.height,
                                 hintText: "175",
                                 keyboardType: TextInputType.number,
                                 prefixIcon: Icon(Icons.height,
-                                    color: AppColors.greyColor),
+                                    color: AppColors.greyColor, size: AppSizes.iconSM),
                                 labelStyle: TextStyle(
                                     color: AppColors.greyColor),
                               ),
                             ),
-                            SizedBox(width: 12),
+                            AppSpacing.wMD,
                             Expanded(
                               child: CustomTextField(
                                 controller: weightController,
-                                labelText: "الوزن (kg)",
+                                labelText: l10n.weight,
                                 hintText: "70",
                                 keyboardType: TextInputType.number,
                                 prefixIcon: Icon(
                                     Icons.monitor_weight_outlined,
-                                    color: AppColors.greyColor),
+                                    color: AppColors.greyColor, size: AppSizes.iconSM),
                                 labelStyle: TextStyle(
                                     color: AppColors.greyColor),
                               ),
@@ -310,15 +313,15 @@ class _MedicalProfileSetupScreenState
                           ],
                         ),
 
-                        SizedBox(height: 16),
+                        AppSpacing.hLG,
 
                         CustomTextField(
                           controller: emergencyController,
-                          labelText: "هاتف الطوارئ",
+                          labelText: l10n.emergencyPhone,
                           hintText: "01012345678",
                           keyboardType: TextInputType.phone,
                           prefixIcon: Icon(Icons.emergency_outlined,
-                              color: Colors.red),
+                              color: Colors.red, size: AppSizes.iconSM),
                           labelStyle: TextStyle(
                               color: AppColors.greyColor),
                         ),
@@ -326,52 +329,52 @@ class _MedicalProfileSetupScreenState
                     ),
                   ),
 
-                  SizedBox(height: 16),
+                  AppSpacing.hLG,
 
                   // Medical Info Card
                   _buildCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSectionTitle("البيانات الطبية",
+                        _buildSectionTitle(l10n.medicaldata,
                             Icons.medical_information_outlined,
                             Colors.red),
 
                         _buildChipList(
-                          title: "الأمراض المزمنة",
+                          title: l10n.chronicDiseases,
                           items: chronicDiseases,
                           color: Colors.red,
-                          addLabel: "مرض مزمن",
+                          addLabel: l10n.chronicDisease,
                         ),
                         _buildChipList(
-                          title: "الحساسية من الأدوية ⚠️",
+                          title: l10n.drugAllergies,
                           items: drugAllergies,
                           color: Colors.orange,
-                          addLabel: "حساسية",
+                          addLabel: l10n.allergies,
                         ),
                         _buildChipList(
-                          title: "العمليات الجراحية",
+                          title: l10n.surgeries,
                           items: surgeries,
                           color: Colors.purple,
-                          addLabel: "عملية",
+                          addLabel: l10n.surgery,
                         ),
                         _buildChipList(
-                          title: "الأدوية الدائمة",
+                          title: l10n.permanentMeds,
                           items: permanentMeds,
                           color: AppColors.greenColor,
-                          addLabel: "دواء دائم",
+                          addLabel: l10n.permanentmedicine,
                         ),
                       ],
                     ),
                   ),
 
-                  SizedBox(height: 24),
+                  AppSpacing.hXX,
 
                   CustomElevatedButton(
                     colorborder: AppColors.whiteColor,
                     text: _isEditMode
-                        ? "حفظ التعديلات"
-                        : "حفظ الملف الطبي",
+                        ? l10n.savechanges
+                        : l10n.savethemedicalfile,
                     backgroundColor: AppColors.greenColor,
                     onbuttonClicked: () {
                       final uid =

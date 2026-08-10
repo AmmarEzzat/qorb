@@ -3,6 +3,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 
 
 
@@ -234,28 +236,31 @@ class _RatingWidgetState extends State<RatingWidget> {
             ...List.generate(5, (i) => Icon(
                 i < rating.round()
                     ? Icons.star : Icons.star_border,
-                color: Colors.amber, size: 18)),
-            SizedBox(width: 6),
-            Text(
-                count > 0
-                    ? "${rating.toStringAsFixed(1)} ($count تقييم)"
-                    : "لا يوجد تقييمات",
-                style: TextStyle(
-                    color: Colors.grey, fontSize: 12)),
+                color: Colors.amber, size: AppSizes.iconSM)),
+            AppSpacing.wXS,
+            Flexible(
+              child: Text(
+                  count > 0
+                      ? "${rating.toStringAsFixed(1)} ($count تقييم)"
+                      : "لا يوجد تقييمات",
+                  style: TextStyle(
+                      color: Colors.grey, fontSize: AppSizes.sm),
+                  overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
 
         // Rate Button
         if (widget.interactive) ...[
-          SizedBox(height: 8),
+          AppSpacing.hSM,
           GestureDetector(
             onTap: _showRatingDialog,
             child: Container(
               padding: EdgeInsets.symmetric(
-                  horizontal: 12, vertical: 6),
+                  horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
               decoration: BoxDecoration(
                 color: Colors.amber.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 border: Border.all(
                     color: Colors.amber.withOpacity(0.5)),
               ),
@@ -263,15 +268,15 @@ class _RatingWidgetState extends State<RatingWidget> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.star_outline,
-                      color: Colors.amber, size: 16),
-                  SizedBox(width: 4),
+                      color: Colors.amber, size: AppSizes.iconSM),
+                  AppSpacing.wXS,
                   Text(
                       myRating != null
                           ? "تقييمك: ${myRating!.toStringAsFixed(0)} ⭐"
                           : "قيّم الطبيب",
                       style: TextStyle(
                         color: Colors.amber,
-                        fontSize: 12,
+                        fontSize: AppSizes.sm,
                         fontWeight: FontWeight.bold,
                       )),
                 ],

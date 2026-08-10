@@ -8,6 +8,8 @@ import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import '../../features/appointments/view_model/appointments_cupit.dart';
 import '../../features/auth/login/login_screen.dart';
 import '../../features/view_model/auth_cubit.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import 'today_queue_screen.dart';
@@ -134,12 +136,12 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                 // Header
                 Container(
                   width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(20, 20, 20, 24),
+                  padding: EdgeInsets.fromLTRB(AppSizes.spaceXL, AppSizes.spaceXL, AppSizes.spaceXL, AppSizes.spaceXX),
                   decoration: BoxDecoration(
                     color: Colors.teal,
                     borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(30),
-                      bottomRight: Radius.circular(30),
+                      bottomLeft: Radius.circular(AppSizes.radiusXXL),
+                      bottomRight: Radius.circular(AppSizes.radiusXXL),
                     ),
                   ),
                   child: Row(
@@ -152,37 +154,37 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                             Text("مرحباً،",
                                 style: TextStyle(
                                     color: Colors.white70,
-                                    fontSize: 14)),
+                                    fontSize: AppSizes.md)),
                             Text(assistantName,
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 22,
+                                  fontSize: AppSizes.xl2,
                                   fontWeight: FontWeight.bold,
                                 )),
-                            SizedBox(height: 4),
+                            AppSpacing.hXS,
                             Text(
                                 "أسيستنت د. $doctorName",
                                 style: TextStyle(
                                     color: Colors.white70,
-                                    fontSize: 13)),
+                                    fontSize: AppSizes.md)),
                           ],
                         ),
                       ),
                       IconButton(
                         onPressed: _logout,
                         icon: Icon(Icons.logout,
-                            color: Colors.white70),
+                            color: Colors.white70, size: AppSizes.iconMD),
                         tooltip: "تسجيل الخروج",
                       ),
                     ],
                   ),
                 ),
 
-                SizedBox(height: 20),
+                AppSpacing.hXL,
 
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    padding: AppSpacing.screenPadding,
                     child: Column(
                       children: [
                         // ← لو مفيش صلاحيات خالص
@@ -205,7 +207,7 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                                   TodayQueueScreen.route,
                                   arguments: doctorId),
                             ),
-                            SizedBox(height: 12),
+                            AppSpacing.hMD,
                           ],
 
                           // Appointments Card
@@ -229,13 +231,13 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                                     });
                               },
                             ),
-                            SizedBox(height: 12),
+                            AppSpacing.hMD,
                           ],
 
                           // Today Summary
                           _todaySummaryCard(doctorId),
 
-                          SizedBox(height: 12),
+                          AppSpacing.hMD,
 
                           // ← عرض الصلاحيات الحالية
                           _permissionsCard(
@@ -245,7 +247,7 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                           ),
                         ],
 
-                        SizedBox(height: 20),
+                        AppSpacing.hXL,
                       ],
                     ),
                   ),
@@ -262,18 +264,18 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
   Widget _permissionsCard(
       bool viewApt, bool manageApt, bool manageQueue) {
     return Container(
-      padding: EdgeInsets.all(16),
+      padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text("صلاحياتي الحالية",
               style: TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 14)),
-          SizedBox(height: 12),
+                  fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+          AppSpacing.hMD,
           _permRow("عرض المواعيد", viewApt),
           _permRow("إدارة المواعيد", manageApt),
           _permRow("إدارة قائمة الانتظار", manageQueue),
@@ -284,18 +286,18 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
 
   Widget _permRow(String label, bool enabled) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: AppSizes.spaceSM),
       child: Row(
         children: [
           Icon(
             enabled ? Icons.check_circle : Icons.cancel,
-            size: 16,
+            size: AppSizes.iconSM,
             color: enabled ? Colors.green : Colors.red.shade300,
           ),
-          SizedBox(width: 8),
+          AppSpacing.wSM,
           Text(label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppSizes.md,
                 color: enabled ? Colors.black87 : Colors.grey,
               )),
         ],
@@ -316,14 +318,14 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
         if (count == 0) return SizedBox();
         return Container(
           padding: EdgeInsets.symmetric(
-              horizontal: 8, vertical: 2),
+              horizontal: AppSizes.spaceSM, vertical: 2),
           decoration: BoxDecoration(
               color: Colors.red,
-              borderRadius: BorderRadius.circular(10)),
+              borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
           child: Text('$count',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 11,
+                fontSize: AppSizes.xs,
                 fontWeight: FontWeight.bold,
               )),
         );
@@ -333,19 +335,19 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
 
   Widget _noPermissionsWidget() {
     return Container(
-      padding: EdgeInsets.all(32),
+      padding: EdgeInsets.all(AppSizes.spaceXXL),
       child: Column(
         children: [
           Icon(Icons.lock_outline,
               size: 60, color: Colors.grey.shade300),
-          SizedBox(height: 16),
+          AppSpacing.hLG,
           Text("لا توجد صلاحيات مفعّلة",
               style: TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 16)),
-          SizedBox(height: 8),
+                  fontWeight: FontWeight.bold, fontSize: AppSizes.lg)),
+          AppSpacing.hSM,
           Text(
               "تواصل مع الطبيب لتفعيل الصلاحيات",
-              style: TextStyle(color: Colors.grey, fontSize: 13)),
+              style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)),
         ],
       ),
     );
@@ -363,10 +365,10 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(16),
+        padding: AppSpacing.cardPadding,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
           boxShadow: [
             BoxShadow(
                 color: Colors.black.withOpacity(0.04),
@@ -376,31 +378,31 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
         child: Row(
           children: [
             Container(
-              padding: EdgeInsets.all(12),
+              padding: AppSpacing.cardPaddingSM,
               decoration: BoxDecoration(
                 color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
               ),
-              child: Icon(icon, color: color, size: 28),
+              child: Icon(icon, color: color, size: AppSizes.iconLG),
             ),
-            SizedBox(width: 16),
+            AppSpacing.wLG,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
                       style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15)),
+                          fontWeight: FontWeight.bold, fontSize: AppSizes.lg)),
                   Text(subtitle,
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 12)),
+                          color: Colors.grey, fontSize: AppSizes.sm)),
                 ],
               ),
             ),
             if (badge != null) badge,
-            SizedBox(width: 8),
+            AppSpacing.wSM,
             Icon(Icons.arrow_forward_ios,
-                color: Colors.grey, size: 14),
+                color: Colors.grey, size: AppSizes.sm),
           ],
         ),
       ),
@@ -424,10 +426,10 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
             .where((d) => d['status'] == 'done').length;
 
         return Container(
-          padding: EdgeInsets.all(16),
+          padding: AppSpacing.cardPadding,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppSizes.radiusLG),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,13 +439,13 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                 children: [
                   Text("ملخص اليوم",
                       style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15)),
+                          fontWeight: FontWeight.bold, fontSize: AppSizes.lg)),
                   Text(_today,
                       style: TextStyle(
-                          color: Colors.grey, fontSize: 11)),
+                          color: Colors.grey, fontSize: AppSizes.xs)),
                 ],
               ),
-              SizedBox(height: 16),
+              AppSpacing.hLG,
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
@@ -469,16 +471,16 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
       String label, int count, Color color, IconData icon) {
     return Column(
       children: [
-        Icon(icon, color: color, size: 20),
-        SizedBox(height: 4),
+        Icon(icon, color: color, size: AppSizes.iconMD),
+        AppSpacing.hXS,
         Text('$count',
             style: TextStyle(
-              fontSize: 22,
+              fontSize: AppSizes.xl2,
               fontWeight: FontWeight.bold,
               color: color,
             )),
         Text(label,
-            style: TextStyle(color: Colors.grey, fontSize: 11)),
+            style: TextStyle(color: Colors.grey, fontSize: AppSizes.xs)),
       ],
     );
   }

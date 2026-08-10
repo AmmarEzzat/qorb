@@ -36,6 +36,15 @@ class RecordsCubit extends Cubit<RecordsState> {
     String? notes,
     bool isFamilyMember = false,
     String familyMemberId = '',
+    List<String> requiredTests = const [],
+    List<String> requiredScans = const [],
+    bool hasWoundCare = false,
+    int woundChangeDays = 0,
+    String woundCareInstructions = '',
+    bool hasFollowUp = false,
+    DateTime? followUpDate,
+    int followUpDays = 0,
+    String followUpNotes = '',
   }) async {
     emit(RecordsLoading());
     try {
@@ -52,7 +61,20 @@ class RecordsCubit extends Cubit<RecordsState> {
         'date': Timestamp.now(),
         'isFamilyMember': isFamilyMember,
         'familyMemberId': familyMemberId,
-        'notificationSent': false, // ← علشان المريض يعرف فيه جديد
+        'requiredTests': requiredTests,
+        'requiredScans': requiredScans,
+        'hasWoundCare': hasWoundCare,
+        'woundChangeDays': woundChangeDays,
+        'woundCareInstructions': woundCareInstructions,
+        'hasFollowUp': hasFollowUp,
+        'followUpDate': followUpDate != null ? Timestamp.fromDate(followUpDate) : null,
+        'followUpDays': followUpDays,
+        'followUpNotes': followUpNotes,
+        'notificationSent': false,
+        'testResultUrls': [],
+        'scanResultUrls': [],
+        'deletedByDoctor': false,
+        'deletedByPatient': false,
       });
 
       final patientDoc = await _firestore
@@ -89,6 +111,7 @@ class RecordsCubit extends Cubit<RecordsState> {
 
       final records = result.docs
           .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
+          .where((r) => r.deletedByPatient == false) // فلتر محلي بدل Firestore
           .toList();
       emit(RecordsSuccess(records));
     } catch (e) {
@@ -109,6 +132,7 @@ class RecordsCubit extends Cubit<RecordsState> {
 
       final records = result.docs
           .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
+          .where((r) => r.deletedByPatient == false) // فلتر محلي
           .toList();
       emit(RecordsSuccess(records));
     } catch (e) {
@@ -150,6 +174,7 @@ class RecordsCubit extends Cubit<RecordsState> {
 
       final records = result.docs
           .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
+          .where((r) => r.deletedByDoctor == false) // فلتر محلي
           .toList();
       emit(RecordsSuccess(records));
     } catch (e) {
@@ -180,9 +205,10 @@ class RecordsCubit extends Cubit<RecordsState> {
       await _firestore
           .collection('records')
           .doc(recordId)
-          .delete();
+          .update({
+        'deletedByDoctor': true,
+      });
       // refresh بعد الحذف
-      final uid = _auth.currentUser!.uid;
       getDoctorRecords(); // لو الدكتور
     } catch (e) {
       emit(RecordsError(e.toString()));
@@ -195,7 +221,9 @@ class RecordsCubit extends Cubit<RecordsState> {
       await _firestore
           .collection('records')
           .doc(recordId)
-          .delete();
+          .update({
+        'deletedByPatient': true,
+      });
       getPatientRecords(); // refresh
     } catch (e) {
       emit(RecordsError(e.toString()));

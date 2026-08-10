@@ -38,7 +38,7 @@ class FamilyMemberModel {
       return '$totalMonths شهر';
     }
     final years = totalMonths ~/ 12;
-    return '$years سنة';
+    return '$years ';
   }
 
   factory FamilyMemberModel.fromJson(

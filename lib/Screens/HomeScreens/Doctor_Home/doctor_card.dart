@@ -5,26 +5,34 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/book_appointment_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/view_model/user_model.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/widget/rating_widget.dart';
 
 class DoctorCard extends StatelessWidget {
   final int index;
   final UserModel doctor;
-  const DoctorCard({required this.doctor,required this.index});
+  final bool selectMode;
+  final Function(UserModel)? onSelect;
+
+  const DoctorCard({
+    required this.doctor,
+    required this.index,
+    this.selectMode = false,
+    this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
+      margin: AppSpacing.cardMarginBottom,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
         boxShadow: [
           BoxShadow(
-            color: AppColors.greenColor,
+            color: AppColors.greenColor.withOpacity(0.1),
             blurRadius: 8,
             offset: Offset(0, 2),
           ),
@@ -33,38 +41,34 @@ class DoctorCard extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: EdgeInsets.all(16),
+            padding: AppSpacing.cardPadding,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Avatar
                 Container(
-
                   width: 70,
                   height: 70,
                   decoration: BoxDecoration(
                     color: AppColors.blueColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                   ),
                   child: doctor.photoUrl != null
-
                       ? ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                     child: Image.network(
                       doctor.photoUrl!,
                       fit: BoxFit.cover,
-
-
                       errorBuilder: (_, __, ___) =>
                           Icon(Icons.medical_services_outlined,
-                              color: AppColors.blueColor, size: 40),
+                              color: AppColors.blueColor, size: AppSizes.iconXL),
                     ),
                   )
                       : Icon(Icons.medical_services_outlined,
                       color: AppColors.blueColor, size: 45),
                 ),
 
-                SizedBox(width: width*0.05),
+                AppSpacing.wLG,
 
                 Expanded(
                   child: Column(
@@ -77,49 +81,49 @@ class DoctorCard extends StatelessWidget {
                                 "D. ${doctor.name ?? ''}",
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 15,
+                                  fontSize: AppSizes.lg,
                                 )),
                           ),
                           if (doctor.isVerified == true)
                             Row(
                               children: [
                                 Icon(Icons.verified,
-                                    color: Colors.green, size: 14),
-                                SizedBox(width: 2),
+                                    color: Colors.green, size: AppSizes.sm),
+                                AppSpacing.wXS,
                                 Text("موثق",
                                     style: TextStyle(
                                       color: Colors.green,
-                                      fontSize: 10,
+                                      fontSize: AppSizes.xs,
                                     )),
                               ],
                             ),
                         ],
                       ),
-                      SizedBox(height: height*0.01),
+                      SizedBox(height: AppSizes.h(1)),
                       Container(
                         padding: EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                            horizontal: AppSizes.spaceSM, vertical: 3),
                         decoration: BoxDecoration(
                           color: AppColors.blueColor.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                         ),
                         child: Text(
                             doctor.specialization ?? '',
                             style: TextStyle(
                               color: AppColors.blueColor,
-                              fontSize: 11,
+                              fontSize: AppSizes.xs,
                               fontWeight: FontWeight.w600,
                             )),
                       ),
                       if (doctor.summary?.isNotEmpty == true) ...[
-                        SizedBox(height: height*0.01),
+                        SizedBox(height: AppSizes.h(1)),
                         Text(
                             doctor.summary!.length > 60
                                 ? '${doctor.summary!.substring(0, 60)}...'
                                 : doctor.summary!,
                             style: TextStyle(
                               color: Colors.grey.shade600,
-                              fontSize: 11,
+                              fontSize: AppSizes.xs,
                               height: 1.4,
                             )),
                       ],
@@ -131,61 +135,64 @@ class DoctorCard extends StatelessWidget {
           ),
 
           Divider(height: 1, color: Colors.grey.shade100),
-          RatingWidget(
-            doctorId: doctor.uid,
-            interactive: false,
+          Padding(
+            padding: AppSpacing.cardPadding,
+            child: RatingWidget(
+              doctorId: doctor.uid,
+              interactive: false,
+            ),
           ),
           Divider(height: 1, color: Colors.grey.shade100),
           Padding(
             padding: EdgeInsets.symmetric(
-                horizontal: 16, vertical: 10),
+                horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceMD),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
                     Icon(Icons.badge_outlined,
-                        size: 14, color: Colors.grey),
-                    SizedBox(width: width*0.01),
+                        size: AppSizes.sm, color: Colors.grey),
+                    SizedBox(width: AppSizes.w(1)),
                     Text(
                         doctor.licenseNumber?.isNotEmpty == true
                             ? "نقابة: ${doctor.licenseNumber}"
                             : "طبيب مسجل",
                         style: TextStyle(
-                            color: Colors.grey, fontSize: 11)),
+                            color: Colors.grey, fontSize: AppSizes.xs)),
                   ],
-
                 ),
-                FloatingActionButton.extended(
-                  heroTag: "doctor_$index",
-                  backgroundColor: AppColors.greenColor,
-    onPressed: () async {
-
-    await Navigator.pushNamed(
-    context,
-    DoctorDetailsScreen.route,
-    arguments: doctor,
-    );
-
-    if (context.mounted) {
-    context.read<AppointmentCubit>()
-        .getPatientAppointments();
-    }
-
-
-
-                    if (context.mounted) {
-                      context.read<AppointmentCubit>();
-                          BookAppointmentScreen.route;
-                    }
-                  },
-                  icon: Icon(Icons.add, color: Colors.white),
-                  label: Text(
-                    "حجز موعد جديد",
-                    style: TextStyle(color: Colors.white),
+                if (!selectMode)
+                  FloatingActionButton.extended(
+                    heroTag: "doctor_$index",
+                    backgroundColor: AppColors.greenColor,
+                    onPressed: () async {
+                      await Navigator.pushNamed(
+                        context,
+                        DoctorDetailsScreen.route,
+                        arguments: doctor,
+                      );
+                      if (context.mounted) {
+                        context.read<AppointmentCubit>().getPatientAppointments();
+                      }
+                    },
+                    icon: Icon(Icons.add, color: Colors.white, size: AppSizes.iconSM),
+                    label: Text(
+                      "حجز موعد جديد",
+                      style: TextStyle(color: Colors.white, fontSize: AppSizes.md),
+                    ),
+                  )
+                else
+                  ElevatedButton(
+                    onPressed: () => onSelect?.call(doctor),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.blueColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                      ),
+                    ),
+                    child: Text("اختيار", style: TextStyle(color: Colors.white)),
                   ),
-                )
-
               ],
             ),
           ),

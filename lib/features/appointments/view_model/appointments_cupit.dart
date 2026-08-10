@@ -116,7 +116,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           .map((d) => d.data()['time'] as String)
           .toSet();
 
-      final slots = _generateSlots(startTime, endTime, duration)
+      final slots = _generateSlots(startTime, endTime, duration, date)
           .where((s) => !bookedTimes.contains(s))
           .toList();
 
@@ -444,7 +444,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   List<String> _generateSlots(
-      String start, String end, int duration) {
+      String start, String end, int duration, String selectedDate) {
     final slots = <String>[];
     final sp = start.split(':');
     final ep = end.split(':');
@@ -452,10 +452,27 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         int.parse(sp[0]), int.parse(sp[1]));
     final endT = DateTime(2000, 1, 1,
         int.parse(ep[0]), int.parse(ep[1]));
+
+    final now = DateTime.now();
+    final todayStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final isToday = selectedDate == todayStr;
+
     while (cur.isBefore(endT)) {
-      slots.add(
-          '${cur.hour.toString().padLeft(2, '0')}:'
-              '${cur.minute.toString().padLeft(2, '0')}');
+      final slotStr = '${cur.hour.toString().padLeft(2, '0')}:'
+          '${cur.minute.toString().padLeft(2, '0')}';
+
+      bool isPast = false;
+      if (isToday) {
+        final slotTime = DateTime(
+            now.year, now.month, now.day,
+            cur.hour, cur.minute);
+        // شيل الـ slot لو فاتت + 15 دقيقة grace period
+        isPast = slotTime.isBefore(now.subtract(const Duration(minutes: 15)));
+      }
+
+      if (!isPast) {
+        slots.add(slotStr);
+      }
       cur = cur.add(Duration(minutes: duration));
     }
     return slots;

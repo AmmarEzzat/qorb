@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../utils/app_sizes.dart';
 import '../utils/Colors.dart';
 
 class CustomTextField extends StatelessWidget {
@@ -57,7 +58,7 @@ class CustomTextField extends StatelessWidget {
 
         // hintStyle: hintStyle ?? AppStyles.semi16grey,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16,),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLG,),
 
           borderSide: BorderSide(
             color: borderColor ?? AppColors.greyColor,
@@ -65,7 +66,7 @@ class CustomTextField extends StatelessWidget {
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16,
+          borderRadius: BorderRadius.circular(AppSizes.radiusLG,
 
           ),
 

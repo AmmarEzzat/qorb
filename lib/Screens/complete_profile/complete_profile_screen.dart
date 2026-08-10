@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/widget/speialization_picker.dart';
 import '../../features/view_model/auth_cubit.dart';
 import '../../features/view_model/auth_state.dart';
 import '../../Screens/HomeScreens/Doctor_Home/doctor_home_screen.dart';
 import '../../Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
 import '../../Screens/assistant/assistant_home_screen.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
@@ -24,6 +27,7 @@ class CompleteProfileScreen extends StatefulWidget {
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final specializationController = TextEditingController();
   final licenseController = TextEditingController();
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final usernameController = TextEditingController();
   DateTime? selectedBirthDate;
 
@@ -75,8 +79,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
+
 
     return
       BlocListener<AuthCubit, AuthState>(
@@ -89,7 +92,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           if (state is AuthLoading) {
             DialogUtils.showLoading(
               context: context,
-              message: "جاري حفظ البيانات...",
+              message: l10n.datasavinginprogress,
+
             );
             return;
           }
@@ -115,8 +119,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             DialogUtils.showMessage(
               context: context,
               message: state.message,
-              title: "خطأ",
-              posActionName: "حسناً",
+              title: l10n.error,
+              posActionName: l10n.ok,
             );
           }
         },
@@ -128,18 +132,19 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             iconTheme: IconThemeData(color: Colors.white),
             title: Column(
               children: [
-                Text("Complete Profile", style: AppStyles.semi20white),
-                Text("أكمل بياناتك", style: AppStyles.w800white),
+                Text(l10n.completeyourdetails , style: AppStyles.semi20white),
+
+
               ],
             ),
             centerTitle: true,
           ),
           body: SingleChildScrollView(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: width * 0.05),
+              padding: AppSpacing.screenPadding,
               child: Column(
                 children: [
-                  SizedBox(height: height * 0.04),
+                  AppSpacing.hXX,
 
                   // Doctor Fields
                   if (isDoctor) ...[
@@ -158,38 +163,38 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                         );
                       },
                       child: Container(
-                        padding: EdgeInsets.all(16),
+                        padding: AppSpacing.cardPadding,
                         decoration: BoxDecoration(
                           border: Border.all(color: AppColors.greyColor),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                         ),
                         child: Row(
                           children: [
                             Icon(Icons.medical_services_outlined,
-                                color: AppColors.greyColor),
-                            SizedBox(width: 12),
+                                color: AppColors.greyColor, size: AppSizes.iconMD),
+                            AppSpacing.wMD,
                             Expanded(
                                 child: Text(
                                     specializationController.text.isEmpty
-                                        ? "اختر التخصص الطبي"
+                                        ? l10n.chooseamedicalspecialty
                                         : specializationController.text,
                                     style: TextStyle(
                                       color: specializationController.text.isEmpty
                                           ? AppColors.greyColor : Colors.black,
-                                      fontSize: 14,
+                                      fontSize: AppSizes.md,
                                     ))),
                             Icon(Icons.arrow_drop_down,
-                                color: AppColors.greyColor),
+                                color: AppColors.greyColor, size: AppSizes.iconMD),
                           ],
                         ),
                       ),
                     ),
-                    SizedBox(height: height * 0.02),
+                    AppSpacing.hMD,
                     CustomTextField(
                       borderColor: AppColors.greyColor,
                       controller: licenseController,
                       hintText: "e.g. 123456",
-                      labelText: "License Number / رقم النقابة",
+                      labelText: l10n.licenseNumber,
                       prefixIcon: Icon(Icons.badge_outlined,
                           color: AppColors.greyColor),
                       labelStyle: TextStyle(color: AppColors.greyColor),
@@ -201,31 +206,31 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     CustomTextField(
                       borderColor: AppColors.greyColor,
                       controller: usernameController,
-                      hintText: "@username",
-                      labelText: "Username / اسم المستخدم",
+                      hintText: l10n.username,
+                      labelText: l10n.username,
                       prefixIcon: Icon(Icons.alternate_email,
                           color: AppColors.greyColor),
                       labelStyle: TextStyle(color: AppColors.greyColor),
                     ),
-                    SizedBox(height: height * 0.02),
+                    AppSpacing.hMD,
                     GestureDetector(
                       onTap: () => pickBirthDate(context),
                       child: Container(
-                        padding: EdgeInsets.all(16),
+                        padding: AppSpacing.cardPadding,
                         decoration: BoxDecoration(
                           border: Border.all(color: AppColors.greyColor),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                         ),
                         child: Row(
                           children: [
                             Icon(Icons.cake_outlined,
-                                color: AppColors.greyColor),
-                            SizedBox(width: 12),
+                                color: AppColors.greyColor, size: AppSizes.iconMD),
+                            AppSpacing.wMD,
                             Text(
                               selectedBirthDate == null
-                                  ? "Date of Birth / تاريخ الميلاد"
+                                  ? l10n.dateofBirth
                                   : "${selectedBirthDate!.day}/${selectedBirthDate!.month}/${selectedBirthDate!.year} - Age: ${calculateAge(selectedBirthDate!)}",
-                              style: TextStyle(color: AppColors.greyColor),
+                              style: TextStyle(color: AppColors.greyColor, fontSize: AppSizes.md),
                             ),
                           ],
                         ),
@@ -233,7 +238,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     ),
                   ],
 
-                  SizedBox(height: height * 0.04),
+                  AppSpacing.hXX,
 
                   CustomElevatedButton(
                      colorborder:  AppColors.whiteColor,
@@ -246,9 +251,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                             licenseController.text.isEmpty) {
                           DialogUtils.showMessage(
                             context: context,
-                            message: "من فضلك ادخل كل البيانات",
-                            title: "خطأ",
-                            posActionName: "حسناً",
+                            message: l10n.pleaseenterallthedata,
+                            title: l10n.error,
+                            posActionName: l10n.ok,
                           );
                           return;
                         }
@@ -262,9 +267,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                             selectedBirthDate == null) {
                           DialogUtils.showMessage(
                             context: context,
-                            message: "من فضلك ادخل كل البيانات",
-                            title: "خطأ",
-                            posActionName: "حسناً",
+                            message: l10n.pleaseenterallthedata,
+                            title: l10n.error,
+                            posActionName: l10n.ok,
                           );
                           return;
                         }

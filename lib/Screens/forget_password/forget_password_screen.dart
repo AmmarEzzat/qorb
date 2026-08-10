@@ -1,12 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
   static const String route = "ForgetPasswordScreen";
-  const ForgetPasswordScreen({super.key});
+
+   ForgetPasswordScreen({super.key});
 
   @override
   State<ForgetPasswordScreen> createState() =>
@@ -15,6 +19,7 @@ class ForgetPasswordScreen extends StatefulWidget {
 
 class _ForgetPasswordScreenState
     extends State<ForgetPasswordScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final emailController = TextEditingController();
   bool _isLoading = false;
   bool _emailSent = false;
@@ -26,14 +31,15 @@ class _ForgetPasswordScreenState
   }
 
   Future<void> _resetPassword() async {
+
     final email = emailController.text.trim();
 
     if (email.isEmpty) {
       DialogUtils.showMessage(
         context: context,
-        message: "من فضلك ادخل الإيميل",
-        title: "تنبيه",
-        posActionName: "حسناً",
+        message: l10n.pleaseenteryouremailaddress,
+        title: l10n.alert,
+        posActionName: l10n.ok,
       );
       return;
     }
@@ -49,13 +55,13 @@ class _ForgetPasswordScreenState
       String message;
       switch (e.code) {
         case 'invalid-email':
-          message = "الإيميل غير صحيح";
+          message = l10n.invalidEmail;
           break;
         case 'user-not-found':
-          message = "الإيميل ده مش مسجل في شافي";
+          message = l10n.emailNotFound;
           break;
         case 'too-many-requests':
-          message = "كتير أوي، استنى شوية وحاول تاني";
+          message = l10n.tooMuchWaitABitAndTryAgain;
           break;
         default:
           message = "حدث خطأ: ${e.message}";
@@ -64,17 +70,17 @@ class _ForgetPasswordScreenState
         DialogUtils.showMessage(
           context: context,
           message: message,
-          title: "خطأ",
-          posActionName: "حسناً",
+          title: l10n.error,
+          posActionName: l10n.ok,
         );
       }
     } catch (_) {
       if (mounted) {
         DialogUtils.showMessage(
           context: context,
-          message: "حدث خطأ، حاول مرة أخرى",
-          title: "خطأ",
-          posActionName: "حسناً",
+          message: l10n.anErrorOccurredPleaseTryAgain,
+          title: l10n.error,
+          posActionName: l10n.ok,
         );
       }
     } finally {
@@ -85,7 +91,7 @@ class _ForgetPasswordScreenState
   @override
   Widget build(BuildContext context) {
     var height = MediaQuery.of(context).size.height;
-
+    final l10n = AppLocalizations.of(context)!;
     return SafeArea(
       child: Scaffold(
         backgroundColor: Colors.white,
@@ -95,29 +101,29 @@ class _ForgetPasswordScreenState
           centerTitle: true,
           title: Column(
             children: [
-              Text("Forget Password",
-                  style: AppStyles.semi20white),
-              Text("نسيت كلمة المرور",
+
+              Text(l10n.forgetPassword,
                   style: AppStyles.w800white),
             ],
           ),
           elevation: 0,
         ),
         body: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
+          padding: EdgeInsets.all(AppSizes.spaceXX),
           child: _emailSent
-              ? _buildSuccessView(height)
-              : _buildFormView(height),
+              ? _buildSuccessView()
+              : _buildFormView(),
         ),
       ),
     );
   }
 
-  Widget _buildFormView(double height) {
+  Widget _buildFormView() {
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: height * 0.05),
+        SizedBox(height: AppSizes.h(5)),
 
         // Icon
         Center(
@@ -132,55 +138,54 @@ class _ForgetPasswordScreenState
           ),
         ),
 
-        SizedBox(height: 32),
+        AppSpacing.hXXL,
 
-        Text("إعادة تعيين كلمة المرور",
+        Text(l10n.forgetPasswordTitle,
             style: TextStyle(
-              fontSize: 22,
+              fontSize: AppSizes.xl2,
               fontWeight: FontWeight.bold,
             )),
 
-        SizedBox(height: 8),
+        AppSpacing.hSM,
 
         Text(
-            "ادخل إيميلك وهنبعتلك رابط\n"
-                "لإعادة تعيين كلمة المرور",
+            l10n.enterEmailResetMessage,
             style: TextStyle(
               color: Colors.grey,
-              fontSize: 14,
+              fontSize: AppSizes.md,
               height: 1.6,
             )),
 
-        SizedBox(height: 32),
+        AppSpacing.hXXL,
 
         // Email Field
         TextField(
           controller: emailController,
           keyboardType: TextInputType.emailAddress,
           decoration: InputDecoration(
-            labelText: "الإيميل",
+            labelText: l10n.email,
             hintText: "example@email.com",
             prefixIcon: Icon(Icons.email_outlined),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                 borderSide: BorderSide(
                     color: AppColors.blueColor, width: 2)),
           ),
         ),
 
-        SizedBox(height: 24),
+        AppSpacing.hXX,
 
         // Button
         SizedBox(
           width: double.infinity,
-          height: 56,
+          height: AppSizes.btnLG,
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.blueColor,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
               elevation: 0,
             ),
             onPressed: _isLoading ? null : _resetPassword,
@@ -189,10 +194,10 @@ class _ForgetPasswordScreenState
                 width: 24, height: 24,
                 child: CircularProgressIndicator(
                     color: Colors.white, strokeWidth: 2))
-                : Text("إرسال رابط التغيير",
+                : Text(l10n.sendResetLink,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
+                  fontSize: AppSizes.lg,
                   fontWeight: FontWeight.bold,
                 )),
           ),
@@ -201,11 +206,11 @@ class _ForgetPasswordScreenState
     );
   }
 
-  Widget _buildSuccessView(double height) {
+  Widget _buildSuccessView() {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(height: height * 0.1),
+        SizedBox(height: AppSizes.h(10)),
 
         Container(
           width: 100, height: 100,
@@ -217,15 +222,15 @@ class _ForgetPasswordScreenState
               color: Colors.green, size: 50),
         ),
 
-        SizedBox(height: 32),
+        AppSpacing.hXXL,
 
-        Text("تم إرسال الرابط! ✅",
+        Text(l10n.resetLinkSent,
             style: TextStyle(
-              fontSize: 22,
+              fontSize: AppSizes.xl2,
               fontWeight: FontWeight.bold,
             )),
 
-        SizedBox(height: 12),
+        AppSpacing.hMD,
 
         Text(
           "تفقد إيميلك:\n${emailController.text.trim()}\n\n"
@@ -233,35 +238,35 @@ class _ForgetPasswordScreenState
               "دور في مجلد الـ Spam",
           style: TextStyle(
             color: Colors.grey,
-            fontSize: 14,
+            fontSize: AppSizes.md,
             height: 1.8,
           ),
           textAlign: TextAlign.center,
         ),
 
-        SizedBox(height: 32),
+        AppSpacing.hXXL,
 
         SizedBox(
           width: double.infinity,
-          height: 56,
+          height: AppSizes.btnLG,
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.blueColor,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
               elevation: 0,
             ),
             onPressed: () => Navigator.pop(context),
             child: Text("رجوع لتسجيل الدخول",
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
+                  fontSize: AppSizes.lg,
                   fontWeight: FontWeight.bold,
                 )),
           ),
         ),
 
-        SizedBox(height: 16),
+        AppSpacing.hLG,
 
         TextButton(
           onPressed: () {

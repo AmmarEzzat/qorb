@@ -7,7 +7,11 @@ import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/rating/rating_cupit.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/widget/rating_widget.dart';
+import 'package:shafy/widget/review_widget.dart';
 
 class DoctorDetailsScreen extends StatefulWidget {
   static const String route = "DoctorDetailsScreen";
@@ -89,7 +93,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
               style: TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
-                fontSize: 16,
+                fontSize: AppSizes.lg,
               )),
           centerTitle: false,
           actions: [
@@ -112,17 +116,15 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         Text("دكتور ${doctor.name ?? ''}",
 
                             style: TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.bold)),
-                        SizedBox(height: height*.05),
+                                fontSize: AppSizes.xl2, fontWeight: FontWeight.bold)),
+                        AppSpacing.hXL,
                         Text(doctor.specialization ?? '',
                             style: TextStyle(
-                                color: AppColors.blueColor, fontSize: 14)),
-                        SizedBox(height:height* .03),
+                                color: AppColors.blueColor, fontSize: AppSizes.md)),
+                        AppSpacing.hMD,
 
                         Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: width*0.05,
-                          ),
+                          padding: AppSpacing.screenPadding,
 
                           child: RatingWidget(
 
@@ -131,17 +133,17 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                           ),
                         ),
 
-                        SizedBox(height:height *.03),
+                        AppSpacing.hMD,
 
                         // ← السعر
                         if (doctor.consultationPrice != null &&
                             doctor.consultationPrice! > 0)
                           Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                                horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
                             decoration: BoxDecoration(
-                              color: AppColors.greenColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
+                              color: AppColors.greenColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                             ),
                             child: Text(
                                 "سعر الكشف: "
@@ -149,24 +151,24 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                 style: TextStyle(
                                   color: AppColors.greenColor,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                                  fontSize: AppSizes.md,
                                 )),
                           ),
                       ],
                     ),
                   ),
 
-                  SizedBox(width:width *0.05),
+                  AppSpacing.wLG,
 
                   // ← الصورة
                   Container(
-                    width: width*.4, height: height*.2,
+                    width: AppSizes.w(40), height: AppSizes.h(20),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: AppColors.blueColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                      color: AppColors.blueColor.withValues(alpha: 0.1),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                       child: doctor.photoUrl != null
                           ? Image.network(
 
@@ -181,48 +183,48 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         },
                         errorBuilder: (_, __, ___) => Icon(
                             Icons.medical_services_outlined,
-                            color: AppColors.blueColor, size: 40),
+                            color: AppColors.blueColor, size: AppSizes.iconXL),
                       )
                           : Icon(Icons.medical_services_outlined,
-                          color: AppColors.blueColor, size: 40),
+                          color: AppColors.blueColor, size: AppSizes.iconXL),
                     ),
                   ),
                 ],
               ),
 
-              SizedBox(height: height*0.04),
+              AppSpacing.hXX,
 
 
               if (doctor.clinicAddress?.isNotEmpty == true)
                 Container(
-                  padding: EdgeInsets.all(12),
+                  padding: AppSpacing.cardPaddingSM,
                   decoration: BoxDecoration(
                     color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                     border: Border.all(color: Colors.grey.shade200),
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.location_on,
-                          color: Colors.red, size: 18),
-                      SizedBox(width: width*0.02),
+                          color: Colors.red, size: AppSizes.iconSM),
+                      AppSpacing.wXS,
                       Expanded(
                           child: Text(
                               doctor.clinicAddress!,
                               style: TextStyle(
                                 color: Colors.grey.shade700,
-                                fontSize: 13,
+                                fontSize: AppSizes.md,
                               ))),
                     ],
                   ),
                 ),
-              SizedBox(height: height*0.02),
+              AppSpacing.hLG,
 
               Container(
                 width: double.infinity,
                 color: Colors.white,
-                margin: EdgeInsets.only(top: 8),
-                padding: EdgeInsets.all(16),
+                margin: EdgeInsets.only(top: AppSizes.spaceSM),
+                padding: AppSpacing.cardPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -232,14 +234,14 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         Text("معلومات عن الدكتور",
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontSize: AppSizes.lg,
                             )),
-                        SizedBox(width: width*0.02),
+                        AppSpacing.wXS,
                         Icon(Icons.info_outline,
-                            color: AppColors.blueColor, size: 18),
+                            color: AppColors.blueColor, size: AppSizes.iconSM),
                       ],
                     ),
-                    SizedBox(height: height*0.03),
+                    AppSpacing.hMD,
 
                     // ← Summary
                     if (doctor.summary?.isNotEmpty == true)
@@ -247,7 +249,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         doctor.summary!,
                         style: TextStyle(
                           color: Colors.grey.shade700,
-                          fontSize: 13,
+                          fontSize: AppSizes.md,
                           height: 1.6,
                         ),
                         textAlign: TextAlign.right,
@@ -255,12 +257,12 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                     else
                       Text(
                         "لم يضف الدكتور نبذة بعد",
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                        style: TextStyle(color: Colors.grey, fontSize: AppSizes.md),
                       ),
 
 
                     Divider(),
-                    SizedBox(height: height*0.03),
+                    AppSpacing.hMD,
                     // RatingWidget(
                     //   doctorId: doctor.uid,
                     //   interactive: false,
@@ -301,29 +303,29 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         children: [
                           Text("طبيب موثق",
                               style: TextStyle(
-                                  color: Colors.green, fontSize: 13)),
-                          SizedBox(width:width* .02),
+                                  color: Colors.green, fontSize: AppSizes.md)),
+                          AppSpacing.wXS,
                           Icon(Icons.verified,
-                              color: Colors.green, size: 18),
+                              color: Colors.green, size: AppSizes.iconSM),
                         ],
                       ),
                     ],
                   ],
                 ),
               ),
-              SizedBox(height: height*0.01),
+              AppSpacing.hSM,
 
 
               Container(
                 width: double.infinity,
                 color: Colors.white,
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 child: Column(
                   children: [
                     _infoRow(Icons.badge_outlined,
                         "رقم النقابة", doctor.licenseNumber ?? '-',
                         AppColors.blueColor),
-                    Divider(height: 16),
+                    Divider(height: AppSizes.spaceLG),
                     _infoRow(Icons.medical_services_outlined,
                         "التخصص", doctor.specialization ?? '-',
                         Colors.orange),
@@ -331,26 +333,26 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                 ),
               ),
 
-              SizedBox(height: height*0.01),
+              AppSpacing.hSM,
 
               // Appointment Slots
               Container(
                 width: double.infinity,
                 color: Colors.white,
-                padding: EdgeInsets.all(16),
+                padding: AppSpacing.cardPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text("اختر ميعاد حجزك",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: AppSizes.lg,
                         )),
-                    SizedBox(height: height*0.03),
+                    AppSpacing.hMD,
 
                     // Days Selector
                     SizedBox(
-                      height: height*0.09,
+                      height: AppSizes.h(9),
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         reverse: true,
@@ -363,12 +365,12 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                             onTap: () => _loadSlots(day),
                             child: Container(
                               width: 70,
-                              margin: EdgeInsets.only(left: 8),
+                              margin: EdgeInsets.only(left: AppSizes.spaceSM),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? AppColors.blueColor
                                     : Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                                 border: Border.all(
                                     color: isSelected
                                         ? AppColors.blueColor
@@ -384,16 +386,16 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                       style: TextStyle(
                                         color: isSelected
                                             ? Colors.white : Colors.grey,
-                                        fontSize: 11,
+                                        fontSize: AppSizes.sm,
                                         fontWeight: FontWeight.bold,
                                       )),
-                                  SizedBox(height: height*0.01),
+                                  AppSpacing.hXS,
                                   Text(
                                       "${day.day} ${_getMonthName(day.month)}",
                                       style: TextStyle(
                                         color: isSelected
                                             ? Colors.white : Colors.black,
-                                        fontSize: 11,
+                                        fontSize: AppSizes.sm,
                                       )),
                                 ],
                               ),
@@ -403,7 +405,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                       ),
                     ),
 
-                    SizedBox(height: height*0.04),
+                    AppSpacing.hXL,
 
                     // Available Slots
                     BlocBuilder<AppointmentCubit, AppointmentState>(
@@ -411,31 +413,40 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         if (state is AppointmentLoading) {
                           return Center(
                               child: Padding(
-                                padding: EdgeInsets.all(20),
+                                padding: EdgeInsets.all(AppSizes.spaceXL),
                                 child: CircularProgressIndicator(),
                               ));
                         }
                         if (state is ScheduleLoaded) {
                           if (state.availableSlots.isEmpty) {
-                            return Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(20),
-                                  child: Column(
-                                    children: [
-                                      Icon(Icons.event_busy,
-                                          size: 40,
-                                          color: Colors.grey.shade300),
-                                      SizedBox(height: height*0.03),
-                                      Text("لا توجد مواعيد متاحة",
-                                          style: TextStyle(
-                                              color: Colors.grey)),
-                                    ],
-                                  ),
-                                ));
+                            return Container(
+                              width: double.infinity,
+                              padding: EdgeInsets.all(AppSizes.spaceLG),
+                              decoration: BoxDecoration(
+                                  color: Colors.grey.shade50,
+                                  borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    Icon(Icons.event_busy_outlined,
+                                        color: Colors.grey, size: AppSizes.iconLG),
+                                    AppSpacing.hSM,
+                                    Text(
+                                        "لا توجد مواعيد متاحة اليوم",
+                                        style: AppStyles.bodyMD.copyWith(
+                                            color: Colors.grey)),
+                                    AppSpacing.hXS,
+                                    Text(
+                                        "جرب يوماً آخر",
+                                        style: AppStyles.bodySM),
+                                  ],
+                                ),
+                              ),
+                            );
                           }
                           return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: AppSizes.spaceSM,
+                            runSpacing: AppSizes.spaceSM,
                             children: state.availableSlots.map((slot) =>
                                 GestureDetector(
                                   onTap: () {
@@ -452,30 +463,39 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                   },
                                   child: Container(
                                     padding: EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 10),
+                                        horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceMD),
                                     decoration: BoxDecoration(
                                       color: AppColors.blueColor,
                                       borderRadius:
-                                      BorderRadius.circular(10),
+                                      BorderRadius.circular(AppSizes.radiusMD),
                                     ),
                                     child: Text(slot,
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 13,
+                                          fontSize: AppSizes.md,
                                         )),
                                   ),
                                 )).toList(),
+
                           );
+
                         }
                         return SizedBox();
+
                       },
                     ),
                   ],
-                ),
-              ),
 
-              SizedBox(height: height*0.04),
+                ),
+
+              ),
+              ReviewWidget(
+                doctorId: doctor.uid,
+                canReview: true, // المريض يقدر يعمل review
+              ),
+              SizedBox(height: AppSizes.spaceXXL),
+              AppSpacing.hXL,
             ],
           ),
         ),
@@ -490,13 +510,13 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
       children: [
         Text(value,
             style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 13)),
+                fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
         Row(
           children: [
             Text(label,
-                style: TextStyle(color: Colors.grey, fontSize: 12)),
-            SizedBox(width: 8),
-            Icon(icon, color: color, size: 18),
+                style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
+            AppSpacing.wSM,
+            Icon(icon, color: color, size: AppSizes.iconSM),
           ],
         ),
       ],

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 import 'package:shafy/features/view_model/family_member_model.dart';
 import 'package:shafy/features/view_model/user_model.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 
 class FamilyMemberProfileSheet extends StatelessWidget {
@@ -12,45 +14,45 @@ class FamilyMemberProfileSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: EdgeInsets.all(20),
+      padding: EdgeInsets.all(AppSizes.spaceXL),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
             child: Container(
-              width: 40, height: 4,
+              width: AppSizes.avatarMD, height: AppSizes.spaceXS,
               decoration: BoxDecoration(
                   color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2)),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
             ),
           ),
-          SizedBox(height: 16),
+          AppSpacing.hLG,
           Row(
             children: [
               CircleAvatar(
-                radius: 30,
+                radius: AppSizes.avatarSM,
                 backgroundColor:
                 AppColors.blueColor.withOpacity(0.1),
                 child: Icon(
                     member.gender == 'male'
                         ? Icons.boy : Icons.girl,
-                    color: AppColors.blueColor, size: 35),
+                    color: AppColors.blueColor, size: AppSizes.iconXL),
               ),
-              SizedBox(width: 12),
+              AppSpacing.wMD,
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(member.name,
                       style: TextStyle(
-                          fontSize: 18,
+                          fontSize: AppSizes.xl,
                           fontWeight: FontWeight.bold)),
-                  Text("${member.age} سنة • ${member.bloodType}",
-                      style: TextStyle(color: Colors.grey)),
+                  Text("${member.age}  • ${member.bloodType}",
+                      style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)),
                 ],
               ),
             ],
           ),
-          Divider(height: 24),
+          Divider(height: AppSizes.spaceXX),
           if (member.chronicDiseases.isNotEmpty)
             _section("أمراض مزمنة",
                 member.chronicDiseases, Colors.red),
@@ -65,8 +67,8 @@ class FamilyMemberProfileSheet extends StatelessWidget {
               member.permanentMeds.isEmpty)
             Center(
                 child: Text("لا توجد بيانات طبية",
-                    style: TextStyle(color: Colors.grey))),
-          SizedBox(height: 16),
+                    style: TextStyle(color: Colors.grey, fontSize: AppSizes.md))),
+          AppSpacing.hLG,
         ],
       ),
     );
@@ -79,16 +81,16 @@ class FamilyMemberProfileSheet extends StatelessWidget {
         Text(title,
             style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: color)),
-        SizedBox(height: 8),
+                color: color, fontSize: AppSizes.md)),
+        AppSpacing.hSM,
         Wrap(
-          spacing: 8, runSpacing: 6,
+          spacing: AppSizes.spaceSM, runSpacing: 6,
           children: items.map((item) => Chip(
-            label: Text(item),
+            label: Text(item, style: TextStyle(fontSize: AppSizes.sm)),
             backgroundColor: color.withOpacity(0.1),
           )).toList(),
         ),
-        Divider(height: 16),
+        Divider(height: AppSizes.spaceLG),
       ],
     );
   }
@@ -110,7 +112,7 @@ class FamilyMemberProfileSheet extends StatelessWidget {
         context: context,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(
-                top: Radius.circular(24))),
+                top: Radius.circular(AppSizes.radiusXXL))),
         builder: (_) => FamilyMemberProfileSheet(
             member: selectedMember!),
       );
