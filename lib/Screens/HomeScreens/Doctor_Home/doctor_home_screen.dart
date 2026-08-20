@@ -28,8 +28,67 @@ class DoctorHomeScreen extends StatefulWidget {
   State<DoctorHomeScreen> createState() => _DoctorHomeScreenState();
 }
 
+/// بلوك رمادي بيلمع (shimmer) بسيط من غير أي package خارجي.
+/// بيتحط مكان أي عنصر لسه بياناته مجاش (اسم، صورة، تخصص...) بدل ما يبان فاضي.
+class _ShimmerBox extends StatefulWidget {
+  final double width;
+  final double height;
+  final BorderRadius? borderRadius;
+
+  const _ShimmerBox({
+    required this.width,
+    required this.height,
+    this.borderRadius,
+  });
+
+  @override
+  State<_ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<_ShimmerBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.25, end: 0.55).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _opacity,
+      builder: (context, child) {
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(_opacity.value),
+            borderRadius: widget.borderRadius ?? BorderRadius.circular(AppSizes.radiusSM),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   AppLocalizations get l10n => AppLocalizations.of(context)!;
+
   @override
   void initState() {
     super.initState();
@@ -91,15 +150,38 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                         ),
                         SizedBox(height: AppSizes.h(2.4)),
                         Center(
-                          child: Column(
+                          // لسه اليوزر مجاش من AuthCubit؟ اعرض Skeleton بدل حقول فاضية
+                          child: user == null
+                              ? Column(
+                            children: [
+                              _ShimmerBox(
+                                width: AppSizes.avatarLG * 2,
+                                height: AppSizes.avatarLG * 2,
+                                borderRadius:
+                                BorderRadius.circular(AppSizes.avatarLG),
+                              ),
+                              SizedBox(height: AppSizes.h(1.5)),
+                              _ShimmerBox(width: 140, height: 18),
+                              SizedBox(height: AppSizes.h(0.5)),
+                              _ShimmerBox(width: 100, height: 14),
+                              SizedBox(height: AppSizes.h(0.8)),
+                              _ShimmerBox(
+                                width: 90,
+                                height: 26,
+                                borderRadius:
+                                BorderRadius.circular(AppSizes.radiusXL),
+                              ),
+                            ],
+                          )
+                              : Column(
                             children: [
                               CircleAvatar(
                                 radius: AppSizes.avatarLG,
                                 backgroundColor: Colors.white,
-                                child: user?.photoUrl != null
+                                child: user.photoUrl != null
                                     ? ClipOval(
                                   child: Image.network(
-                                    user!.photoUrl!,
+                                    user.photoUrl!,
                                     width: AppSizes.avatarLG * 2,
                                     height: AppSizes.avatarLG * 2,
                                     fit: BoxFit.cover,
@@ -115,13 +197,13 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                               ),
                               SizedBox(height: AppSizes.h(1.5)),
                               Text(
-                                "Dr. ${user?.name ?? 'Doctor'}",
+                                "Dr. ${user.name}",
                                 style: AppStyles.semi20white,
                                 textAlign: TextAlign.center,
                               ),
                               SizedBox(height: AppSizes.h(0.5)),
                               Text(
-                                "د. ${user?.name ?? ''}",
+                                "د. ${user.name}",
                                 style: AppStyles.w800white
                                     .copyWith(color: Colors.white.withOpacity(0.9)),
                                 textAlign: TextAlign.center,
@@ -129,13 +211,14 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                               SizedBox(height: AppSizes.h(0.8)),
                               Container(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
+                                    horizontal: AppSizes.spaceMD,
+                                    vertical: AppSizes.spaceXS),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withOpacity(0.15),
                                   borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                                 ),
                                 child: Text(
-                                  user?.specialization ?? '',
+                                  user.specialization ?? '',
                                   style: AppStyles.w800white.copyWith(fontSize: AppSizes.md),
                                   textAlign: TextAlign.center,
                                 ),

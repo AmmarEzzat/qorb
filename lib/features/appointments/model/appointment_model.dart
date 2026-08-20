@@ -48,7 +48,7 @@ class AppointmentModel {
       time: json['time'] ?? '',
       status: json['status'] ?? 'pending',
       notes: json['notes'],
-      createdAt: (json['createdAt'] as Timestamp).toDate(),
+      createdAt: (json['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
 

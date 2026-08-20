@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shafy/Screens/notification/notification_services.dart';
 import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/helper_function.dart';
 
@@ -24,6 +24,18 @@ class RecordsCubit extends Cubit<RecordsState> {
 
   final _firestore = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
+  StreamSubscription? _recordsSubscription;
+
+  void _cancelSubscription() {
+    _recordsSubscription?.cancel();
+    _recordsSubscription = null;
+  }
+
+  @override
+  Future<void> close() {
+    _cancelSubscription();
+    return super.close();
+  }
 
   void savePrescription({
     required String patientId,
@@ -84,7 +96,6 @@ class RecordsCubit extends Cubit<RecordsState> {
       final fcmToken = patientDoc.data()?['fcmToken'];
 
       if (fcmToken != null) {
-        // بعت عبر FCM REST API
         await sendFCMNotification(
           token: fcmToken.toString(),
           title: "💊 وصفة طبية جديدة",
@@ -97,55 +108,60 @@ class RecordsCubit extends Cubit<RecordsState> {
       emit(RecordsError(e.toString()));
     }
   }
-  // جيب records المريض المقبولة
-  void getPatientRecords() async {
+
+  // جيب records المريض المقبولة (Real-time)
+  void getPatientRecords() {
+    _cancelSubscription();
     emit(RecordsLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      final result = await _firestore
+      _recordsSubscription = _firestore
           .collection('records')
           .where('patientId', isEqualTo: uid)
           .where('status', isEqualTo: 'accepted')
           .orderBy('date', descending: true)
-          .get();
-
-      final records = result.docs
-          .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
-          .where((r) => r.deletedByPatient == false) // فلتر محلي بدل Firestore
-          .toList();
-      emit(RecordsSuccess(records));
+          .snapshots()
+          .listen((snapshot) {
+        final records = snapshot.docs
+            .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
+            .where((r) => r.deletedByPatient == false)
+            .toList();
+        emit(RecordsSuccess(records));
+      }, onError: (e) {
+        emit(RecordsError(e.toString()));
+      });
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
 
-  // جيب records المريض المعلقة
-  void getPendingRecords() async {
+  // جيب records المريض المعلقة (Real-time)
+  void getPendingRecords() {
+    _cancelSubscription();
     emit(RecordsLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      final result = await _firestore
+      _recordsSubscription = _firestore
           .collection('records')
           .where('patientId', isEqualTo: uid)
           .where('status', isEqualTo: 'pending')
-          .get();
-
-      final records = result.docs
-          .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
-          .where((r) => r.deletedByPatient == false) // فلتر محلي
-          .toList();
-      emit(RecordsSuccess(records));
+          .snapshots()
+          .listen((snapshot) {
+        final records = snapshot.docs
+            .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
+            .where((r) => r.deletedByPatient == false)
+            .toList();
+        emit(RecordsSuccess(records));
+      }, onError: (e) {
+        emit(RecordsError(e.toString()));
+      });
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
 
-
-
   // رفض الروشتة
   void rejectRecord(String recordId) async {
-    emit(RecordsLoading());
-
     try {
       await _firestore
           .collection('records')
@@ -153,39 +169,38 @@ class RecordsCubit extends Cubit<RecordsState> {
           .update({
         'status': 'rejected',
       });
-
-      getPendingRecords();
-
+      // لا نحتاج لاستدعاء getPendingRecords يدوياً لأن الـ Stream سيقوم بذلك
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
 
-  // جيب records الدكتور
-  void getDoctorRecords() async {
+  // جيب records الدكتور (Real-time)
+  void getDoctorRecords() {
+    _cancelSubscription();
     emit(RecordsLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      final result = await _firestore
+      _recordsSubscription = _firestore
           .collection('records')
           .where('doctorId', isEqualTo: uid)
           .orderBy('date', descending: true)
-          .get();
-
-      final records = result.docs
-          .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
-          .where((r) => r.deletedByDoctor == false) // فلتر محلي
-          .toList();
-      emit(RecordsSuccess(records));
+          .snapshots()
+          .listen((snapshot) {
+        final records = snapshot.docs
+            .map((doc) => RecordModel.fromJson(doc.data(), doc.id))
+            .where((r) => r.deletedByDoctor == false)
+            .toList();
+        emit(RecordsSuccess(records));
+      }, onError: (e) {
+        emit(RecordsError(e.toString()));
+      });
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
 
-// في records_cubit.dart
   void acceptRecord(String recordId) async {
-    emit(RecordsLoading());
-
     try {
       await _firestore
           .collection('records')
@@ -193,13 +208,11 @@ class RecordsCubit extends Cubit<RecordsState> {
           .update({
         'status': 'accepted',
       });
-
-      getPendingRecords();
-
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
+
   void deleteRecord(String recordId) async {
     try {
       await _firestore
@@ -208,14 +221,11 @@ class RecordsCubit extends Cubit<RecordsState> {
           .update({
         'deletedByDoctor': true,
       });
-      // refresh بعد الحذف
-      getDoctorRecords(); // لو الدكتور
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
 
-// للمريض
   void deletePatientRecord(String recordId) async {
     try {
       await _firestore
@@ -224,11 +234,8 @@ class RecordsCubit extends Cubit<RecordsState> {
           .update({
         'deletedByPatient': true,
       });
-      getPatientRecords(); // refresh
     } catch (e) {
       emit(RecordsError(e.toString()));
     }
   }
-
-
 }

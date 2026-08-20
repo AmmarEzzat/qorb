@@ -3,12 +3,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
+import 'package:shafy/features/medication/medication_adherence_service.dart';
 import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_text_styles.dart';
+import 'package:shafy/utils/medicine_adherence.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -378,6 +380,14 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
                                   _row(l10n.howoften, m['timing']!),
                                 if ((m['duration'] ?? '').isNotEmpty)
                                   _row(l10n.duration, m['duration']!),
+                                AppSpacing.hMD,
+                                _MedicineAdherenceSection(
+                                  patientId: record!.patientId,
+                                  recordId: record!.id,
+                                  medicineIndex: record!.medicines.indexOf(m),
+                                  medicine: m,
+                                  startDate: record!.date,
+                                ),
                               ],
                             ),
                           )).toList(),
@@ -437,7 +447,7 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
                   _card(
                     color: Colors.blue,
                     icon: Icons.image_search_outlined,
-                    title: "l10n.xraysrequired",
+                    title: l10n.xraysrequired,
                     action: _uploading
                         ? SizedBox(width: 20, height: 20,
                         child: CircularProgressIndicator(
@@ -503,7 +513,7 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
                                   size: AppSizes.iconSM),
                               AppSpacing.wSM,
                               Text(
-                                  '${l10n.changingthebandage} '
+                                  "تغيير الضمادة"
                                       '${record!.woundChangeDays == 1 ? 'يومياً (كل يوم)' : 'كل ${record!.woundChangeDays} أيام'}',
                                   style: AppTextStyles.h4.copyWith(
                                       color: AppColors.greenColor)),
@@ -758,6 +768,113 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MedicineAdherenceSection extends StatelessWidget {
+  final String patientId;
+  final String recordId;
+  final int medicineIndex;
+  final Map medicine;
+  final DateTime startDate;
+
+  const _MedicineAdherenceSection({
+    required this.patientId,
+    required this.recordId,
+    required this.medicineIndex,
+    required this.medicine,
+    required this.startDate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: MedicationAdherenceService.instance.getLog(
+        patientId: patientId,
+        recordId: recordId,
+        medicineIndex: medicineIndex,
+      ),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LinearProgressIndicator(minHeight: 2);
+        }
+
+        final data = snapshot.data ?? {};
+        final totalTaken = (data['totalTaken'] as num?)?.toInt() ?? 0;
+        final timesPerDay = parseTimesPerDay(medicine);
+        final durationDays = parseDurationDays(medicine['duration']?.toString());
+
+        final expectedSoFar = expectedDosesSoFar(
+          startDate: startDate,
+          durationDays: durationDays,
+          timesPerDay: timesPerDay,
+        );
+
+        final adherence = adherencePercent(
+          totalTaken: totalTaken,
+          expected: expectedSoFar,
+        );
+
+        final courseDay = courseDayNumber(startDate).clamp(1, durationDays);
+
+        Color adherenceColor = Colors.red;
+        if (adherence >= 80) {
+          adherenceColor = Colors.green;
+        } else if (adherence >= 50) {
+          adherenceColor = Colors.orange;
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text("مدى الالتزام:", style: AppTextStyles.labelSM),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: adherenceColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    "التزام $adherence%",
+                    style: AppTextStyles.bodySM.copyWith(
+                      color: adherenceColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            AppSpacing.hXS,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: expectedSoFar > 0 ? (totalTaken / expectedSoFar).clamp(0.0, 1.0) : 0,
+                backgroundColor: Colors.grey.shade200,
+                valueColor: AlwaysStoppedAnimation<Color>(adherenceColor),
+                minHeight: 4,
+              ),
+            ),
+            AppSpacing.hXS,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "جرعة $totalTaken من $expectedSoFar متوقعة",
+                  style: AppTextStyles.bodySM.copyWith(color: Colors.grey),
+                ),
+                Text(
+                  "اليوم $courseDay من $durationDays",
+                  style: AppTextStyles.bodySM.copyWith(color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

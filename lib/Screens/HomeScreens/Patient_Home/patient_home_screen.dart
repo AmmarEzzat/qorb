@@ -33,6 +33,64 @@ class PatientHomeScreen extends StatefulWidget {
       _PatientHomeScreenState();
 }
 
+/// بلوك رمادي بيلمع (shimmer) بسيط من غير أي package خارجي.
+/// نفس اللي في شاشة الدكتور - بيتحط مكان أي عنصر لسه بياناته مجاش.
+class _ShimmerBox extends StatefulWidget {
+  final double width;
+  final double height;
+  final BorderRadius? borderRadius;
+
+  const _ShimmerBox({
+    required this.width,
+    required this.height,
+    this.borderRadius,
+  });
+
+  @override
+  State<_ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<_ShimmerBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.25, end: 0.55).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _opacity,
+      builder: (context, child) {
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: _opacity.value),
+            borderRadius: widget.borderRadius ?? BorderRadius.circular(AppSizes.radiusSM),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _PatientHomeScreenState extends State<PatientHomeScreen> {
   AppLocalizations get l10n => AppLocalizations.of(context)!;
   int _waterCups = 0;
@@ -105,14 +163,14 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   }
 
   void showSetReminderDialog(
-    BuildContext context,
-    String medicineName,
-    String dose,
-    int frequency,
-  ) {
+      BuildContext context,
+      String medicineName,
+      String dose,
+      int frequency,
+      ) {
     List<TimeOfDay> times = List.generate(
       frequency,
-      (i) => TimeOfDay(hour: 8 + (i * (24 ~/ frequency)), minute: 0),
+          (i) => TimeOfDay(hour: 8 + (i * (24 ~/ frequency)), minute: 0),
     );
     int durationDays = 7; // Default
     final durationController = TextEditingController(text: '7');
@@ -146,25 +204,25 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                     children: [
                       // ← Quick Selectors
                       _dayChip("3", 3, durationDays, (v) => setState(() {
-                            durationDays = v;
-                            durationController.text = v.toString();
-                          })),
+                        durationDays = v;
+                        durationController.text = v.toString();
+                      })),
                       _dayChip("5", 5, durationDays, (v) => setState(() {
-                            durationDays = v;
-                            durationController.text = v.toString();
-                          })),
+                        durationDays = v;
+                        durationController.text = v.toString();
+                      })),
                       _dayChip("7", 7, durationDays, (v) => setState(() {
-                            durationDays = v;
-                            durationController.text = v.toString();
-                          })),
+                        durationDays = v;
+                        durationController.text = v.toString();
+                      })),
                       _dayChip("10", 10, durationDays, (v) => setState(() {
-                            durationDays = v;
-                            durationController.text = v.toString();
-                          })),
+                        durationDays = v;
+                        durationController.text = v.toString();
+                      })),
                       _dayChip("30", 30, durationDays, (v) => setState(() {
-                            durationDays = v;
-                            durationController.text = v.toString();
-                          })),
+                        durationDays = v;
+                        durationController.text = v.toString();
+                      })),
                     ],
                   ),
                 ),
@@ -215,25 +273,25 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                 Text(l10n.dosageschedule, style: AppStyles.labelLG),
                 ...List.generate(
                     frequency,
-                    (i) => ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                              "الجرعة ${i + 1}: ${times[i].format(context)}",
-                              style: AppStyles.bodyMD),
-                          trailing: Icon(Icons.edit,
-                              size: AppSizes.iconSM,
-                              color: AppColors.blueColor),
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: times[i],
-                            );
-                            if (picked != null) {
-                              setState(() => times[i] = picked);
-                            }
-                          },
-                        )),
+                        (i) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                          "الجرعة ${i + 1}: ${times[i].format(context)}",
+                          style: AppStyles.bodyMD),
+                      trailing: Icon(Icons.edit,
+                          size: AppSizes.iconSM,
+                          color: AppColors.blueColor),
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: times[i],
+                        );
+                        if (picked != null) {
+                          setState(() => times[i] = picked);
+                        }
+                      },
+                    )),
               ],
             ),
           ),
@@ -250,7 +308,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   final uid = FirebaseAuth.instance.currentUser!.uid;
                   final timeStrings = times
                       .map((t) =>
-                          '${t.hour}:${t.minute.toString().padLeft(2, '0')}')
+                  '${t.hour}:${t.minute.toString().padLeft(2, '0')}')
                       .toList();
 
                   await FirebaseFirestore.instance
@@ -339,7 +397,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           resizeToAvoidBottomInset: false,
           body: Column(
             children: [
-                // Header
+              // Header
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.only(
@@ -424,45 +482,57 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                     SizedBox(height: AppSizes.h(2.4)),
 
                     Center(
-                      child: Column(
+                      // لسه اليوزر مجاش من AuthCubit؟ اعرض Skeleton بدل حقول فاضية.
+                      // (شلنا الـ BlocBuilder المتكرر جوه هنا - كان بيسمع لنفس
+                      // الـ Cubit اللي البره بيسمعله بالظبط، من غير أي فايدة)
+                      child: user == null
+                          ? Column(
                         children: [
-                          BlocBuilder<AuthCubit, AuthState>(
-                            builder: (context, state) {
-                              final u = context
-                                  .read<AuthCubit>().currentUser;
-                              return CircleAvatar(
-                                radius: AppSizes.avatarLG,
-                                backgroundColor: Colors.white,
-                                child: u?.photoUrl != null
-                                    ? ClipOval(
-                                        child: Image.network(
-                                          u!.photoUrl!,
-                                          width: AppSizes.avatarLG * 2,
-                                          height: AppSizes.avatarLG * 2,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) =>
-                                              Icon(Icons.person,
-                                                  color: AppColors.greenColor,
-                                                  size: AppSizes.iconXL),
-                                        ),
-                                      )
-                                    : Icon(Icons.person,
+                          _ShimmerBox(
+                            width: AppSizes.avatarLG * 2,
+                            height: AppSizes.avatarLG * 2,
+                            borderRadius:
+                            BorderRadius.circular(AppSizes.avatarLG),
+                          ),
+                          SizedBox(height: AppSizes.h(2)),
+                          _ShimmerBox(width: 130, height: 18),
+                          SizedBox(height: AppSizes.h(1)),
+                          _ShimmerBox(
+                            width: 150,
+                            height: 26,
+                            borderRadius: BorderRadius.circular(AppSizes.radiusXL),
+                          ),
+                        ],
+                      )
+                          : Column(
+                        children: [
+                          CircleAvatar(
+                            radius: AppSizes.avatarLG,
+                            backgroundColor: Colors.white,
+                            child: user.photoUrl != null
+                                ? ClipOval(
+                              child: Image.network(
+                                user.photoUrl!,
+                                width: AppSizes.avatarLG * 2,
+                                height: AppSizes.avatarLG * 2,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Icon(Icons.person,
                                         color: AppColors.greenColor,
                                         size: AppSizes.iconXL),
-                              );
-                            },
+                              ),
+                            )
+                                : Icon(Icons.person,
+                                color: AppColors.greenColor,
+                                size: AppSizes.iconXL),
                           ),
-
                           SizedBox(height: AppSizes.h(2)),
-
                           Text(
-                            user?.name ?? l10n.patient,
+                            user.name ?? l10n.patient,
                             style: AppStyles.semi20white,
                             textAlign: TextAlign.center,
                           ),
-
                           SizedBox(height: AppSizes.h(1)),
-
                           Container(
                             padding: EdgeInsets.symmetric(
                                 horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
@@ -472,7 +542,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                               BorderRadius.circular(AppSizes.radiusXL),
                             ),
                             child: Text(
-                              "@${user?.username ?? ''}  •  age: ${user?.age ?? ''}",
+                              "@${user.username}  •  age: ${user.age}",
                               style: AppStyles.w800white
                                   .copyWith(fontSize: AppSizes.md),
                               textAlign: TextAlign.center,
@@ -575,7 +645,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                   colors: [
                                     AppColors.blueColor,
                                     AppColors.blueColor
-                                        .withOpacity(0.7),
+                                        .withValues(alpha: 0.7),
                                   ]),
                               borderRadius:
                               BorderRadius.circular(AppSizes.radiusLG),
@@ -745,7 +815,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                 colors: [
                                   AppColors.greenColor,
                                   AppColors.greenColor
-                                      .withOpacity(0.7),
+                                      .withValues(alpha: 0.7),
                                 ]),
                             borderRadius:
                             BorderRadius.circular(AppSizes.radiusLG),
@@ -816,7 +886,18 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                               });
                             }).toList();
 
-                            if (allMedicines.isEmpty) {
+                            // نعرض بس الأدوية اللي مدة علاجها لسه سارية.
+                            // كده "أدوية اليوم" فعلاً بتبقى أدوية اليوم، مش
+                            // كل دوا اتكتب للمريض من الأول.
+                            final activeMedicines = allMedicines.where((medicine) {
+                              final startDate =
+                                  medicine['startDate'] as DateTime? ?? DateTime.now();
+                              final durationDays = parseDurationDays(
+                                  medicine['duration']?.toString());
+                              return isMedicineActive(startDate, durationDays);
+                            }).toList();
+
+                            if (activeMedicines.isEmpty) {
                               return Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
@@ -831,7 +912,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             }
 
                             return Column(
-                              children: allMedicines.map((medicine) =>
+                              children: activeMedicines.map((medicine) =>
                                   MedicineCard(
                                     name: medicine['name'] ?? '',
                                     dose: medicine['dose'] ?? '',

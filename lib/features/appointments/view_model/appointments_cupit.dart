@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../model/appointment_model.dart';
 import '../../../Screens/notification/notification_services.dart';
@@ -29,6 +30,18 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
   final _db = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
+  StreamSubscription? _appointmentSubscription;
+
+  void _cancelSubscription() {
+    _appointmentSubscription?.cancel();
+    _appointmentSubscription = null;
+  }
+
+  @override
+  Future<void> close() {
+    _cancelSubscription();
+    return super.close();
+  }
 
   // ← حفظ الـ schedule
   Future<void> saveSchedule({
@@ -127,8 +140,6 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   // ← حجز موعد
-// في AppointmentCubit - عدل bookAppointment
-
   Future<void> bookAppointment({
     required String doctorId,
     required String doctorName,
@@ -193,7 +204,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
   }
 
-// ← Schedule تذكير قبل الموعد بساعة
+  // ← Schedule تذكير قبل الموعد بساعة
   Future<void> _scheduleAppointmentReminder({
     required String patientName,
     required String doctorName,
@@ -231,77 +242,88 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
 
-  // ← مواعيد الدكتور - بدون orderBy عشان مفيش index
-  void getDoctorAppointments() async {
+  // ← مواعيد الدكتور (Real-time)
+  void getDoctorAppointments() {
+    _cancelSubscription();
     emit(AppointmentLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      final result = await _db
+      _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: uid)
-          .get(); // ← شيل orderBy عشان يحتاج index
+          .snapshots()
+          .listen((snapshot) {
+        final appointments = snapshot.docs
+            .map((d) => AppointmentModel.fromJson(d.data(), d.id))
+            .toList();
 
-      final appointments = result.docs
-          .map((d) => AppointmentModel.fromJson(d.data(), d.id))
-          .toList();
+        // Sort locally
+        appointments.sort((a, b) {
+          final dateCompare = b.date.compareTo(a.date);
+          if (dateCompare != 0) return dateCompare;
+          return a.time.compareTo(b.time);
+        });
 
-      // Sort locally
-      appointments.sort((a, b) {
-        final dateCompare = b.date.compareTo(a.date);
-        if (dateCompare != 0) return dateCompare;
-        return a.time.compareTo(b.time);
+        emit(AppointmentSuccess(appointments));
+      }, onError: (e) {
+        emit(AppointmentError(e.toString()));
       });
-
-      emit(AppointmentSuccess(appointments));
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  // جيب مواعيد الدكتور للأسيستنت
-  void getDoctorAppointmentsForAssistant(String doctorId) async {
+  // جيب مواعيد الدكتور للأسيستنت (Real-time)
+  void getDoctorAppointmentsForAssistant(String doctorId) {
+    _cancelSubscription();
     emit(AppointmentLoading());
     try {
-      final result = await _db
+      _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: doctorId)
-          .get();
-
-      final appointments = result.docs
-          .map((d) => AppointmentModel.fromJson(d.data(), d.id))
-          .toList();
-      appointments.sort((a, b) => b.date.compareTo(a.date));
-      emit(AppointmentSuccess(appointments));
+          .snapshots()
+          .listen((snapshot) {
+        final appointments = snapshot.docs
+            .map((d) => AppointmentModel.fromJson(d.data(), d.id))
+            .toList();
+        appointments.sort((a, b) => b.date.compareTo(a.date));
+        emit(AppointmentSuccess(appointments));
+      }, onError: (e) {
+        emit(AppointmentError(e.toString()));
+      });
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  // ← مواعيد المريض - بدون orderBy
-  void getPatientAppointments() async {
+  // ← مواعيد المريض (Real-time)
+  void getPatientAppointments() {
+    _cancelSubscription();
     emit(AppointmentLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      final result = await _db
+      _appointmentSubscription = _db
           .collection('appointments')
           .where('patientId', isEqualTo: uid)
-          .get(); // ← شيل orderBy
+          .snapshots()
+          .listen((snapshot) {
+        final appointments = snapshot.docs
+            .map((d) => AppointmentModel.fromJson(d.data(), d.id))
+            .toList();
 
-      final appointments = result.docs
-          .map((d) => AppointmentModel.fromJson(d.data(), d.id))
-          .toList();
+        // Sort locally
+        appointments.sort((a, b) => b.date.compareTo(a.date));
 
-      // Sort locally
-      appointments.sort((a, b) => b.date.compareTo(a.date));
-
-      emit(AppointmentSuccess(appointments));
+        emit(AppointmentSuccess(appointments));
+      }, onError: (e) {
+        emit(AppointmentError(e.toString()));
+      });
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  Future<void> confirmAppointment(String id,
-      {String? doctorId}) async {
+  Future<void> confirmAppointment(String id) async {
     try {
       final aptDoc =
           await _db.collection('appointments').doc(id).get();
@@ -320,52 +342,27 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           time: aptData['time'] ?? '',
         );
       }
-
-      _refreshAppointments(doctorId);
+      // لا نحتاج لعمل refresh لأن الـ Stream سيحدث البيانات تلقائياً
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  Future<void> cancelAppointment(String id,
-      {String? doctorId}) async {
+  Future<void> cancelAppointment(String id) async {
     try {
       await _db.collection('appointments')
           .doc(id).update({'status': 'cancelled'});
-
-      if (doctorId != null) {
-        getDoctorAppointmentsForAssistant(doctorId);
-      } else {
-        final uid = _auth.currentUser!.uid;
-        final doc = await _db.collection('users').doc(uid).get();
-        final role = doc.data()?['role'] ?? '';
-        if (role == 'doctor') {
-          getDoctorAppointments();
-        } else {
-          getPatientAppointments();
-        }
-      }
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
 
-  Future<void> completeAppointment(String id,
-      {String? doctorId}) async {
+  Future<void> completeAppointment(String id) async {
     try {
       await _db.collection('appointments')
           .doc(id).update({'status': 'completed'});
-      _refreshAppointments(doctorId);
     } catch (e) {
       emit(AppointmentError(e.toString()));
-    }
-  }
-
-  void _refreshAppointments(String? doctorId) {
-    if (doctorId != null) {
-      getDoctorAppointmentsForAssistant(doctorId);
-    } else {
-      getDoctorAppointments();
     }
   }
 
@@ -375,29 +372,15 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         '-${now.day.toString().padLeft(2, '0')}';
   }
 
-  Future<void> deleteAppointment(
-      String appointmentId, {String? doctorId}) async {
+  Future<void> deleteAppointment(String appointmentId) async {
     try {
       await _db.collection('appointments')
           .doc(appointmentId).delete();
-
-      if (doctorId != null) {
-        getDoctorAppointmentsForAssistant(doctorId);
-      } else {
-        final uid = _auth.currentUser!.uid;
-        final userDoc = await _db.collection('users').doc(uid).get();
-        final role = userDoc.data()?['role'];
-
-        if (role == 'doctor') {
-          getDoctorAppointments();
-        } else {
-          getPatientAppointments();
-        }
-      }
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
   }
+
   Future<void> _syncAppointmentToQueue({
     required String doctorId,
     required String appointmentId,

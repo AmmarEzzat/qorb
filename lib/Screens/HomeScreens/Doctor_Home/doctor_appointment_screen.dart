@@ -225,7 +225,7 @@ class _DoctorAppointmentsScreenState
           },
           onDismissed: (_) {
             context.read<AppointmentCubit>()
-                .deleteAppointment(apt.id, doctorId: _doctorId);
+                .deleteAppointment(apt.id);
           },
           child: card,
         );
@@ -241,7 +241,7 @@ class _DoctorAppointmentsScreenState
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppSizes.radiusMD),
         border: Border.all(
-            color: apt.statusColor.withOpacity(0.3)),
+            color: apt.statusColor.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +297,7 @@ class _DoctorAppointmentsScreenState
                 padding: EdgeInsets.symmetric(
                     horizontal: AppSizes.spaceSM, vertical: AppSizes.spaceXS),
                 decoration: BoxDecoration(
-                  color: apt.statusColor.withOpacity(0.1),
+                  color: apt.statusColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 ),
                 child: Text(apt.statusAr,
@@ -346,8 +346,7 @@ class _DoctorAppointmentsScreenState
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
-                        .confirmAppointment(apt.id,
-                        doctorId: _doctorId),
+                        .confirmAppointment(apt.id),
                     child: Text("تأكيد ✅",
                         style: TextStyle(color: Colors.white)),
                   ),
@@ -362,8 +361,7 @@ class _DoctorAppointmentsScreenState
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
-                        .cancelAppointment(apt.id,
-                        doctorId: _doctorId),
+                        .cancelAppointment(apt.id),
                     child: Text("إلغاء ❌",
                         style: TextStyle(color: Colors.red)),
                   ),
@@ -383,8 +381,7 @@ class _DoctorAppointmentsScreenState
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
-                        .completeAppointment(apt.id,
-                        doctorId: _doctorId),
+                        .completeAppointment(apt.id),
                     child: Text("إنهاء الموعد 🏁",
                         style: TextStyle(color: Colors.white)),
                   ),

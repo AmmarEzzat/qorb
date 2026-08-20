@@ -1,0 +1,101 @@
+// Widget مصغر لعرض آخر قياس
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_text_styles.dart';
+
+class VitalSummary extends StatelessWidget {
+  final String patientId;
+  final String type;
+
+  const VitalSummary({
+    required this.patientId,
+    required this.type,
+  });
+
+  String get _label => {
+    'blood_pressure': 'ضغط الدم',
+    'sugar': 'السكر',
+    'temperature': 'الحرارة',
+    'weight': 'الوزن',
+    'oxygen': 'الأكسجين',
+  }[type] ?? type;
+
+  String get _unit => {
+    'blood_pressure': 'mmHg',
+    'sugar': 'mg/dL',
+    'temperature': '°C',
+    'weight': 'kg',
+    'oxygen': '%',
+  }[type] ?? '';
+
+  Color get _color => {
+    'blood_pressure': Colors.red,
+    'sugar': Colors.orange,
+    'temperature': Colors.blue,
+    'weight': Colors.purple,
+    'oxygen': Colors.teal,
+  }[type] ?? Colors.grey;
+
+  IconData get _icon => {
+    'blood_pressure': Icons.favorite_outline,
+    'sugar': Icons.water_drop_outlined,
+    'temperature': Icons.thermostat_outlined,
+    'weight': Icons.monitor_weight_outlined,
+    'oxygen': Icons.air_outlined,
+  }[type] ?? Icons.health_and_safety_outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('vital_signs')
+          .where('patientId', isEqualTo: patientId)
+          .where('type', isEqualTo: type)
+          .orderBy('date', descending: true)
+          .limit(1)
+          .snapshots(),
+      builder: (context, snap) {
+        final doc = snap.data?.docs.firstOrNull;
+        final data = doc?.data() as Map<String, dynamic>?;
+        final value = data?['value'];
+        final date = data != null
+            ? (data['date'] as Timestamp).toDate()
+            : null;
+
+        return Container(
+          margin: EdgeInsets.only(bottom: AppSizes.spaceSM),
+          padding: EdgeInsets.all(AppSizes.spaceMD),
+          decoration: BoxDecoration(
+            color: _color.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+            border: Border.all(
+                color: _color.withOpacity(0.2)),
+          ),
+          child: Row(
+            children: [
+              Icon(_icon, color: _color, size: AppSizes.iconSM),
+              AppSpacing.wMD,
+              Expanded(
+                  child: Text(_label,
+                      style: AppTextStyles.bodyMD)),
+              if (value != null) ...[
+                Text("$value $_unit",
+                    style: AppTextStyles.bodyMD.copyWith(
+                        color: _color,
+                        fontWeight: FontWeight.bold)),
+                AppSpacing.wXS,
+                Text(
+                    "${date!.day}/${date.month}",
+                    style: AppTextStyles.bodySM),
+              ] else
+                Text("لا يوجد",
+                    style: AppTextStyles.bodySM),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

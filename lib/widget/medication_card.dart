@@ -271,8 +271,8 @@ class _MedicineCardState extends State<MedicineCard> {
                 height: 44,
                 decoration: BoxDecoration(
                   color: _takenToday
-                      ? Colors.green.withOpacity(0.15)
-                      : Colors.orange.withOpacity(0.1),
+                      ? Colors.green.withValues(alpha: 0.15)
+                      : Colors.orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                 ),
                 child: Icon(
@@ -460,12 +460,11 @@ class _MedicineCardState extends State<MedicineCard> {
                 "اليوم $_courseDay من ${widget.durationDays}",
                 style: TextStyle(color: Colors.grey, fontSize: AppSizes.xs),
               ),
-              Spacer(),
               Container(
                 padding:
                     EdgeInsets.symmetric(horizontal: AppSizes.spaceSM, vertical: 3),
                 decoration: BoxDecoration(
-                  color: _adherenceColor.withOpacity(0.12),
+                  color: _adherenceColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppSizes.radiusSM),
                 ),
                 child: Text(
