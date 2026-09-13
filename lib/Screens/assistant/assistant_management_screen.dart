@@ -300,6 +300,7 @@ class _AssistantsManagementScreenState
                   final status = a['status'] ?? 'pending';
                   final isAccepted = status == 'accepted';
                   final isTerminated = status == 'terminated';
+                  final isDeclined = status == 'declined';
 
                   return Container(
                     margin: AppSpacing.cardMarginBottom,
@@ -307,7 +308,7 @@ class _AssistantsManagementScreenState
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-                      border: isTerminated
+                      border: (isTerminated || isDeclined)
                           ? Border.all(color: Colors.red.shade200)
                           : null,
                     ),
@@ -319,14 +320,15 @@ class _AssistantsManagementScreenState
                               backgroundColor: isAccepted
                                   ? AppColors.blueColor
                                   .withOpacity(0.1)
-                                  : isTerminated
+                                  : (isTerminated || isDeclined)
                                   ? Colors.red.withOpacity(0.1)
                                   : Colors.orange
                                   .withOpacity(0.1),
-                              child: Icon(Icons.person,
+                              child: Icon(
+                                  isDeclined ? Icons.person_remove : Icons.person,
                                   color: isAccepted
                                       ? AppColors.blueColor
-                                      : isTerminated
+                                      : (isTerminated || isDeclined)
                                       ? Colors.red
                                       : Colors.orange, size: AppSizes.iconMD),
                             ),
@@ -355,7 +357,7 @@ class _AssistantsManagementScreenState
                                     decoration: BoxDecoration(
                                       color: isAccepted
                                           ? Colors.green.shade50
-                                          : isTerminated
+                                          : (isTerminated || isDeclined)
                                           ? Colors.red.shade50
                                           : Colors.orange.shade50,
                                       borderRadius:
@@ -366,11 +368,13 @@ class _AssistantsManagementScreenState
                                             ? "مفعّل ✅"
                                             : isTerminated
                                             ? "تم الإيقاف ❌"
+                                            : isDeclined
+                                            ? "تم رفض الدعوة ❌"
                                             : "في الانتظار ⏳",
                                         style: TextStyle(
                                           color: isAccepted
                                               ? Colors.green
-                                              : isTerminated
+                                              : (isTerminated || isDeclined)
                                               ? Colors.red
                                               : Colors.orange,
                                           fontSize: AppSizes.xs,
@@ -385,23 +389,25 @@ class _AssistantsManagementScreenState
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  // Edit Permissions
-                                  IconButton(
-                                    onPressed: () =>
-                                        _showEditPermissionsSheet(a),
-                                    icon: Icon(
-                                        Icons.edit_outlined,
-                                        color: AppColors.blueColor,
-                                        size: AppSizes.iconMD),
-                                    tooltip: "تعديل الصلاحيات",
-                                  ),
-                                  // Remove
+                                  // Edit Permissions (Only if not declined)
+                                  if (!isDeclined)
+                                    IconButton(
+                                      onPressed: () =>
+                                          _showEditPermissionsSheet(a),
+                                      icon: Icon(
+                                          Icons.edit_outlined,
+                                          color: AppColors.blueColor,
+                                          size: AppSizes.iconMD),
+                                      tooltip: "تعديل الصلاحيات",
+                                    ),
+                                  // Remove / Cancel
                                   IconButton(
                                     onPressed: () {
                                       DialogUtils.showDeleteConfirm(
                                         context: context,
-                                        message:
-                                        "هل تريد إيقاف صلاحيات "
+                                        message: isDeclined
+                                            ? "هل تريد مسح هذه الدعوة المرفوضة؟"
+                                            : "هل تريد إيقاف صلاحيات "
                                             "${a['assistantName']}؟",
                                         onConfirm: () =>
                                             context.read<AssistantCubit>()
@@ -409,10 +415,10 @@ class _AssistantsManagementScreenState
                                       );
                                     },
                                     icon: Icon(
-                                        Icons.person_off_outlined,
+                                        isDeclined ? Icons.delete_outline : Icons.person_off_outlined,
                                         color: Colors.red,
                                         size: AppSizes.iconMD),
-                                    tooltip: "إيقاف الأسيستنت",
+                                    tooltip: isDeclined ? "مسح الدعوة" : "إيقاف الأسيستنت",
                                   ),
                                 ],
                               ),

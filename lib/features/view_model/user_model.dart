@@ -17,14 +17,18 @@ class UserModel {
   final bool? isVerified;
   final String? summary;
   final String? phone;
-  final String? linkedDoctorId;   // ← جديد
+  final String? linkedDoctorId;
   final String? linkedDoctorName;
   final List<String> subSpecializations;
-
+  final bool profileCompleted;
+  final String? organizationId; // ← جديد: لحساب organization_admin ولاحقًا الدكتور المؤسسي
+  /// دكاترة المؤسسة فقط = false؛ المستقلون = true (أو null للحسابات القديمة)
+  final bool? listedInDoctorSearch;
   UserModel({
     required this.uid,
     this.name,
     this.email,
+
     required this.role,
     this.specialization,
     this.username,
@@ -38,6 +42,9 @@ class UserModel {
     this.isVerified,
     this.summary,
     this.phone,
+    this.profileCompleted = false,
+    this.organizationId,
+    this.listedInDoctorSearch,
     required this.linkedDoctorId,
     required this.linkedDoctorName,
     this.subSpecializations = const [],
@@ -54,6 +61,9 @@ class UserModel {
       specialization: json['specialization'],
       username: json['username'],
       photoUrl: json['photoUrl'],
+      profileCompleted: json['profileCompleted'] ?? false,
+      organizationId: json['organizationId'],
+      listedInDoctorSearch: json['listedInDoctorSearch'],
       birthDate: json['birthDate'] != null
           ? (json['birthDate'] as Timestamp).toDate()
           : null,
@@ -83,6 +93,9 @@ class UserModel {
       'birthDate': birthDate != null
           ? Timestamp.fromDate(birthDate!)
           : null,
+      'profileCompleted': profileCompleted,
+      'organizationId': organizationId,
+      'listedInDoctorSearch': listedInDoctorSearch,
       'clinicAddress': clinicAddress,
       'consultationPrice': consultationPrice,
       'rating': rating,
@@ -117,12 +130,18 @@ class UserModel {
     String? linkedDoctorId,
     String? linkedDoctorName,
     List<String>? subSpecializations,
+    bool? profileCompleted,
+    String? organizationId,
+    bool? listedInDoctorSearch,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
       name: name ?? this.name,
       email: email ?? this.email,
       role: role ?? this.role,
+      profileCompleted: profileCompleted ?? this.profileCompleted,
+      organizationId: organizationId ?? this.organizationId,
+      listedInDoctorSearch: listedInDoctorSearch ?? this.listedInDoctorSearch,
       specialization: specialization ?? this.specialization,
       username: username ?? this.username,
       photoUrl: photoUrl ?? this.photoUrl,

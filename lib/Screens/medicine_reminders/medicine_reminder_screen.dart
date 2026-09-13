@@ -412,10 +412,12 @@ class _MedicineReminderScreenState
                                 children: [
                                   Row(
                                     children: [
-                                      Text(reminder['medicineName'] ?? '',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: AppSizes.lg)),
+                                      Expanded(
+                                        child: Text(reminder['medicineName'] ?? '',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: AppSizes.lg)),
+                                      ),
                                       AppSpacing.wSM,
                                       if (isManual)
                                         Container(

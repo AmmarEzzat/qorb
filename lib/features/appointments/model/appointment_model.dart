@@ -11,11 +11,19 @@ class AppointmentModel {
   final String doctorSpecialization;
   final String patientId;
   final String patientName;
-  final String patientPhone; // ← ضيف
+  final String patientPhone;
   final String date;
   final String time;
   final String status;
   final String? notes;
+  final String? organizationId;
+  final String? branchId;
+  final String? branchName;
+  final String? clinicId;
+  final String? clinicName;
+  final String? assignmentId;
+  final double consultationFee;
+  final bool hiddenFromOrg;
   final DateTime createdAt;
 
   AppointmentModel({
@@ -26,11 +34,19 @@ class AppointmentModel {
     required this.doctorSpecialization,
     required this.patientId,
     required this.patientName,
-    this.patientPhone = '', // ← ضيف
+    this.patientPhone = '',
     required this.date,
     required this.time,
     required this.status,
     this.notes,
+    this.organizationId,
+    this.branchId,
+    this.branchName,
+    this.clinicId,
+    this.clinicName,
+    this.assignmentId,
+    this.consultationFee = 0,
+    this.hiddenFromOrg = false,
     required this.createdAt,
   });
 
@@ -43,11 +59,19 @@ class AppointmentModel {
       doctorSpecialization: json['doctorSpecialization'] ?? '',
       patientId: json['patientId'] ?? '',
       patientName: json['patientName'] ?? '',
-      patientPhone: json['patientPhone'] ?? '', // ← ضيف
+      patientPhone: json['patientPhone'] ?? '',
       date: json['date'] ?? '',
       time: json['time'] ?? '',
       status: json['status'] ?? 'pending',
       notes: json['notes'],
+      organizationId: json['organizationId'],
+      branchId: json['branchId'],
+      branchName: json['branchName'],
+      clinicId: json['clinicId'],
+      clinicName: json['clinicName'],
+      assignmentId: json['assignmentId'],
+      consultationFee: (json['consultationFee'] ?? 0).toDouble(),
+      hiddenFromOrg: json['hiddenFromOrg'] ?? false,
       createdAt: (json['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -58,17 +82,26 @@ class AppointmentModel {
     'doctorSpecialization': doctorSpecialization,
     'patientId': patientId,
     'patientName': patientName,
-    'patientPhone': patientPhone, // ← ضيف
+    'patientPhone': patientPhone,
     'date': date,
     'time': time,
     'status': status,
     'notes': notes ?? '',
+    'organizationId': organizationId,
+    'branchId': branchId,
+    'branchName': branchName,
+    'clinicId': clinicId,
+    'clinicName': clinicName,
+    'assignmentId': assignmentId,
+    'consultationFee': consultationFee,
+    'hiddenFromOrg': hiddenFromOrg,
     'createdAt': Timestamp.fromDate(createdAt),
   };
 
   String get statusAr => {
-    'pending': 'قيد الانتظار ⏳',
+    'pending': 'في الانتظار ⏳',
     'confirmed': 'مؤكد ✅',
+    'in_consultation': 'قيد الكشف 🩺',
     'completed': 'مكتمل 🏁',
     'cancelled': 'ملغي ❌',
   }[status] ?? status;
@@ -76,7 +109,8 @@ class AppointmentModel {
   Color get statusColor => {
     'pending': Colors.orange,
     'confirmed': Colors.green,
-    'completed': Colors.blue,
+    'in_consultation': Colors.blue,
+    'completed': Colors.teal,
     'cancelled': Colors.red,
   }[status] ?? Colors.grey;
 }

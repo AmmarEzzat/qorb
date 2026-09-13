@@ -6,6 +6,7 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
 import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
+import 'package:shafy/Screens/organization/doctor_organization_invitations_screen.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/l10n/app_localizations.dart';
@@ -16,9 +17,11 @@ import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/once_stream_builder.dart';
 import 'package:shafy/widget/stat_card.dart';
 import 'package:shafy/Screens/assistant/today_queue_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart';
+import 'package:shafy/utils/drug_database_helper.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
   static String route = "DoctorHomeScreen";
@@ -70,6 +73,9 @@ class _ShimmerBoxState extends State<_ShimmerBox>
 
   @override
   Widget build(BuildContext context) {
+
+
+
     return AnimatedBuilder(
       animation: _opacity,
       builder: (context, child) {
@@ -89,6 +95,8 @@ class _ShimmerBoxState extends State<_ShimmerBox>
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   AppLocalizations get l10n => AppLocalizations.of(context)!;
 
+  String get _today => DateTime.now().toString().substring(0, 10);
+
   @override
   void initState() {
     super.initState();
@@ -99,15 +107,21 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
       context.read<AssistantCubit>().syncTodayAppointmentsToQueue(uid);
+      // التحقق من قاعدة بيانات الأدوية واستيرادها في الخلفية
+      DrugDatabaseHelper.checkAndImportData();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+
     return BlocBuilder<AuthCubit, AuthState>(
       builder: (context, state) {
         final user = context.read<AuthCubit>().currentUser;
-        final uid = user?.uid ?? '';
+        final uid = FirebaseAuth.instance.currentUser?.uid ??
+            user?.uid ??
+            '';
+        final email = (user?.email ?? '').toLowerCase();
 
         return SafeArea(
           child: Scaffold(
@@ -227,13 +241,61 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                           ),
                         ),
                         SizedBox(height: AppSizes.h(1.5)),
+                        // ━━━ بادچات: العيادات/المؤسسات اللي الدكتور شغال فيها فعليًا ━━━
+                        if (uid.isNotEmpty)
+                          OnceStreamBuilder<QuerySnapshot>(
+                            identity: 'doctor_assignments_$uid',
+                            createStream: () => FirebaseFirestore.instance
+                                .collection('doctorClinicAssignments')
+                                .where('doctorId', isEqualTo: uid)
+                                .where('status', isEqualTo: 'accepted')
+                                .snapshots(),
+                            builder: (_, snap) {
+                              final docs = snap.data?.docs ?? [];
+                              if (docs.isEmpty) return const SizedBox();
+
+                              return Padding(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: AppSizes.w(4), vertical: AppSizes.spaceXS),
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  alignment: WrapAlignment.center, // ← توسيط البادجات
+                                  children: docs.map((d) {
+                                    final data = d.data() as Map<String, dynamic>;
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.teal.shade50,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(color: Colors.teal.shade200),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.local_hospital_outlined,
+                                              size: 14, color: Colors.teal),
+                                          const SizedBox(width: 4),
+                                          Flexible( // ← تأمين النص من الـ Overflow
+                                            child: Text(
+                                                "${data['branchName'] ?? ''} — ${data['clinicName'] ?? ''}",
+                                                style: const TextStyle(color: Colors.teal, fontSize: 15),
+                                                overflow: TextOverflow.ellipsis),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              );
+                            },
+                          ),
+
+                        SizedBox(height: AppSizes.h(1.5)),
                         // Search Bar
                         GestureDetector(
-                          onTap: () async {
-                            await Navigator.pushNamed(context, SearchPatientScreen.route);
-                            if (context.mounted) {
-                              context.read<RecordsCubit>().getDoctorRecords();
-                            }
+                          onTap: () {
+                            Navigator.pushNamed(context, SearchPatientScreen.route);
                           },
                           child: AbsorbPointer(
                             child: Container(
@@ -255,9 +317,60 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                           ),
                         ),
                         SizedBox(height: AppSizes.h(5)),
+
                       ],
+
                     ),
+
                   ),
+
+                  // ━━━ بانر: دعوة معلّقة من مؤسسة طبية ━━━
+                  // ده اللي بيفرّق بصريًا بين حساب مستقل وحساب هيتحول
+                  // لمؤسسي — بيظهر بس لو فعلاً فيه دعوة مستنية رد.
+                  if (email.isNotEmpty)
+                    OnceStreamBuilder<QuerySnapshot>(
+                      identity: 'org_invites_$email',
+                      createStream: () => FirebaseFirestore.instance
+                          .collection('organizationInvitations')
+                          .where('targetEmail', isEqualTo: email)
+                          .where('status', isEqualTo: 'pending')
+                          .snapshots(),
+                      builder: (_, snap) {
+                        final count = snap.data?.docs.length ?? 0;
+                        if (count == 0) return const SizedBox();
+
+                        return GestureDetector(
+                          onTap: () => Navigator.pushNamed(
+                              context, DoctorOrganizationInvitationsScreen.route),
+                          child: Container(
+                            margin: EdgeInsets.symmetric(
+                                horizontal: AppSizes.w(5), vertical: AppSizes.spaceSM),
+                            padding: EdgeInsets.all(AppSizes.spaceLG),
+                            decoration: BoxDecoration(
+                              color: Colors.indigo.shade50,
+                              borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                              border: Border.all(color: Colors.indigo.shade200),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.local_hospital_outlined,
+                                    color: Colors.indigo, size: AppSizes.iconMD),
+                                AppSpacing.wMD,
+                                Expanded(
+                                  child: Text("$count دعوة من مؤسسة طبية بانتظار ردك",
+                                      style: TextStyle(
+                                          color: Colors.indigo, fontWeight: FontWeight.bold)),
+                                ),
+                                Icon(Icons.arrow_forward_ios,
+                                    color: Colors.indigo, size: AppSizes.iconSM),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+
 
                   // ━━━ StatCards ━━━
 
@@ -280,12 +393,12 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                                 icon: Icons.description_outlined,
                                 color: AppColors.blueColor,
                               ),
-                              StreamBuilder<QuerySnapshot>(
-                                stream: FirebaseFirestore.instance
+                              OnceStreamBuilder<QuerySnapshot>(
+                                identity: 'today_apts_${uid}_$_today',
+                                createStream: () => FirebaseFirestore.instance
                                     .collection('appointments')
                                     .where('doctorId', isEqualTo: uid)
-                                    .where('date',
-                                    isEqualTo: DateTime.now().toString().substring(0, 10))
+                                    .where('date', isEqualTo: _today)
                                     .snapshots(),
                                 builder: (_, snap) {
                                   final count = snap.data?.docs.length ?? 0;
@@ -305,8 +418,9 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                   ),
 
 
-                  StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
+                  OnceStreamBuilder<QuerySnapshot>(
+                    identity: 'shared_$uid',
+                    createStream: () => FirebaseFirestore.instance
                         .collection('shared_prescriptions')
                         .where('toDoctorId', isEqualTo: uid)
                         .where('status', isEqualTo: 'pending')
@@ -350,11 +464,12 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                   ),
 
                   // Queue Status Card (المصدر الوحيد بقى لعدد الانتظار)
-                  StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
+                  OnceStreamBuilder<QuerySnapshot>(
+                    identity: 'queue_${uid}_$_today',
+                    createStream: () => FirebaseFirestore.instance
                         .collection('queue')
                         .where('doctorId', isEqualTo: uid)
-                        .where('date', isEqualTo: DateTime.now().toString().substring(0, 10))
+                        .where('date', isEqualTo: _today)
                         .where('status', isEqualTo: 'waiting')
                         .snapshots(),
                     builder: (_, snap) {

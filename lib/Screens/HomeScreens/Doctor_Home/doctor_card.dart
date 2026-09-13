@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_details_screen.dart';
@@ -100,20 +101,70 @@ class DoctorCard extends StatelessWidget {
                         ],
                       ),
                       SizedBox(height: AppSizes.h(1)),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppSizes.spaceSM, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.blueColor.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(AppSizes.radiusSM),
-                        ),
-                        child: Text(
-                            doctor.specialization ?? '',
-                            style: TextStyle(
-                              color: AppColors.blueColor,
-                              fontSize: AppSizes.xs,
-                              fontWeight: FontWeight.w600,
-                            )),
+                      Row(
+                        children: [
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: AppSizes.spaceSM, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.blueColor.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                            ),
+                            child: Text(
+                                doctor.specialization ?? '',
+                                style: TextStyle(
+                                  color: AppColors.blueColor,
+                                  fontSize: AppSizes.xs,
+                                  fontWeight: FontWeight.w600,
+                                )),
+                          ),
+                          // ← جديد: بادچ بتوضح فعليًا أنهي فرع/عيادة —
+                          // مش بس كلمة عامة "مؤسسة طبية". بتجيب أول
+                          // ارتباط مقبول فعلي (مش count بس زي الأول).
+                          const SizedBox(width: 6),
+                          FutureBuilder<QuerySnapshot>(
+                            future: FirebaseFirestore.instance
+                                .collection('doctorClinicAssignments')
+                                .where('doctorId', isEqualTo: doctor.uid)
+                                .where('status', isEqualTo: 'accepted')
+                                .get(),
+                            builder: (context, snap) {
+                              final docs = snap.data?.docs ?? [];
+                              if (docs.isEmpty) return const SizedBox();
+
+                              final first = docs.first.data() as Map<String, dynamic>;
+                              final label = docs.length > 1
+                                  ? "${first['branchName'] ?? ''} +${docs.length - 1}"
+                                  : "${first['branchName'] ?? ''} — ${first['clinicName'] ?? ''}";
+
+                              return Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.indigo.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.local_hospital_outlined,
+                                          size: 10, color: Colors.indigo),
+                                      const SizedBox(width: 3),
+                                      Flexible(
+                                        child: Text(label,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                color: Colors.indigo,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w600)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                       if (doctor.summary?.isNotEmpty == true) ...[
                         SizedBox(height: AppSizes.h(1)),

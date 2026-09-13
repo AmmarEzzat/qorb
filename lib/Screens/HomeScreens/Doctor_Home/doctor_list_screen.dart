@@ -55,6 +55,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
       var doctors = result.docs
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
+          .where((d) => d.listedInDoctorSearch != false && d.organizationId == null)
           .toList();
 
       if (doctors.isEmpty) {
@@ -66,7 +67,11 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
             .where((doc) {
               final role =
                   (doc.data()['role'] ?? '').toString().trim().toLowerCase();
-              return role == 'doctor';
+              if (role != 'doctor') return false;
+              // استبعاد دكاترة المؤسسة فقط من قائمة البحث المستقلة
+              final isOrgDoctor = doc.data()['listedInDoctorSearch'] == false ||
+                  doc.data()['organizationId'] != null;
+              return !isOrgDoctor;
             })
             .map((doc) => UserModel.fromJson(doc.data(), doc.id))
             .toList();

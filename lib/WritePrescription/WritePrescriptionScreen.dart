@@ -16,6 +16,8 @@ import 'package:shafy/utils/app_text_styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import 'package:shafy/widget/custom_elevated_button.dart';
 import 'package:shafy/widget/custom_text_field.dart';
+import 'package:shafy/widget/generic_search_field.dart';
+import 'package:shafy/utils/drug_database_helper.dart';
 import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 
 class WritePrescriptionScreen extends StatefulWidget {
@@ -478,12 +480,23 @@ class _WritePrescriptionScreenState
                                   ],
                                 ),
                                 AppSpacing.hSM,
-                                CustomTextField(
-                                  controller: medicines[index]['name'],
-                                  hintText: "e.g., Paracetamol",
+                                GenericSearchField(
+                                  controller: medicines[index]['name']!,
                                   labelText: "اسم الدواء",
-                                  labelStyle: TextStyle(
-                                      color: AppColors.greyColor),
+                                  hintText: "e.g., Paracetamol",
+                                  prefixIcon: Icons.medication_outlined,
+                                  searchCallback: DrugDatabaseHelper.searchDrugs,
+                                  onItemSelected: (drug) {
+                                    setState(() {
+                                      medicines[index]['name']!.text = drug['name_en'];
+                                    });
+                                  },
+                                  itemBuilder: (drug) => ListTile(
+                                    dense: true,
+                                    title: Text(drug['name_en'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    subtitle: Text("${drug['scientific_name']} | ${drug['manufacturer']}", 
+                                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                                  ),
                                 ),
                                 AppSpacing.hSM,
                                 Row(
@@ -533,10 +546,14 @@ class _WritePrescriptionScreenState
                         setState(() => _testControllers.add(TextEditingController()));
                       }),
                       AppSpacing.hSM,
-                      ...List.generate(_testControllers.length, (index) => _dynamicField(
-                          _testControllers[index], "اسم التحليل (مثال: CBC)", () {
-                        setState(() => _testControllers.removeAt(index));
-                      })),
+                      ...List.generate(_testControllers.length, (index) => _dynamicSearchField(
+                          _testControllers[index], 
+                          "اسم التحليل (مثال: CBC)", 
+                          Icons.biotech_outlined,
+                          DrugDatabaseHelper.searchLabs,
+                          () {
+                            setState(() => _testControllers.removeAt(index));
+                          })),
                       if (_testControllers.isEmpty) _emptyPlaceholder("لا يوجد تحاليل مطلوبة"),
                       AppSpacing.hLG,
 
@@ -545,10 +562,14 @@ class _WritePrescriptionScreenState
                         setState(() => _scanControllers.add(TextEditingController()));
                       }),
                       AppSpacing.hSM,
-                      ...List.generate(_scanControllers.length, (index) => _dynamicField(
-                          _scanControllers[index], "اسم الأشعة (مثال: X-Ray)", () {
-                        setState(() => _scanControllers.removeAt(index));
-                      })),
+                      ...List.generate(_scanControllers.length, (index) => _dynamicSearchField(
+                          _scanControllers[index], 
+                          "اسم الأشعة (مثال: أشعة مقطعية على العظام)",
+                          Icons.image_search_outlined,
+                          DrugDatabaseHelper.searchRadiology,
+                          () {
+                            setState(() => _scanControllers.removeAt(index));
+                          })),
                       if (_scanControllers.isEmpty) _emptyPlaceholder("لا يوجد أشعة مطلوبة"),
                       AppSpacing.hLG,
 
@@ -922,16 +943,32 @@ class _WritePrescriptionScreenState
     );
   }
 
-  Widget _dynamicField(TextEditingController controller, String hint, VoidCallback onRemove) {
+  Widget _dynamicSearchField(
+    TextEditingController controller, 
+    String hint, 
+    IconData icon,
+    Future<List<Map<String, dynamic>>> Function(String) searchFn,
+    VoidCallback onRemove
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Expanded(
-            child: CustomTextField(
+            child: GenericSearchField(
               controller: controller,
+              labelText: hint,
               hintText: hint,
-              labelStyle: TextStyle(color: AppColors.greyColor),
+              prefixIcon: icon,
+              searchCallback: searchFn,
+              onItemSelected: (item) {
+                controller.text = item['name'] ?? item['name_en'] ?? '';
+              },
+              itemBuilder: (item) => ListTile(
+                dense: true,
+                title: Text(item['name'] ?? item['name_en'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: item['category'] != null ? Text(item['category'], style: const TextStyle(fontSize: 11)) : null,
+              ),
             ),
           ),
           IconButton(

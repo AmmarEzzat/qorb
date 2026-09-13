@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/assistant/terminated_screen.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/widget/once_stream_builder.dart';
 import '../../features/appointments/view_model/appointments_cupit.dart';
 import '../../features/auth/login/login_screen.dart';
 import '../../features/view_model/auth_cubit.dart';
@@ -26,6 +27,19 @@ class AssistantHomeScreen extends StatefulWidget {
 class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
   String? _syncedForDoctorId;
   final String _uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+  final Map<String, Stream<QuerySnapshot>> _queueStreams = {};
+
+  Stream<QuerySnapshot> _todayQueueStream(String doctorId) {
+    return _queueStreams.putIfAbsent(
+      '${doctorId}_$_today',
+      () => FirebaseFirestore.instance
+          .collection('queue')
+          .where('doctorId', isEqualTo: doctorId)
+          .where('date', isEqualTo: _today)
+          .snapshots()
+          .asBroadcastStream(),
+    );
+  }
 
   @override
   void initState() {
@@ -80,8 +94,9 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
   @override
   Widget build(BuildContext context) {
     // ← StreamBuilder بيسمع لأي تغيير في بيانات الأسيستنت
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
+    return OnceStreamBuilder<DocumentSnapshot>(
+      identity: _uid,
+      createStream: () => FirebaseFirestore.instance
           .collection('users')
           .doc(_uid)
           .snapshots(),
@@ -306,12 +321,9 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
   }
 
   Widget _queueBadge(String doctorId) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('queue')
-          .where('doctorId', isEqualTo: doctorId)
-          .where('date', isEqualTo: _today)
-          .snapshots(),
+    return OnceStreamBuilder<QuerySnapshot>(
+      identity: 'queue_badge_${doctorId}_$_today',
+      createStream: () => _todayQueueStream(doctorId),
       builder: (_, snap) {
         final count = snap.data?.docs
             .where((d) => d['status'] == 'waiting').length ?? 0;
@@ -410,12 +422,9 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
   }
 
   Widget _todaySummaryCard(String doctorId) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('queue')
-          .where('doctorId', isEqualTo: doctorId)
-          .where('date', isEqualTo: _today)
-          .snapshots(),
+    return OnceStreamBuilder<QuerySnapshot>(
+      identity: 'queue_summary_${doctorId}_$_today',
+      createStream: () => _todayQueueStream(doctorId),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
         final waiting = docs

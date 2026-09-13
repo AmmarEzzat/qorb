@@ -1,0 +1,76 @@
+// lib/Screens/organization/browse_organizations_screen.dart
+//
+// خطوة 1: كل المؤسسات الطبية المتاحة على شافي.
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:shafy/Screens/organization/browse_branches_screen.dart';
+import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/app_spacing.dart';
+import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/Colors.dart';
+
+class BrowseOrganizationsScreen extends StatelessWidget {
+  static const String route = "BrowseOrganizationsScreen";
+  const BrowseOrganizationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Scaffold(
+        backgroundColor: Colors.grey.shade100,
+        appBar: AppBar(
+          backgroundColor: AppColors.greenColor,
+          iconTheme: const IconThemeData(color: Colors.white),
+          centerTitle: true,
+          title: Text("المؤسسات الطبية", style: AppStyles.semi20white),
+        ),
+        body: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('organizations').snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final docs = snapshot.data?.docs ?? [];
+            if (docs.isEmpty) {
+              return Center(
+                child: Text("لا توجد مؤسسات طبية مسجلة حاليًا",
+                    style: TextStyle(color: Colors.grey.shade500)),
+              );
+            }
+
+            return ListView(
+              padding: AppSpacing.cardPadding,
+              children: docs.map((doc) {
+                final o = doc.data() as Map<String, dynamic>;
+                return Container(
+                  margin: AppSpacing.cardMarginBottom,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.greenColor.withOpacity(0.1),
+                      child: Icon(Icons.local_hospital_outlined, color: AppColors.greenColor),
+                    ),
+                    title: Text(o['name'] ?? '',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () {
+                      Navigator.pushNamed(
+                        context,
+                        BrowseBranchesScreen.route,
+                        arguments: {'organizationId': doc.id, 'organizationName': o['name']},
+                      );
+                    },
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

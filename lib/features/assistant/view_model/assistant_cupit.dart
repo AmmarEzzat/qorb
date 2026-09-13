@@ -57,7 +57,63 @@ class AssistantCubit extends Cubit<AssistantState> {
   }) async {
     emit(AssistantLoading());
     try {
+      final normalizedEmail = email.trim().toLowerCase();
       final doctorUid = _auth.currentUser!.uid;
+
+      // 1. التحقق من وجود دعوة "مقبولة" بالفعل لهذا الإيميل
+      final activeInvite = await _db
+          .collection('invitations')
+          .where('assistantEmail', isEqualTo: normalizedEmail)
+          .where('status', isEqualTo: 'accepted')
+          .get();
+
+      if (activeInvite.docs.isNotEmpty) {
+        emit(AssistantError('هذا البريد الإلكتروني مرتبط بالفعل بطبيب آخر.'));
+        return;
+      }
+
+      // التحقق من وجود دعوة "معلقة" من نفس الدكتور (منع التكرار من نفس الشخص)
+      final sameDoctorInvite = await _db
+          .collection('invitations')
+          .where('assistantEmail', isEqualTo: normalizedEmail)
+          .where('doctorId', isEqualTo: doctorUid)
+          .where('status', isEqualTo: 'pending')
+          .get();
+
+      if (sameDoctorInvite.docs.isNotEmpty) {
+        emit(AssistantError('لقد قمت بالفعل بإرسال دعوة لهذا الشخص وهي بانتظار الرد.'));
+        return;
+      }
+
+      // 2. التحقق من وجود المستخدم ودوره
+      final userQuery = await _db
+          .collection('users')
+          .where('email', isEqualTo: normalizedEmail)
+          .get();
+
+      if (userQuery.docs.isNotEmpty) {
+        final userData = userQuery.docs.first.data();
+        final role = userData['role'] ?? '';
+        final linkedDoctorId = userData['linkedDoctorId'];
+
+        // منع دعوة أسيستنت مرتبط بدكتور تاني
+        if (role == 'assistant' && linkedDoctorId != null) {
+          emit(AssistantError('هذا الأسيستنت مرتبط بالفعل بطبيب آخر.'));
+          return;
+        }
+
+        // منع دعوة حساب دكتور أو مؤسسة ليعمل كأسيستنت
+        if (role == 'doctor' || role == 'organization_admin') {
+          emit(AssistantError('هذا البريد الإلكتروني مسجل كـ ${role == 'doctor' ? 'طبيب' : 'مدير مؤسسة'}. لا يمكن استخدامه كأسيستنت.'));
+          return;
+        }
+
+        if (role == 'patient') {
+          emit(AssistantError('هذا البريد مرتبط بحساب مريض. يرجى استخدام بريد جديد للأسيستنت.'));
+          return;
+        }
+      }
+
       final doctorDoc = await _db
           .collection('users').doc(doctorUid).get();
       final doctorName = doctorDoc.data()?['name'] ?? '';
@@ -67,7 +123,7 @@ class AssistantCubit extends Cubit<AssistantState> {
         'doctorId': doctorUid,
         'doctorName': doctorName,
         'assistantName': name,
-        'assistantEmail': email,
+        'assistantEmail': normalizedEmail,
         'assistantPhone': phone,
         'permissions': permissions.toJson(),
         'status': 'pending',
@@ -214,6 +270,17 @@ class AssistantCubit extends Cubit<AssistantState> {
     }
   }
 
+  // المساعد يرفض الدعوة
+  Future<void> declineAssistantInvitation(String invitationId) async {
+    try {
+      await _db.collection('invitations')
+          .doc(invitationId)
+          .update({'status': 'declined'});
+    } catch (e) {
+      emit(AssistantError(e.toString()));
+    }
+  }
+
   // ━━━━━━━━━━━━━━━━━━━━━
   // Queue Management
   // ━━━━━━━━━━━━━━━━━━━━━
@@ -319,6 +386,67 @@ class AssistantCubit extends Cubit<AssistantState> {
         emit(AssistantError('لا توجد صلاحيات لإدارة قائمة الانتظار'));
         return;
       }
+
+      String? finalAptId = appointmentId;
+
+      // ← جديد: لو ملوش موعد (إضافة يدوية)، ننشئ له سجل موعد عشان يظهر للمؤسسة
+      if (finalAptId == null) {
+        final doctorDoc = await _db.collection('users').doc(doctorId).get();
+        final dData = doctorDoc.data() ?? {};
+        final orgId = dData['organizationId'] as String?;
+
+        Map<String, dynamic>? assignment;
+        String? assignmentId;
+
+        if (orgId != null) {
+          final assignSnap = await _db.collection('doctorClinicAssignments')
+              .where('doctorId', isEqualTo: doctorId)
+              .where('organizationId', isEqualTo: orgId)
+              .limit(1)
+              .get();
+          if (assignSnap.docs.isNotEmpty) {
+            assignment = assignSnap.docs.first.data();
+            assignmentId = assignSnap.docs.first.id;
+          }
+        }
+
+        final aptRef = await _db.collection('appointments').add({
+          'doctorId': doctorId,
+          'doctorName': dData['name'] ?? '',
+          'doctorSpecialization': dData['specialization'] ?? '',
+          'patientId': 'walk-in_${DateTime.now().millisecondsSinceEpoch}',
+          'patientName': patientName,
+          'patientPhone': patientPhone,
+          'date': _today,
+          'time': 'حجز يدوي',
+          'status': 'confirmed',
+          'notes': 'أضيف بواسطة العيادة',
+          'createdAt': Timestamp.now(),
+          if (orgId != null) 'organizationId': orgId,
+          if (assignment != null) ...{
+            'branchId': assignment['branchId'],
+            'branchName': assignment['branchName'],
+            'clinicId': assignment['clinicId'],
+            'clinicName': assignment['clinicName'],
+            'assignmentId': assignmentId,
+            'consultationFee': assignment['consultationFee'],
+          }
+        });
+        finalAptId = aptRef.id;
+
+        // تحديث إحصائيات المؤسسة
+        if (assignment != null && assignment['clinicId'] != null) {
+          await _bumpClinicDailyStats(
+            clinicId: assignment['clinicId'],
+            branchId: assignment['branchId'],
+            organizationId: orgId,
+            date: _today,
+            appointmentsDelta: 1,
+            waitingDelta: 1,
+          );
+        }
+      }
+
       // جيب آخر رقم في القائمة (الأعلى)
       final existing = await _db
           .collection('queue')
@@ -338,10 +466,10 @@ class AssistantCubit extends Cubit<AssistantState> {
         'date': _today,
         'patientName': patientName,
         'patientPhone': patientPhone,
-        'appointmentId': appointmentId,
+        'appointmentId': finalAptId,
         'status': 'waiting',
         'orderNumber': nextNumber,
-        'isManual': appointmentId == null,
+        'isManual': true,
         'createdAt': Timestamp.now(),
       });
 
@@ -349,6 +477,33 @@ class AssistantCubit extends Cubit<AssistantState> {
     } catch (e) {
       emit(AssistantError(e.toString()));
     }
+  }
+
+  Future<void> _bumpClinicDailyStats({
+    required String clinicId,
+    String? branchId,
+    String? organizationId,
+    required String date,
+    int appointmentsDelta = 0,
+    int waitingDelta = 0,
+  }) async {
+    try {
+      final ref = _db.collection('clinicDailyStats').doc('${clinicId}_$date');
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data() ?? {};
+        tx.set(ref, {
+          'clinicId': clinicId,
+          if (branchId != null) 'branchId': branchId,
+          if (organizationId != null) 'organizationId': organizationId,
+          'date': date,
+          'appointmentsCount':
+          (data['appointmentsCount'] as num? ?? 0) + appointmentsDelta,
+          'waitingCount': (data['waitingCount'] as num? ?? 0) + waitingDelta,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      });
+    } catch (_) {}
   }
 
   // تغيير حالة المريض في القائمة
@@ -362,10 +517,30 @@ class AssistantCubit extends Cubit<AssistantState> {
         emit(AssistantError('لا توجد صلاحيات لإدارة قائمة الانتظار'));
         return;
       }
+
+      // ← تحديث الحالة في الـ Queue
       await _db
           .collection('queue')
           .doc(queueId)
           .update({'status': status});
+
+      // ← مزامنة الحالة مع سجل المواعيد (Appointments)
+      final queueDoc = await _db.collection('queue').doc(queueId).get();
+      final aptId = queueDoc.data()?['appointmentId'] as String?;
+
+      if (aptId != null) {
+        String? aptStatus;
+        if (status == 'in_consultation') aptStatus = 'in_consultation';
+        if (status == 'done') aptStatus = 'completed';
+        if (status == 'absent') aptStatus = 'cancelled';
+
+        if (aptStatus != null) {
+          await _db.collection('appointments').doc(aptId).update({
+            'status': aptStatus,
+          });
+        }
+      }
+
       getTodayQueue(doctorId);
     } catch (e) {
       emit(AssistantError(e.toString()));

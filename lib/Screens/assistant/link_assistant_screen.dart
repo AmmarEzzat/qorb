@@ -93,13 +93,27 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
     }
   }
 
+  Future<void> _declineInvitation(String invitationId) async {
+    try {
+      await context.read<AssistantCubit>().declineAssistantInvitation(invitationId);
+      await _loadMyInvitations(); // تحديث القائمة
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("تم رفض الدعوة"), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      debugPrint("Error declining invite: $e");
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
         appBar: AppBar(
-          backgroundColor: Colors.purple,
+          backgroundColor: Colors.teal,
           iconTheme: IconThemeData(color: Colors.white),
           centerTitle: true,
           title: Column(
@@ -125,11 +139,11 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                     Container(
                       width: 80, height: 80,
                       decoration: BoxDecoration(
-                        color: Colors.purple.withOpacity(0.1),
+                        color: Colors.teal.withOpacity(0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.support_agent_outlined,
-                          color: Colors.purple, size: AppSizes.iconXL),
+                          color: Colors.teal, size: AppSizes.iconXL),
                     ),
                     AppSpacing.hMD,
                     Text("ربط حساب الأسيستنت",
@@ -165,7 +179,7 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(AppSizes.radiusLG),
                         border: Border.all(
-                            color: Colors.purple.withOpacity(0.3)),
+                            color: Colors.teal.withOpacity(0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment:
@@ -175,10 +189,10 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                             children: [
                               CircleAvatar(
                                 backgroundColor:
-                                Colors.purple.withOpacity(0.1),
+                                Colors.teal.withOpacity(0.1),
                                 child: Icon(
                                     Icons.medical_services_outlined,
-                                    color: Colors.purple, size: AppSizes.iconMD),
+                                    color: Colors.teal, size: AppSizes.iconMD),
                               ),
                               AppSpacing.wMD,
                               Expanded(
@@ -246,9 +260,30 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                           Row(
                             children: [
                               Expanded(
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(color: Colors.red),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                        BorderRadius.circular(AppSizes.radiusMD)),
+                                  ),
+                                  onPressed: () {
+                                    DialogUtils.showDeleteConfirm(
+                                      context: context,
+                                      message: "هل أنت متأكد من رفض هذه الدعوة؟",
+                                      onConfirm: () => _declineInvitation(inv['id']),
+                                    );
+                                  },
+                                  child: Text("رفض الدعوة ❌",
+                                      style: TextStyle(
+                                          color: Colors.red, fontSize: AppSizes.md)),
+                                ),
+                              ),
+                              AppSpacing.wMD,
+                              Expanded(
                                 child: ElevatedButton(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.purple,
+                                    backgroundColor: Colors.teal,
                                     shape: RoundedRectangleBorder(
                                         borderRadius:
                                         BorderRadius.circular(AppSizes.radiusMD)),
@@ -289,7 +324,7 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
                       AppSpacing.hXX,
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.purple),
+                            backgroundColor: Colors.teal),
                         onPressed: _loadMyInvitations,
                         icon: Icon(Icons.refresh,
                             color: Colors.white, size: AppSizes.iconSM),

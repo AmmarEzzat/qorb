@@ -1,9 +1,11 @@
 // lib/Screens/doctors/doctor_details_screen.dart
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/book_appointment_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/features/organization/model/organization_model.dart';
 import 'package:shafy/features/rating/rating_cupit.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/Colors.dart';
@@ -26,6 +28,14 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   DateTime selectedDate = DateTime.now();
   bool _initialized = false;
 
+  // ← جديد: لو الدكتور ده مؤسسي، هنا هتتخزن كل الـ Assignments بتاعته
+  // (كل عيادة شغال فيها = عنصر منفصل). لو القايمة فاضية، يبقى دكتور
+  // مستقل والسلوك القديم كله بيفضل شغال زي ما هو بالظبط.
+  List<DoctorClinicAssignmentModel> _assignments = [];
+  DoctorClinicAssignmentModel? _selectedAssignment;
+  bool _loadingAssignments = true;
+  String? _preferredAssignmentId;
+
   final List<DateTime> nextDays = List.generate(7,
           (i) => DateTime.now().add(Duration(days: i)));
 
@@ -37,21 +47,87 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
     if (!_initialized) {
       _initialized = true;
 
-      doctor = ModalRoute.of(context)!.settings.arguments as UserModel;
+      final args = ModalRoute.of(context)!.settings.arguments;
+      if (args is UserModel) {
+        doctor = args;
+      } else if (args is Map) {
+        doctor = args['doctor'] as UserModel;
+        _preferredAssignmentId = args['assignmentId'] as String?;
+      } else {
+        throw ArgumentError('DoctorDetailsScreen expects UserModel or Map');
+      }
 
       context.read<RatingCubit>().getDoctorRating(doctor.uid);
 
-      _loadSlots(selectedDate);
+      _loadAssignmentsThenSlots();
     }
+  }
+
+  // ← جديد: أول حاجة نتأكد هل الدكتور ده عنده عيادات مؤسسية ولا لأ،
+  // وبعدين على أساسها نقرر نجيب المواعيد منين.
+  Future<void> _loadAssignmentsThenSlots() async {
+    try {
+      final result = await FirebaseFirestore.instance
+          .collection('doctorClinicAssignments')
+          .where('doctorId', isEqualTo: doctor.uid)
+          .where('status', isEqualTo: 'accepted')
+          .get();
+
+      final assignments = result.docs
+          .map((d) => DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
+          .toList();
+
+      DoctorClinicAssignmentModel? selected;
+      if (_preferredAssignmentId != null) {
+        for (final a in assignments) {
+          if (a.id == _preferredAssignmentId) {
+            selected = a;
+            break;
+          }
+        }
+      }
+      selected ??= assignments.isNotEmpty ? assignments.first : null;
+
+      if (!mounted) return;
+      setState(() {
+        _assignments = assignments;
+        _selectedAssignment = selected;
+        _loadingAssignments = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingAssignments = false);
+    }
+
+    _loadSlots(selectedDate);
   }
 
   void _loadSlots(DateTime date) {
     final dateStr = _formatDate(date);
-    context.read<AppointmentCubit>().getAvailableSlots(
-      doctorId: doctor.uid,
-      date: dateStr,
-    );
+
+    if (_selectedAssignment != null) {
+      // ← دكتور مؤسسي: المواعيد من جدول العيادة المختارة
+      context.read<AppointmentCubit>().getAvailableSlotsFromAssignment(
+        doctorId: doctor.uid,
+        date: dateStr,
+        workingDays: _selectedAssignment!.workingDays,
+        startTime: _selectedAssignment!.startTime,
+        endTime: _selectedAssignment!.endTime,
+        appointmentDuration: _selectedAssignment!.appointmentDuration,
+      );
+    } else {
+      // ← دكتور مستقل: نفس السلوك القديم تمامًا، من غير أي تغيير
+      context.read<AppointmentCubit>().getAvailableSlots(
+        doctorId: doctor.uid,
+        date: dateStr,
+      );
+    }
     setState(() => selectedDate = date);
+  }
+
+  void _selectAssignment(DoctorClinicAssignmentModel a) {
+    setState(() => _selectedAssignment = a);
+    _loadSlots(selectedDate);
   }
 
   String _formatDate(DateTime date) =>
@@ -70,6 +146,21 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
     return months[month - 1];
   }
 
+  String _formatTimeDisplay(String time24) {
+    if (time24.isEmpty) return '';
+    try {
+      final parts = time24.split(':');
+      var hour = int.parse(parts[0]);
+      final minute = parts[1];
+      final period = hour >= 12 ? 'م' : 'ص';
+      if (hour > 12) hour -= 12;
+      if (hour == 0) hour = 12;
+      return "${hour.toString().padLeft(2, '0')}:$minute $period";
+    } catch (_) {
+      return time24;
+    }
+  }
+
   bool _isToday(DateTime date) {
     final now = DateTime.now();
     return date.year == now.year &&
@@ -81,6 +172,13 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   Widget build(BuildContext context) {
     var height = MediaQuery.of(context).size.height;
     var width = MediaQuery.of(context).size.width;
+
+    // ← السعر المعروض: لو فيه عيادة مختارة، سعرها هو الأساس (مش سعر
+    // البروفايل العام)، لأن السعر ممكن يختلف من عيادة لعيادة.
+    final displayPrice = _selectedAssignment?.consultationFee ?? doctor.consultationPrice;
+    final displayLocation = _selectedAssignment != null
+        ? "${_selectedAssignment!.branchName} — ${_selectedAssignment!.clinicName}"
+        : doctor.clinicAddress;
 
     return SafeArea(
       child: Scaffold(
@@ -135,9 +233,8 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
 
                         AppSpacing.hMD,
 
-                        // ← السعر
-                        if (doctor.consultationPrice != null &&
-                            doctor.consultationPrice! > 0)
+                        // ← السعر (بيتحدث حسب العيادة المختارة لو مؤسسي)
+                        if (displayPrice != null && displayPrice > 0)
                           Container(
                             padding: EdgeInsets.symmetric(
                                 horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
@@ -147,7 +244,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                             ),
                             child: Text(
                                 "سعر الكشف: "
-                                    "${doctor.consultationPrice!.toStringAsFixed(0)} جنيه",
+                                    "${displayPrice.toStringAsFixed(0)} جنيه",
                                 style: TextStyle(
                                   color: AppColors.greenColor,
                                   fontWeight: FontWeight.bold,
@@ -194,8 +291,43 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
 
               AppSpacing.hXX,
 
+              // ← جديد: لو الدكتور شغال في أكتر من عيادة، اختار الفرع
+              // الأول. مش ظاهر خالص لو دكتور مستقل (_assignments فاضية).
+              if (_assignments.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SizedBox(
+                    height: 40,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _assignments.length,
+                      itemBuilder: (context, i) {
+                        final a = _assignments[i];
+                        final isSelected = _selectedAssignment?.id == a.id;
+                        return GestureDetector(
+                          onTap: () => _selectAssignment(a),
+                          child: Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected ? AppColors.blueColor : Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: isSelected ? AppColors.blueColor : Colors.grey.shade300),
+                            ),
+                            child: Text("${a.branchName} — ${a.clinicName}",
+                                style: TextStyle(
+                                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold)),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
 
-              if (doctor.clinicAddress?.isNotEmpty == true)
+              if (displayLocation?.isNotEmpty == true)
                 Container(
                   padding: AppSpacing.cardPaddingSM,
                   decoration: BoxDecoration(
@@ -205,12 +337,16 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.location_on,
-                          color: Colors.red, size: AppSizes.iconSM),
+                      Icon(
+                          _selectedAssignment != null
+                              ? Icons.local_hospital_outlined
+                              : Icons.location_on,
+                          color: _selectedAssignment != null ? Colors.indigo : Colors.red,
+                          size: AppSizes.iconSM),
                       AppSpacing.wXS,
                       Expanded(
                           child: Text(
-                              doctor.clinicAddress!,
+                              displayLocation!,
                               style: TextStyle(
                                 color: Colors.grey.shade700,
                                 fontSize: AppSizes.md,
@@ -263,37 +399,6 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
 
                     Divider(),
                     AppSpacing.hMD,
-                    // RatingWidget(
-                    //   doctorId: doctor.uid,
-                    //   interactive: false,
-                    // ),
-
-
-                    // License
-                    // Row(
-                    //   mainAxisAlignment: MainAxisAlignment.end,
-                    //   children: [
-                    //     Column(
-                    //       crossAxisAlignment: CrossAxisAlignment.end,
-                    //       children: [
-                    //         Text("رقم النقابة",
-                    //             style: TextStyle(
-                    //                 color: Colors.grey, fontSize: 11)),
-                    //         Text(
-                    //             doctor.licenseNumber?.isNotEmpty == true
-                    //                 ? doctor.licenseNumber!
-                    //                 : "غير محدد",
-                    //             style: TextStyle(
-                    //               fontWeight: FontWeight.bold,
-                    //               fontSize: 13,
-                    //             )),
-                    //       ],
-                    //     ),
-                    //     SizedBox(width: 8),
-                    //     Icon(Icons.badge_outlined,
-                    //         color: AppColors.blueColor, size: 20),
-                    //   ],
-                    // ),
 
                     // Verified
                     if (doctor.isVerified == true) ...[
@@ -407,10 +512,41 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
 
                     AppSpacing.hXL,
 
+                    // Working Hours Summary
+                    BlocBuilder<AppointmentCubit, AppointmentState>(
+                      builder: (context, state) {
+                        if (state is ScheduleLoaded && state.schedule.isNotEmpty) {
+                          final start = state.schedule['startTime'] ?? '';
+                          final end = state.schedule['endTime'] ?? '';
+                          if (start.isNotEmpty && end.isNotEmpty) {
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    "مواعيد العمل: من ${_formatTimeDisplay(start)} إلى ${_formatTimeDisplay(end)}",
+                                    style: TextStyle(
+                                      color: AppColors.blueColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.access_time, size: 14, color: AppColors.blueColor),
+                                ],
+                              ),
+                            );
+                          }
+                        }
+                        return const SizedBox();
+                      },
+                    ),
+
                     // Available Slots
                     BlocBuilder<AppointmentCubit, AppointmentState>(
                       builder: (context, state) {
-                        if (state is AppointmentLoading) {
+                        if (state is AppointmentLoading || _loadingAssignments) {
                           return Center(
                               child: Padding(
                                 padding: EdgeInsets.all(AppSizes.spaceXL),
@@ -458,6 +594,18 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                         'doctor': doctor,
                                         'date': _formatDate(selectedDate),
                                         'time': slot,
+                                        // ← بيانات إضافية للحجز المؤسسي بس —
+                                        // شاشة الحجز القديمة هتتجاهلها لو
+                                        // مش شايفة الـ keys دي، فمفيش أي كسر.
+                                        if (_selectedAssignment != null) ...{
+                                          'organizationId': _selectedAssignment!.organizationId,
+                                          'branchId': _selectedAssignment!.branchId,
+                                          'branchName': _selectedAssignment!.branchName,
+                                          'clinicId': _selectedAssignment!.clinicId,
+                                          'clinicName': _selectedAssignment!.clinicName,
+                                          'assignmentId': _selectedAssignment!.id,
+                                          'consultationFee': _selectedAssignment!.consultationFee,
+                                        },
                                       },
                                     );
                                   },

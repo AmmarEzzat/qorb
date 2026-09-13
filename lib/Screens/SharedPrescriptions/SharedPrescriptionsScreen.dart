@@ -21,6 +21,12 @@ class _SharedPrescriptionsScreenState
     extends State<SharedPrescriptionsScreen> {
   final String doctorId =
       FirebaseAuth.instance.currentUser!.uid;
+  late final Stream<QuerySnapshot> _stream = FirebaseFirestore
+      .instance
+      .collection('shared_prescriptions')
+      .where('toDoctorId', isEqualTo: doctorId)
+      .orderBy('sharedAt', descending: true)
+      .snapshots();
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +46,7 @@ class _SharedPrescriptionsScreenState
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('shared_prescriptions')
-            .where('toDoctorId', isEqualTo: doctorId)
-            .orderBy('sharedAt', descending: true)
-            .snapshots(),
+        stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.connectionState ==
               ConnectionState.waiting) {

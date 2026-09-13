@@ -6,6 +6,7 @@ import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
+import 'package:shafy/Screens/organization/browse_organizations_screen.dart';
 import 'package:shafy/Screens/notification/notification_screen.dart';
 import 'package:shafy/Screens/notification/notification_services.dart';
 import 'package:shafy/features/view_model/record_state.dart';
@@ -17,6 +18,7 @@ import 'package:shafy/features/view_model/auth_state.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/widget/medication_card.dart';
+import 'package:shafy/widget/once_stream_builder.dart';
 import 'package:shafy/widget/prescription_card.dart';
 import 'package:shafy/widget/stat_card.dart';
 import 'package:shafy/Screens/prescriptions/prescriptionsscreen.dart';
@@ -432,8 +434,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                         ),
 
                         // Notification Badge
-                        StreamBuilder<QuerySnapshot>(
-                          stream: FirebaseFirestore.instance
+                        OnceStreamBuilder<QuerySnapshot>(
+                          identity: 'pending_records_$uid',
+                          createStream: () => FirebaseFirestore.instance
                               .collection('records')
                               .where('patientId', isEqualTo: uid)
                               .where('status',
@@ -585,8 +588,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                           color: Colors.orange,
                         ),
                         // Appointments Count
-                        StreamBuilder<QuerySnapshot>(
-                          stream: FirebaseFirestore.instance
+                        OnceStreamBuilder<QuerySnapshot>(
+                          identity: 'completed_apts_$uid',
+                          createStream: () => FirebaseFirestore.instance
                               .collection('appointments')
                               .where('patientId', isEqualTo: uid)
                               .where('status',
@@ -619,8 +623,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                       const SizedBox(height: 12),
 
                       // ━━━ Next Appointment Card ━━━
-                      StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance
+                      OnceStreamBuilder<QuerySnapshot>(
+                        identity: 'upcoming_apts_$uid',
+                        createStream: () => FirebaseFirestore.instance
                             .collection('appointments')
                             .where('patientId', isEqualTo: uid)
                             .where('status',
@@ -838,6 +843,53 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                         )),
                                     Text(
                                         l10n.browseShafidoctorsandbookanappointment,
+                                        style: TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: AppSizes.sm,
+                                        )),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.arrow_forward_ios,
+                                  color: Colors.white, size: AppSizes.iconSM),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // ━━━ مستشفيات / مؤسسات طبية ━━━
+                      GestureDetector(
+                        onTap: () => Navigator.pushNamed(
+                            context, BrowseOrganizationsScreen.route),
+                        child: Container(
+                          margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                          padding: EdgeInsets.all(AppSizes.md),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [
+                              Colors.teal.shade600,
+                              Colors.teal.shade400,
+                            ]),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusLG),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.apartment_outlined,
+                                  color: Colors.white, size: AppSizes.iconLG),
+                              AppSpacing.wMD,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Text("مستشفيات ومؤسسات طبية",
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: AppSizes.lg,
+                                        )),
+                                    Text(
+                                        "اختر الفرع والعيادة والأسعار والمواعيد",
                                         style: TextStyle(
                                           color: Colors.white70,
                                           fontSize: AppSizes.sm,

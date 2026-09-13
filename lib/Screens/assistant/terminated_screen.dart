@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/organization/doctor_organization_invitations_screen.dart';
 import '../../features/view_model/auth_cubit.dart';
 import '../../features/auth/login/login_screen.dart';
 import 'package:shafy/utils/app_spacing.dart';
@@ -23,6 +24,8 @@ class TerminatedScreen extends StatefulWidget {
 class _TerminatedScreenState extends State<TerminatedScreen> {
   bool _checkingInvitations = false;
   bool _hasNewInvitation = false;
+  bool _hasAssistantInvite = false;
+  bool _hasOrgInvite = false;
 
   @override
   void initState() {
@@ -30,23 +33,36 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
     _checkForNewInvitations();
   }
 
-  // ← تحقق لو في دعوة جديدة
+  // ← تحقق لو في دعوة جديدة (سواء أسيستنت أو دكتور مؤسسة)
   Future<void> _checkForNewInvitations() async {
     setState(() => _checkingInvitations = true);
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
       final userDoc = await FirebaseFirestore.instance
           .collection('users').doc(uid).get();
-      final email = userDoc.data()?['email'] ?? '';
+      final email = (userDoc.data()?['email'] ?? '').toString().trim().toLowerCase();
 
-      final result = await FirebaseFirestore.instance
+      // 1. فحص دعوات الأسيستنت
+      final assistantResult = await FirebaseFirestore.instance
           .collection('invitations')
           .where('assistantEmail', isEqualTo: email)
           .where('status', isEqualTo: 'pending')
           .get();
 
+      // 2. فحص دعوات دكاترة المؤسسات
+      final doctorResult = await FirebaseFirestore.instance
+          .collection('organizationInvitations')
+          .where('targetEmail', isEqualTo: email)
+          .where('status', isEqualTo: 'pending')
+          .get();
+
+      final hasAssistant = assistantResult.docs.isNotEmpty;
+      final hasOrg = doctorResult.docs.isNotEmpty;
+
       setState(() {
-        _hasNewInvitation = result.docs.isNotEmpty;
+        _hasAssistantInvite = hasAssistant;
+        _hasOrgInvite = hasOrg;
+        _hasNewInvitation = hasAssistant || hasOrg;
         _checkingInvitations = false;
       });
     } catch (_) {
@@ -75,14 +91,14 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                       color: Colors.red, size: 50),
                 ),
                 AppSpacing.hXX,
-                Text("تم إنهاء الصلاحيات",
+                Text("تنبيه الحساب",
                     style: TextStyle(
                       fontSize: AppSizes.xl2,
                       fontWeight: FontWeight.bold,
                     )),
                 AppSpacing.hMD,
                 Text(
-                  "تم إلغاء ارتباط حسابك بالطبيب",
+                  "حسابك حالياً غير مرتبط بأي مؤسسة طبية أو طبيب. يرجى انتظار دعوة جديدة للتمكن من استخدام لوحة التحكم.",
                   style: TextStyle(
                     color: Colors.grey,
                     fontSize: AppSizes.md,
@@ -113,7 +129,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                             AppSpacing.wSM,
                             Expanded(
                               child: Text(
-                                  "لديك دعوة جديدة من طبيب!",
+                                  "لديك دعوة جديدة بانتظارك!",
                                   style: TextStyle(
                                     color: Colors.green,
                                     fontWeight: FontWeight.bold,
@@ -132,14 +148,16 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                                   BorderRadius.circular(AppSizes.radiusMD)),
                             ),
                             onPressed: () {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        LinkAssistantScreen()),
-                              );
+                              if (_hasOrgInvite) {
+                                Navigator.pushReplacementNamed(
+                                    context,
+                                    DoctorOrganizationInvitationsScreen.route);
+                              } else if (_hasAssistantInvite) {
+                                Navigator.pushReplacementNamed(
+                                    context, LinkAssistantScreen.route);
+                              }
                             },
-                            child: Text("عرض الدعوة وقبولها",
+                            child: Text("عرض الدعوات المتاحة",
                                 style: TextStyle(
                                     color: Colors.white)),
                           ),
@@ -157,7 +175,7 @@ class _TerminatedScreenState extends State<TerminatedScreen> {
                       borderRadius: BorderRadius.circular(AppSizes.radiusMD),
                     ),
                     child: Text(
-                      "تواصل مع الطبيب لإعادة الإضافة",
+                      "لا توجد دعوات نشطة حالياً لإيميلك.",
                       style: TextStyle(
                           color: Colors.grey, fontSize: AppSizes.md),
                       textAlign: TextAlign.center,

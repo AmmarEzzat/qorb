@@ -32,6 +32,16 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   DateTime? selectedBirthDate;
 
   @override
+  void initState() {
+    super.initState();
+    final user = context.read<AuthCubit>().currentUser;
+    if (user != null) {
+      specializationController.text = user.specialization ?? '';
+      licenseController.text = user.licenseNumber ?? '';
+      usernameController.text = user.username ?? '';
+      selectedBirthDate = user.birthDate;
+    }
+  }
   void dispose() {
     specializationController.dispose();
     licenseController.dispose();

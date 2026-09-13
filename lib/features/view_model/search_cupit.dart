@@ -75,14 +75,14 @@ class SearchCubit extends Cubit<SearchState> {
           doc.id,
         ),
       )
-          .where(
-            (user) =>
-        (user.name ?? '').toLowerCase().contains(searchQuery) ||
-            (user.specialization ?? '')
-                .toLowerCase()
-                .contains(searchQuery),
-      )
-          .toList();
+          .where((user) {
+        // دكاترة المؤسسة فقط (listedInDoctorSearch == false أو عنده organizationId) مش في البحث العادي
+        if (user.listedInDoctorSearch == false || user.organizationId != null) {
+          return false;
+        }
+        return (user.name ?? '').toLowerCase().contains(searchQuery) ||
+            (user.specialization ?? '').toLowerCase().contains(searchQuery);
+      }).toList();
 
       if (doctors.isEmpty) {
         emit(SearchEmpty());

@@ -111,6 +111,19 @@ class _VitalCardState extends State<_VitalCard> {
   final _controller = TextEditingController();
   bool _isExpanded = false;
   bool _saving = false;
+  late final Stream<QuerySnapshot> _readingsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _readingsStream = FirebaseFirestore.instance
+        .collection('vital_signs')
+        .where('patientId', isEqualTo: widget.patientId)
+        .where('type', isEqualTo: widget.vital['type'])
+        .orderBy('date', descending: true)
+        .limit(10)
+        .snapshots();
+  }
 
   @override
   void dispose() {
@@ -159,13 +172,7 @@ class _VitalCardState extends State<_VitalCard> {
     final color = widget.vital['color'] as Color;
 
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('vital_signs')
-          .where('patientId', isEqualTo: widget.patientId)
-          .where('type', isEqualTo: widget.vital['type'])
-          .orderBy('date', descending: true)
-          .limit(10)
-          .snapshots(),
+      stream: _readingsStream,
       builder: (context, snapshot) {
         final readings = snapshot.data?.docs ?? [];
         final lastReading = readings.isNotEmpty

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../model/appointment_model.dart';
 import '../../../Screens/notification/notification_services.dart';
@@ -31,10 +30,16 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   final _db = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
   StreamSubscription? _appointmentSubscription;
+  String? _listenKey;
 
   void _cancelSubscription() {
     _appointmentSubscription?.cancel();
     _appointmentSubscription = null;
+    _listenKey = null;
+  }
+
+  bool _isListening(String key) {
+    return _listenKey == key && _appointmentSubscription != null;
   }
 
   @override
@@ -89,7 +94,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
   }
 
-  // ← المواعيد المتاحة
+  // ← المواعيد المتاحة (دكتور مستقل — من doctors/{uid}/schedule)
   Future<void> getAvailableSlots({
     required String doctorId,
     required String date,
@@ -139,6 +144,74 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
   }
 
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // ← جديد: المواعيد المتاحة لدكتور مؤسسي (organizationDoctor).
+  // ملاحظة: دلوقتي بقى بيسحب المواعيد من جدول الدكتور العالمي
+  // (doctors/{uid}/schedule) زي الدكتور المستقل بالظبط، لتوحيد النظام.
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Future<void> getAvailableSlotsFromAssignment({
+    required String doctorId,
+    required String date,
+    // المعاملات القديمة دي مابقتش مستخدمة بس سبتها عشان متكسرش الـ signature
+    List<String>? workingDays,
+    String? startTime,
+    String? endTime,
+    int? appointmentDuration,
+  }) async {
+    emit(AppointmentLoading());
+    try {
+      final dayName = _getDayName(date);
+      final scheduleDoc = await _db
+          .collection('doctors')
+          .doc(doctorId)
+          .collection('schedule')
+          .doc(dayName)
+          .get();
+
+      if (!scheduleDoc.exists ||
+          scheduleDoc.data()?['isWorking'] != true) {
+        emit(ScheduleLoaded({}, []));
+        return;
+      }
+
+      final schedule = scheduleDoc.data()!;
+      final duration = (schedule['appointmentDuration'] ?? 30) as int;
+      final sTime = schedule['startTime'] as String;
+      final eTime = schedule['endTime'] as String;
+
+      final bookedSnap = await _db
+          .collection('appointments')
+          .where('doctorId', isEqualTo: doctorId)
+          .where('date', isEqualTo: date)
+          .get();
+
+      final bookedTimes = bookedSnap.docs
+          .where((d) =>
+          ['pending', 'confirmed'].contains(d.data()['status']))
+          .map((d) => d.data()['time'] as String)
+          .toSet();
+
+      final slots = _generateSlots(sTime, eTime, duration, date)
+          .where((s) => !bookedTimes.contains(s))
+          .toList();
+
+      emit(ScheduleLoaded({
+        'startTime': sTime,
+        'endTime': eTime,
+        'appointmentDuration': duration,
+      }, slots));
+    } catch (e) {
+      emit(AppointmentError(e.toString()));
+    }
+  }
+
+  // نفس أكواد الأيام المستخدمة في doctorClinicAssignments (SAT/SUN/...)
+  String _getDayCode(String date) {
+    const codes = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    final d = DateTime.parse(date);
+    return codes[d.weekday - 1];
+  }
+
   // ← حجز موعد
   Future<void> bookAppointment({
     required String doctorId,
@@ -148,6 +221,15 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     required String time,
     required String patientPhone,
     String? notes,
+    // ← جديد: بيانات اختيارية، بتتحط بس لو الحجز مع دكتور مؤسسي.
+    // مفيش تأثير على حجز الدكتور المستقل (بتفضل null زي ما هي).
+    String? organizationId,
+    String? branchId,
+    String? branchName,
+    String? clinicId,
+    String? clinicName,
+    String? assignmentId,
+    double? consultationFee,
   }) async {
     emit(AppointmentLoading());
     try {
@@ -170,6 +252,13 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         'status': 'pending',
         'notes': notes ?? '',
         'createdAt': Timestamp.now(),
+        if (organizationId != null) 'organizationId': organizationId,
+        if (branchId != null) 'branchId': branchId,
+        if (branchName != null) 'branchName': branchName,
+        if (clinicId != null) 'clinicId': clinicId,
+        if (clinicName != null) 'clinicName': clinicName,
+        if (assignmentId != null) 'assignmentId': assignmentId,
+        if (consultationFee != null) 'consultationFee': consultationFee,
       });
 
       // ← لو الموعد النهارده يتحط في الـ Queue تلقائي
@@ -181,6 +270,27 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           patientPhone: patientPhone,
           date: date,
           time: time,
+          clinicId: clinicId,
+          branchId: branchId,
+          organizationId: organizationId,
+        );
+        if (clinicId != null) {
+          await _bumpClinicDailyStats(
+            clinicId: clinicId,
+            branchId: branchId,
+            organizationId: organizationId,
+            date: date,
+            appointmentsDelta: 1,
+            waitingDelta: 1,
+          );
+        }
+      } else if (clinicId != null) {
+        await _bumpClinicDailyStats(
+          clinicId: clinicId,
+          branchId: branchId,
+          organizationId: organizationId,
+          date: date,
+          appointmentsDelta: 1,
         );
       }
 
@@ -244,10 +354,13 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
   // ← مواعيد الدكتور (Real-time)
   void getDoctorAppointments() {
-    _cancelSubscription();
-    emit(AppointmentLoading());
     try {
       final uid = _auth.currentUser!.uid;
+      final key = 'doctor_$uid';
+      if (_isListening(key)) return;
+      _cancelSubscription();
+      _listenKey = key;
+      emit(AppointmentLoading());
       _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: uid)
@@ -275,9 +388,12 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
   // جيب مواعيد الدكتور للأسيستنت (Real-time)
   void getDoctorAppointmentsForAssistant(String doctorId) {
-    _cancelSubscription();
-    emit(AppointmentLoading());
     try {
+      final key = 'assistant_$doctorId';
+      if (_isListening(key)) return;
+      _cancelSubscription();
+      _listenKey = key;
+      emit(AppointmentLoading());
       _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: doctorId)
@@ -298,10 +414,13 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
   // ← مواعيد المريض (Real-time)
   void getPatientAppointments() {
-    _cancelSubscription();
-    emit(AppointmentLoading());
     try {
       final uid = _auth.currentUser!.uid;
+      final key = 'patient_$uid';
+      if (_isListening(key)) return;
+      _cancelSubscription();
+      _listenKey = key;
+      emit(AppointmentLoading());
       _appointmentSubscription = _db
           .collection('appointments')
           .where('patientId', isEqualTo: uid)
@@ -326,7 +445,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   Future<void> confirmAppointment(String id) async {
     try {
       final aptDoc =
-          await _db.collection('appointments').doc(id).get();
+      await _db.collection('appointments').doc(id).get();
       final aptData = aptDoc.data();
 
       await _db.collection('appointments')
@@ -340,6 +459,9 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           patientPhone: aptData['patientPhone'] ?? '',
           date: aptData['date'] ?? '',
           time: aptData['time'] ?? '',
+          clinicId: aptData['clinicId'] as String?,
+          branchId: aptData['branchId'] as String?,
+          organizationId: aptData['organizationId'] as String?,
         );
       }
       // لا نحتاج لعمل refresh لأن الـ Stream سيحدث البيانات تلقائياً
@@ -381,6 +503,16 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
   }
 
+  Future<void> hideAppointmentFromOrganization(String appointmentId) async {
+    try {
+      await _db.collection('appointments')
+          .doc(appointmentId)
+          .update({'hiddenFromOrg': true});
+    } catch (e) {
+      emit(AppointmentError(e.toString()));
+    }
+  }
+
   Future<void> _syncAppointmentToQueue({
     required String doctorId,
     required String appointmentId,
@@ -388,6 +520,9 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     required String patientPhone,
     required String date,
     required String time,
+    String? clinicId,
+    String? branchId,
+    String? organizationId,
   }) async {
     if (date != _today) return;
 
@@ -417,7 +552,40 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       'isManual': false,
       'time': time,
       'createdAt': Timestamp.now(),
+      if (clinicId != null) 'clinicId': clinicId,
+      if (branchId != null) 'branchId': branchId,
+      if (organizationId != null) 'organizationId': organizationId,
     });
+  }
+
+  /// ملخص يومي رخيص للعيادة — كتابة واحدة بدل عشرات count() في لوحة الأدمن
+  Future<void> _bumpClinicDailyStats({
+    required String clinicId,
+    String? branchId,
+    String? organizationId,
+    required String date,
+    int appointmentsDelta = 0,
+    int waitingDelta = 0,
+  }) async {
+    try {
+      final ref = _db.collection('clinicDailyStats').doc('${clinicId}_$date');
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data() ?? {};
+        tx.set(ref, {
+          'clinicId': clinicId,
+          if (branchId != null) 'branchId': branchId,
+          if (organizationId != null) 'organizationId': organizationId,
+          'date': date,
+          'appointmentsCount':
+              (data['appointmentsCount'] as num? ?? 0) + appointmentsDelta,
+          'waitingCount': (data['waitingCount'] as num? ?? 0) + waitingDelta,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      });
+    } catch (_) {
+      // الملخص مساعد — فشل التحديث مش لازم يكسر الحجز
+    }
   }
 
   String _getDayName(String date) {

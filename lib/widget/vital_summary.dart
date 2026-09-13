@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_text_styles.dart';
+import 'package:shafy/widget/once_stream_builder.dart';
 
 class VitalSummary extends StatelessWidget {
   final String patientId;
@@ -48,8 +49,9 @@ class VitalSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
+    return OnceStreamBuilder<QuerySnapshot>(
+      identity: '${patientId}_$type',
+      createStream: () => FirebaseFirestore.instance
           .collection('vital_signs')
           .where('patientId', isEqualTo: patientId)
           .where('type', isEqualTo: type)

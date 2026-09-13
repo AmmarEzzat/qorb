@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:flutter_timezone/flutter_timezone.dart';
 
 class NotificationService {
   static const String _androidNotificationIcon = 'notification_icon';
@@ -17,7 +18,15 @@ class NotificationService {
 
     try {
       tz_data.initializeTimeZones();
-      tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
+      // اكتشاف المنطقة الزمنية للجهاز بدلاً من تثبيتها
+      final dynamic tzRes = await FlutterTimezone.getLocalTimezone();
+      String timeZoneName = tzRes.toString();
+      try {
+        tz.setLocalLocation(tz.getLocation(timeZoneName));
+      } catch (_) {
+        timeZoneName = 'Africa/Cairo';
+        tz.setLocalLocation(tz.getLocation(timeZoneName));
+      }
 
       const AndroidInitializationSettings androidSettings =
       AndroidInitializationSettings(_androidNotificationIcon);
@@ -31,6 +40,7 @@ class NotificationService {
       );
 
       _initialized = true;
+      print('Notification System Initialized for: $timeZoneName');
     } catch (e) {
       print('Notification init error: $e');
     }
@@ -44,7 +54,14 @@ class NotificationService {
           .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
       >();
+
+      // طلب صلاحية الإشعارات
       await androidPlugin?.requestNotificationsPermission();
+
+      // طلب صلاحية التنبيهات الدقيقة (Exact Alarm) للأندرويد 13+
+      await androidPlugin?.requestExactAlarmsPermission();
+
+      print('Notification Permissions Requested');
     } catch (e) {
       print('Permission error: $e');
     }
@@ -117,9 +134,18 @@ class NotificationService {
   }) async {
     if (kIsWeb || !_initialized) return;
     try {
-      final cairo = tz.getLocation('Africa/Cairo');
+      // استخدام المنطقة الزمنية المحلية بدلاً من تثبيت القاهرة
+      final dynamic tzRes = await FlutterTimezone.getLocalTimezone();
+      String timeZoneName = tzRes.toString();
+      tz.Location local;
+      try {
+        local = tz.getLocation(timeZoneName);
+      } catch (_) {
+        local = tz.getLocation('Africa/Cairo');
+      }
+      
       final scheduledTZ = tz.TZDateTime(
-        cairo,
+        local,
         scheduledTime.year,
         scheduledTime.month,
         scheduledTime.day,
@@ -127,7 +153,7 @@ class NotificationService {
         scheduledTime.minute,
       );
 
-      if (scheduledTZ.isBefore(tz.TZDateTime.now(cairo))) return;
+      if (scheduledTZ.isBefore(tz.TZDateTime.now(local))) return;
 
       await _plugin.zonedSchedule(
         id,
@@ -153,10 +179,10 @@ class NotificationService {
   }
 
   static tz.TZDateTime _nextInstanceOfTime(int hour, int minute) {
-    final cairo = tz.getLocation('Africa/Cairo');
-    final now = tz.TZDateTime.now(cairo);
+    // اكتشاف المنطقة الزمنية تلقائياً
+    final now = tz.TZDateTime.now(tz.local);
     tz.TZDateTime scheduled = tz.TZDateTime(
-        cairo, now.year, now.month, now.day, hour, minute);
+        tz.local, now.year, now.month, now.day, hour, minute);
     if (scheduled.isBefore(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }

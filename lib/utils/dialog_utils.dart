@@ -9,6 +9,7 @@ class DialogUtils {
   }) {
     if (_isLoadingShowing) return;
     _isLoadingShowing = true;
+    debugPrint(">>> DIALOG: Showing Loading");
 
     showDialog(
       barrierDismissible: false,
@@ -26,17 +27,21 @@ class DialogUtils {
           ),
         ),
       ),
-    ).whenComplete(() {
+    ).then((_) {
       _isLoadingShowing = false;
+      debugPrint(">>> DIALOG: Loading Hidden (via pop)");
     });
   }
 
   static void hideLoading(BuildContext context) {
+    debugPrint(">>> DIALOG: Request Hide Loading (current: $_isLoadingShowing)");
     if (!_isLoadingShowing) return;
-    _isLoadingShowing = false;
     try {
+      _isLoadingShowing = false; // نغير الحالة فوراً لمنع التداخل
       Navigator.of(context, rootNavigator: true).pop();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint("Error hiding loading: $e");
+    }
   }
 
   static void resetLoading() {

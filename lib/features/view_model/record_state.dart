@@ -25,10 +25,16 @@ class RecordsCubit extends Cubit<RecordsState> {
   final _firestore = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
   StreamSubscription? _recordsSubscription;
+  String? _listenKey;
 
   void _cancelSubscription() {
     _recordsSubscription?.cancel();
     _recordsSubscription = null;
+    _listenKey = null;
+  }
+
+  bool _isListening(String key) {
+    return _listenKey == key && _recordsSubscription != null;
   }
 
   @override
@@ -111,10 +117,13 @@ class RecordsCubit extends Cubit<RecordsState> {
 
   // جيب records المريض المقبولة (Real-time)
   void getPatientRecords() {
-    _cancelSubscription();
-    emit(RecordsLoading());
     try {
       final uid = _auth.currentUser!.uid;
+      final key = 'patient_accepted_$uid';
+      if (_isListening(key)) return;
+      _cancelSubscription();
+      _listenKey = key;
+      emit(RecordsLoading());
       _recordsSubscription = _firestore
           .collection('records')
           .where('patientId', isEqualTo: uid)
@@ -137,10 +146,13 @@ class RecordsCubit extends Cubit<RecordsState> {
 
   // جيب records المريض المعلقة (Real-time)
   void getPendingRecords() {
-    _cancelSubscription();
-    emit(RecordsLoading());
     try {
       final uid = _auth.currentUser!.uid;
+      final key = 'patient_pending_$uid';
+      if (_isListening(key)) return;
+      _cancelSubscription();
+      _listenKey = key;
+      emit(RecordsLoading());
       _recordsSubscription = _firestore
           .collection('records')
           .where('patientId', isEqualTo: uid)
@@ -177,10 +189,13 @@ class RecordsCubit extends Cubit<RecordsState> {
 
   // جيب records الدكتور (Real-time)
   void getDoctorRecords() {
-    _cancelSubscription();
-    emit(RecordsLoading());
     try {
       final uid = _auth.currentUser!.uid;
+      final key = 'doctor_$uid';
+      if (_isListening(key)) return;
+      _cancelSubscription();
+      _listenKey = key;
+      emit(RecordsLoading());
       _recordsSubscription = _firestore
           .collection('records')
           .where('doctorId', isEqualTo: uid)

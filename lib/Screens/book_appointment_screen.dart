@@ -32,6 +32,13 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   late UserModel doctor;
   late String date;
   late String time;
+  String? organizationId;
+  String? branchId;
+  String? branchName;
+  String? clinicId;
+  String? clinicName;
+  String? assignmentId;
+  double? consultationFee;
 
   @override
   void didChangeDependencies() {
@@ -43,6 +50,13 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       doctor = args['doctor'] as UserModel;
       date = (args['date'] as String?) ?? '';
       time = (args['time'] as String?) ?? '';
+      organizationId = args['organizationId'] as String?;
+      branchId = args['branchId'] as String?;
+      branchName = args['branchName'] as String?;
+      clinicId = args['clinicId'] as String?;
+      clinicName = args['clinicName'] as String?;
+      assignmentId = args['assignmentId'] as String?;
+      consultationFee = (args['consultationFee'] as num?)?.toDouble();
 
       // Pre-fill phone لو موجود
       final user = context.read<AuthCubit>().currentUser;
@@ -412,6 +426,13 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                   time: time,
                   patientPhone: phoneController.text,
                   notes: notesController.text,
+                  organizationId: organizationId,
+                  branchId: branchId,
+                  branchName: branchName,
+                  clinicId: clinicId,
+                  clinicName: clinicName,
+                  assignmentId: assignmentId,
+                  consultationFee: consultationFee,
                 );
               },
               child: Text("تأكيد الحجز",

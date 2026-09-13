@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 class Assets {
   Assets._();
 
+  static const $AssetsDataGen data = $AssetsDataGen();
   static const $AssetsImagesGen images = $AssetsImagesGen();
 }
 
@@ -41,6 +42,12 @@ class $AssetsImagesGen {
   final AssetGenImage unnamedJpg = const AssetGenImage(
     'assets/images/unnamed.jpg.jpeg',
   );
+}
+
+class $AssetsDataGen {
+  const $AssetsDataGen();
+
+  final String egyptianDrugs = 'assets/data/egyptian-drugs.json';
 }
 
 class AssetGenImage {

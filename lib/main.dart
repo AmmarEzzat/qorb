@@ -31,9 +31,24 @@ import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/Screens/organization/add_branch_screen.dart';
+import 'package:shafy/Screens/organization/add_clinic_screen.dart';
+import 'package:shafy/Screens/organization/browse_branches_screen.dart';
+import 'package:shafy/Screens/organization/browse_clinic_doctors_screen.dart';
+import 'package:shafy/Screens/organization/browse_clinics_screen.dart';
+import 'package:shafy/Screens/organization/browse_organizations_screen.dart';
+import 'package:shafy/Screens/organization/clinics_management_screen.dart';
+import 'package:shafy/Screens/organization/doctor_organization_invitations_screen.dart';
+import 'package:shafy/Screens/organization/invite_doctor_screen.dart';
+import 'package:shafy/Screens/organization/organization_appointments_screen.dart';
+import 'package:shafy/Screens/organization/organization_docrors_screen.dart';
+import 'package:shafy/Screens/organization/organization_home_screen.dart';
+import 'package:shafy/Screens/organization/organization_sent_invitations_screen.dart';
+import 'package:shafy/Screens/organization/register_organization_screen.dart';
 import 'package:shafy/Screens/vital_signs/vital_signs_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/features/organization/view_model/organization_cupit.dart';
 import 'package:shafy/features/rating/rating_cupit.dart';
 import 'package:shafy/features/reminders/reminder_cupit.dart';
 import 'package:shafy/features/view_model/family_cupit.dart';
@@ -64,70 +79,112 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 final Completer<void> _firebaseReady = Completer<void>();
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  runApp(ChangeNotifierProvider(
-    create: (_) => LocaleProvider(),
-    child: const MyApp(),
-  ),
-  );
-
   try {
-    await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform);
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    } on FirebaseException catch (e) {
+      if (e.code != 'duplicate-app') {
+        rethrow;
+      }
+
+      debugPrint('Firebase already initialized');
+    }
 
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
     );
 
     await NotificationService.initBasicOnly();
-    if (!_firebaseReady.isCompleted) _firebaseReady.complete();
+
+    if (!_firebaseReady.isCompleted) {
+      _firebaseReady.complete();
+    }
+
+    runApp(
+      ChangeNotifierProvider(
+        create: (_) => LocaleProvider(),
+        child: const MyApp(),
+      ),
+    );
+
     _setupBackgroundTasks();
-  } catch (e) {
-    if (!_firebaseReady.isCompleted) _firebaseReady.completeError(e);
+  } catch (e, stackTrace) {
+    if (!_firebaseReady.isCompleted) {
+      _firebaseReady.completeError(e);
+    }
+
+    debugPrint('Startup error: $e');
+    debugPrintStack(stackTrace: stackTrace);
+
+    runApp(
+      ChangeNotifierProvider(
+        create: (_) => LocaleProvider(),
+        child: const MyApp(),
+      ),
+    );
   }
 }
 
 void _setupBackgroundTasks() async {
-  // صلاحية الإشعارات المحلية (بتفتح Dialog، تتعمل بعد ما الـ App يبان)
   try {
-    await NotificationService.requestPermissions()
-        .timeout(const Duration(seconds: 5));
-  } catch (_) {}
 
-  // FCM permission + token
-  try {
-    await FirebaseMessaging.instance
-        .requestPermission()
-        .timeout(const Duration(seconds: 5));
+    await NotificationService.requestPermissions();
 
-    final token = await FirebaseMessaging.instance
-        .getToken()
-        .timeout(const Duration(seconds: 5));
 
-    print('FCM Token: $token');
+    await FirebaseMessaging.instance.requestPermission();
 
-    if (token != null) {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null) {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .update({'fcmToken': token})
-            .timeout(const Duration(seconds: 5));
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (message.notification != null) {
+        NotificationService.showInstantNotification(
+          title: message.notification!.title ?? 'Shafy',
+          body: message.notification!.body ?? '',
+        );
       }
-    }
-  } catch (e) {
-    print('FCM setup skipped (no internet?): $e');
-  }
+    });
 
-  FirebaseMessaging.onMessage.listen((message) {
-    NotificationService.showInstantNotification(
-      title: message.notification?.title ?? '',
-      body: message.notification?.body ?? '',
-    );
-  });
+    // تحديث التوكن في Firestore عند تسجيل الدخول أو تغيير الحالة
+    FirebaseAuth.instance.authStateChanges().listen((user) async {
+      if (user != null) {
+        final token = await FirebaseMessaging.instance.getToken();
+
+        if (token != null) {
+          final userRef = FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid);
+
+          final userDoc = await userRef.get();
+
+          if (userDoc.exists) {
+            await userRef.set(
+              {'fcmToken': token},
+              SetOptions(merge: true),
+            );
+
+            debugPrint(
+              'FCM TOKEN SAVED => users/${user.uid}',
+            );
+          } else {
+            debugPrint(
+              'FCM SKIPPED => users/${user.uid} does not exist',
+            );
+          }
+        }
+      }
+    });
+
+    // طباعة التوكن للديناج (اختياري)
+
+    final currentToken = await FirebaseMessaging.instance.getToken();
+    debugPrint('FCM Token: $currentToken');
+
+  } catch (e) {
+    debugPrint('Notification setup error: $e');
+  }
 }
 
 class MyApp extends StatefulWidget {
@@ -222,6 +279,7 @@ class _MyAppState extends State<MyApp> {
               BlocProvider(create: (_) => AppointmentCubit()),
               BlocProvider(create: (_) => AssistantCubit()),
               BlocProvider(create: (_) => RatingCubit()),
+              BlocProvider(create: (_) => OrganizationCubit()),
             ],
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
@@ -269,6 +327,20 @@ class _MyAppState extends State<MyApp> {
                 VisitNotesScreen.route: (_) => VisitNotesScreen(),
                 SharedPrescriptionsScreen.route: (_) =>SharedPrescriptionsScreen(),
                 PatientRecordsListScreen.route: (_) =>PatientRecordsListScreen(),
+                RegisterOrganizationScreen.route: (_) => RegisterOrganizationScreen(),
+                OrganizationHomeScreen.route: (_) => OrganizationHomeScreen(),
+                DoctorOrganizationInvitationsScreen.route: (_) => DoctorOrganizationInvitationsScreen(),
+                AddBranchScreen.route: (_) => AddBranchScreen(),
+                ClinicsManagementScreen.route: (_) => ClinicsManagementScreen(),
+                AddClinicScreen.route: (_) => AddClinicScreen(),
+                InviteDoctorScreen.route: (_) => InviteDoctorScreen(),
+                OrganizationDoctorsScreen.route: (_) => OrganizationDoctorsScreen(),
+                OrganizationSentInvitationsScreen.route: (_) => OrganizationSentInvitationsScreen(),
+                OrganizationAppointmentsScreen.route: (_) => const OrganizationAppointmentsScreen(),
+                BrowseOrganizationsScreen.route: (_) => BrowseOrganizationsScreen(),
+                BrowseBranchesScreen.route: (_) => BrowseBranchesScreen(),
+                BrowseClinicsScreen.route: (_) => BrowseClinicsScreen(),
+                BrowseClinicDoctorsScreen.route: (_) => BrowseClinicDoctorsScreen(),
               },
               onGenerateRoute: (settings) {
                 if (settings.name == WritePrescriptionScreen.route) {
@@ -328,39 +400,231 @@ class _MyAppState extends State<MyApp> {
   }
 }
 
-class _HomeDecider extends StatelessWidget {
+class _HomeDecider extends StatefulWidget {
   final String uid;
-  const _HomeDecider({required this.uid});
+
+  const _HomeDecider({
+    required this.uid,
+  });
+
+  @override
+  State<_HomeDecider> createState() => _HomeDeciderState();
+}
+
+class _HomeDeciderState extends State<_HomeDecider> {
+  late Future<DocumentSnapshot<Map<String, dynamic>>> _userFuture;
+
+  @override
+  void initState() {
+    super.initState();
+
+    debugPrint('========== HOME DECIDER ==========');
+    debugPrint('HOME UID => ${widget.uid}');
+    debugPrint(
+      'FIREBASE PROJECT => ${Firebase.app().options.projectId}',
+    );
+    debugPrint(
+      'FIREBASE APP ID => ${Firebase.app().options.appId}',
+    );
+
+    _userFuture = FirebaseFirestore.instance
+        .collection('users')
+        .doc(widget.uid)
+        .get();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get(),
+    debugPrint(
+      'HOME DECIDER BUILD => uid: ${widget.uid}',
+    );
+
+    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      future: _userFuture,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+        debugPrint(
+          'HOME DECIDER STATE => '
+              'connection: ${snapshot.connectionState}, '
+              'hasData: ${snapshot.hasData}, '
+              'hasError: ${snapshot.hasError}',
+        );
+
+        if (snapshot.hasError) {
+          debugPrint(
+            'HOME DECIDER ERROR => ${snapshot.error}',
+          );
+
+          return Scaffold(
+            body: Center(
+              child: Text(
+                'حدث خطأ في تحميل بيانات المستخدم\n'
+                    '${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
         }
 
-        final data = snapshot.data?.data()
-        as Map<String, dynamic>?;
-        final role = (data?['role'] ?? '').toString().trim();
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
 
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          debugPrint(
+            'HOME DECIDER => USER DOCUMENT NOT FOUND',
+          );
+
+          return const Scaffold(
+            body: Center(
+              child: Text(
+                'بيانات المستخدم غير موجودة',
+              ),
+            ),
+          );
+        }
+
+        final data = snapshot.data!.data();
+        debugPrint('========== FIRESTORE USER DEBUG ==========');
+        debugPrint('UID => ${widget.uid}');
+        debugPrint('EXISTS => ${snapshot.data!.exists}');
+        debugPrint('DATA => $data');
+        debugPrint('ROLE => ${data?['role']}');
+        debugPrint('EMAIL => ${data?['email']}');
+        debugPrint('NAME => ${data?['name']}');
+        debugPrint('PROFILE => ${data?['profileCompleted']}');
+        debugPrint('==========================================');
+
+        debugPrint(
+          'HOME DECIDER DATA => $data',
+        );
+
+        final role = (data?['role'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+
+        final profileCompleted =
+            data?['profileCompleted'] == true;
+
+        final organizationId =
+        data?['organizationId'];
+
+        debugPrint(
+          'HOME DECIDER ROLE => "$role"',
+        );
+
+        debugPrint(
+          'HOME DECIDER PROFILE => $profileCompleted',
+        );
+
+        debugPrint(
+          'HOME DECIDER ORGANIZATION => $organizationId',
+        );
+
+        // المستخدم لسه محددش Role
+        if (role.isEmpty) {
+          debugPrint(
+            'HOME DECIDER => SelectedRoleScreen',
+          );
+
+          return  SelectedRoleScreen();
+        }
+
+        // Doctor / Patient profile incomplete
+        if (!profileCompleted &&
+            (role == 'doctor' || role == 'patient')) {
+          debugPrint(
+            'HOME DECIDER => CompleteProfileScreen',
+          );
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              CompleteProfileScreen.route,
+                  (route) => false,
+              arguments: role,
+            );
+          });
+
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        // Organization Admin بدون مؤسسة
+        if (role == 'organization_admin' &&
+            organizationId == null) {
+          debugPrint(
+            'HOME DECIDER => RegisterOrganizationScreen',
+          );
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              RegisterOrganizationScreen.route,
+                  (route) => false,
+            );
+          });
+
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
 
         switch (role) {
           case 'doctor':
+            debugPrint(
+              'HOME DECIDER => DoctorHomeScreen',
+            );
+
             return const DoctorHomeScreen();
+
           case 'patient':
+            debugPrint(
+              'HOME DECIDER => PatientHomeScreen',
+            );
+
             return const PatientHomeScreen();
+
           case 'assistant':
+            debugPrint(
+              'HOME DECIDER => AssistantHomeScreen',
+            );
+
             return const AssistantHomeScreen();
+
           case 'terminated':
+            debugPrint(
+              'HOME DECIDER => TerminatedScreen',
+            );
+
             return const TerminatedScreen();
+
+          case 'organization_admin':
+            debugPrint(
+              'HOME DECIDER => OrganizationHomeScreen',
+            );
+
+            return const OrganizationHomeScreen();
+
           default:
-            return SelectedRoleScreen();
+            debugPrint(
+              'HOME DECIDER => UNKNOWN ROLE: "$role"',
+            );
+
+            return  SelectedRoleScreen();
         }
       },
     );
