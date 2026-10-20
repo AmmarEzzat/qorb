@@ -1,6 +1,9 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
+import 'package:shafy/Screens/appointments/widgets/pre_exam_questionnaire_sheet.dart';
 import 'package:shafy/Screens/book_appointment_screen.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
@@ -26,6 +29,10 @@ class _PatientAppointmentsScreenState
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'PatientAppointmentsScreen',
+      screenClass: 'PatientAppointmentsScreen',
+    );
     Future.microtask(() {
       if (mounted) {
         context.read<AppointmentCubit>().getPatientAppointments();
@@ -40,12 +47,24 @@ class _PatientAppointmentsScreenState
         backgroundColor: Colors.grey.shade100,
         appBar: AppBar(
           backgroundColor: AppColors.greenColor,
-          iconTheme: IconThemeData(color: Colors.white),
+          iconTheme: const IconThemeData(color: Colors.white),
           centerTitle: true,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            onPressed: () {
+              if (Navigator.canPop(context)) {
+                Navigator.pop(context);
+              } else {
+                Navigator.pushReplacementNamed(
+                  context,
+                  PatientHomeScreen.route,
+                );
+              }
+            },
+          ),
           title: Column(
             children: [
               Text(l10n.myAppointments, style: AppStyles.semi20white),
-
             ],
           ),
         ),
@@ -252,8 +271,44 @@ class _PatientAppointmentsScreenState
                 style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
           ],
 
-          if (apt.status == 'pending') ...[
+          if (apt.status == 'pending' || apt.status == 'confirmed') ...[
             AppSpacing.hMD,
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: apt.preExamSummary != null
+                      ? Colors.teal.shade700
+                      : AppColors.blueColor,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                ),
+                onPressed: () {
+                  PreExamQuestionnaireSheet.show(
+                    context,
+                    appointmentId: apt.id,
+                    initialSummary: apt.preExamSummary,
+                  );
+                },
+                icon: Icon(
+                  apt.preExamSummary != null
+                      ? Icons.edit_note
+                      : Icons.assignment_outlined,
+                  color: Colors.white,
+                  size: AppSizes.iconSM,
+                ),
+                label: Text(
+                  apt.preExamSummary != null
+                      ? "تعديل ملخص قبل الكشف 📋"
+                      : "تعبئة ملخص قبل الكشف 📋",
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
+          ],
+
+          if (apt.status == 'pending') ...[
+            AppSpacing.hSM,
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(

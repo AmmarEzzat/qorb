@@ -118,52 +118,52 @@ class DoctorCard extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                 )),
                           ),
-                          // ← جديد: بادچ بتوضح فعليًا أنهي فرع/عيادة —
-                          // مش بس كلمة عامة "مؤسسة طبية". بتجيب أول
-                          // ارتباط مقبول فعلي (مش count بس زي الأول).
-                          const SizedBox(width: 6),
-                          FutureBuilder<QuerySnapshot>(
-                            future: FirebaseFirestore.instance
-                                .collection('doctorClinicAssignments')
-                                .where('doctorId', isEqualTo: doctor.uid)
-                                .where('status', isEqualTo: 'accepted')
-                                .get(),
-                            builder: (context, snap) {
-                              final docs = snap.data?.docs ?? [];
-                              if (docs.isEmpty) return const SizedBox();
+                          // بادچ المرفق بالمؤسسة الطبية (فقط لو الدكتور ينتمي لمؤسسة)
+                          if (doctor.organizationId != null) ...[
+                            const SizedBox(width: 6),
+                            FutureBuilder<QuerySnapshot>(
+                              future: FirebaseFirestore.instance
+                                  .collection('doctorClinicAssignments')
+                                  .where('doctorId', isEqualTo: doctor.uid)
+                                  .where('status', isEqualTo: 'accepted')
+                                  .get(),
+                              builder: (context, snap) {
+                                final docs = snap.data?.docs ?? [];
+                                if (docs.isEmpty) return const SizedBox();
 
-                              final first = docs.first.data() as Map<String, dynamic>;
-                              final label = docs.length > 1
-                                  ? "${first['branchName'] ?? ''} +${docs.length - 1}"
-                                  : "${first['branchName'] ?? ''} — ${first['clinicName'] ?? ''}";
+                                final first = docs.first.data() as Map<String, dynamic>;
+                                final label = docs.length > 1
+                                    ? "${first['branchName'] ?? ''} +${docs.length - 1}"
+                                    : "${first['branchName'] ?? ''} — ${first['clinicName'] ?? ''}";
 
-                              return Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: Colors.indigo.withOpacity(0.08),
-                                    borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                                return Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.indigo.withOpacity(0.08),
+                                      borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.local_hospital_outlined,
+                                            size: 10, color: Colors.indigo),
+                                        const SizedBox(width: 3),
+                                        Flexible(
+                                          child: Text(label,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  color: Colors.indigo,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600)),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.local_hospital_outlined,
-                                          size: 10, color: Colors.indigo),
-                                      const SizedBox(width: 3),
-                                      Flexible(
-                                        child: Text(label,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                color: Colors.indigo,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                                );
+                              },
+                            ),
+                          ],
                         ],
                       ),
                       if (doctor.summary?.isNotEmpty == true) ...[
@@ -190,6 +190,8 @@ class DoctorCard extends StatelessWidget {
             padding: AppSpacing.cardPadding,
             child: RatingWidget(
               doctorId: doctor.uid,
+              initialRating: doctor.rating,
+              initialCount: doctor.ratingCount,
               interactive: false,
             ),
           ),

@@ -4,6 +4,7 @@
 // عن قيد فايربيز (إيميل واحد = حساب واحد)، عشان الدكتور يعرف من
 // البداية إنه محتاج إيميل مختلف عن حسابه الخاص لو عنده واحد.
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/organization/view_model/organization_cupit.dart';
@@ -25,6 +26,15 @@ class InviteDoctorScreen extends StatefulWidget {
 }
 
 class _InviteDoctorScreenState extends State<InviteDoctorScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'InviteDoctorScreen',
+      screenClass: 'InviteDoctorScreen',
+    );
+  }
+
   final emailController = TextEditingController();
 
   @override
@@ -83,7 +93,7 @@ class _InviteDoctorScreenState extends State<InviteDoctorScreen> {
                       AppSpacing.wSM,
                       Expanded(
                         child: Text(
-                          "لو الدكتور عنده حساب شخصي في شافي بالفعل، "
+                          "لو الدكتور عنده حساب شخصي في قُرب بالفعل، "
                               "لازم يسجل حساب المؤسسة بإيميل مختلف عن حسابه الشخصي.",
                           style: TextStyle(color: Colors.orange.shade700, fontSize: 12),
                         ),

@@ -1,4 +1,5 @@
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
@@ -22,6 +23,10 @@ class _PatientRecordsListScreenState extends State<PatientRecordsListScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'PatientRecordsListScreen',
+      screenClass: 'PatientRecordsListScreen',
+    );
 
     context.read<RecordsCubit>().getDoctorRecords();
   }

@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 
@@ -22,12 +23,23 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'RegisterScreen',
+      screenClass: 'RegisterScreen',
+    );
+  }
+
   final nameController = TextEditingController();
   AppLocalizations get l10n => AppLocalizations.of(context)!;
   final emailController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   @override
   void dispose() {
     nameController.dispose();
@@ -119,6 +131,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: emailController,
                         hintText: l10n.pleaseenteryouremailaddress,
                         labelText: l10n.email,
+                        keyboardType: TextInputType.emailAddress,
                         labelStyle: TextStyle(color: AppColors.blackColor),
                         prefixIcon: Icon(
                           Icons.email_outlined,
@@ -136,11 +149,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: passwordController,
                         hintText: l10n.enteryourpassword,
                         labelText: l10n.password,
-                        obscureText: true,
+                        obscureText: _obscurePassword,
                         maxLines: 1,
                         labelStyle: TextStyle(color: AppColors.blackColor),
                         prefixIcon: Icon(Icons.lock_outline_rounded, color: AppColors.greyColor),
                         borderColor: AppColors.greyColor,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            color: AppColors.greyColor,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
                       ),
                     ),
                     Padding(
@@ -152,7 +176,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         maxLines: 1,
                         controller: confirmPasswordController,
-                        obscureText: true,
+                        obscureText: _obscureConfirmPassword,
                         hintText: l10n.enteryourpassword,
                         labelText: l10n.confirmPassword,
 
@@ -162,9 +186,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           color: AppColors.greyColor,
                         ),
                         borderColor: AppColors.greyColor,
-                        suffixIcon: Icon(
-                          Icons.remove_red_eye_rounded,
-                          color: AppColors.greyColor,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureConfirmPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            color: AppColors.greyColor,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscureConfirmPassword = !_obscureConfirmPassword;
+                            });
+                          },
                         ),
                       ),
                     ),

@@ -1,12 +1,7 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shafy/features/view_model/auth_cubit.dart';
-import 'package:shafy/features/view_model/auth_state.dart';
 import 'package:shafy/l10n/app_localizations.dart';
-import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
-import 'package:shafy/utils/app_text_styles.dart';
-import 'package:shafy/utils/dialog_utils.dart';
 
 import '../../../Screens/forget_password/forget_password_screen.dart';
 import '../../../utils/Colors.dart';
@@ -26,10 +21,20 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'LoginScreen',
+      screenClass: 'LoginScreen',
+    );
+  }
+
   AppLocalizations get l10n => AppLocalizations.of(context)!;
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -45,33 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
 
     final l10n = AppLocalizations.of(context)!;
-    return BlocListener<AuthCubit, AuthState>(
-        listener: (context, state) {
-          if (state is AuthLoading) {
-            DialogUtils.showLoading(
-              context: context,
-              message: l10n.loggingin,
-            );
-          } else {
-            // ← أغلق الـ Loading عند أي state تاني
-            DialogUtils.hideLoading(context);
-          }
-
-          if (state is AuthSuccess) {
-            // StreamBuilder في main.dart هيتكلم عن الـ Navigation
-          }
-
-          if (state is AuthError) {
-            DialogUtils.showMessage(
-              context: context,
-              message: state.message,
-              title: l10n.error,
-              posActionName: l10n.ok,
-            );
-          }
-        },
-
-     child:  SafeArea(
+    return SafeArea(
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
@@ -147,6 +126,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderColor: AppColors.greyColor,
                           controller: emailController,
                           hintText: l10n.email,
+                          keyboardType: TextInputType.emailAddress,
+
                           labelText: l10n.email,
                           labelStyle: TextStyle(
                             fontWeight: FontWeight.bold,
@@ -175,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           hintText: l10n.password,
                           maxLines: 1,
                           borderColor: AppColors.greyColor,
-                          obscureText: true,
+                          obscureText: _obscurePassword,
                           labelText: l10n.password,
                           labelStyle: TextStyle(
                             color: AppColors.greyColor,
@@ -187,9 +168,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             Icons.lock_outline_rounded,
                             color: AppColors.greyColor,
                           ),
-                          suffixIcon: Icon(
-                            Icons.remove_red_eye_rounded,
-                            color: AppColors.greyColor,
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                              color: AppColors.greyColor,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
                           ),
                         ),
                       ),
@@ -295,6 +283,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    ));
+    );
   }
 }

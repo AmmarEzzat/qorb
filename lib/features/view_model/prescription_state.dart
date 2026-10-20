@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/core/notifications/notification_service.dart';
 import 'package:shafy/helper_function.dart';
 
 
@@ -103,12 +103,12 @@ class PrescriptionCubit extends Cubit<PrescriptionState> {
           .get();
       final fcmToken = patientDoc.data()?['fcmToken'];
 
-      if (fcmToken != null) {
-        await sendFCMNotification(
+      if (fcmToken != null && fcmToken.toString().isNotEmpty) {
+        sendFCMNotification(
           token: fcmToken.toString(),
           title: "💊 وصفة طبية جديدة",
           body: "Dr. $doctorName أرسل لك وصفة طبية جديدة",
-        );
+        ).catchError((_) {});
       }
 
       if (hasFollowUp) {

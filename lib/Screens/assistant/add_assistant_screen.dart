@@ -1,5 +1,6 @@
 
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
@@ -21,6 +22,15 @@ class AddAssistantScreen extends StatefulWidget {
 }
 
 class _AddAssistantScreenState extends State<AddAssistantScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'AddAssistantScreen',
+      screenClass: 'AddAssistantScreen',
+    );
+  }
+
   final nameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
@@ -116,6 +126,7 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                           Icons.person_outline, AppColors.blueColor),
                       TextField(
                         controller: nameController,
+                        keyboardType: TextInputType.name,
                         decoration: InputDecoration(
                           labelText: "الاسم الكامل",
                           prefixIcon: Icon(Icons.person_outline),
@@ -129,6 +140,7 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                         keyboardType: TextInputType.emailAddress,
                         decoration: InputDecoration(
                           labelText: "الإيميل",
+                          
                           hintText: "سيستخدمه للتسجيل في التطبيق",
                           prefixIcon: Icon(Icons.email_outlined),
                           border: OutlineInputBorder(

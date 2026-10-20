@@ -67,6 +67,7 @@ class RatingCubit extends Cubit<RatingState> {
   Future<void> rateDoctor({
     required String doctorId,
     required double rating,
+    String? appointmentId,
   }) async {
     emit(RatingLoading());
     try {
@@ -86,6 +87,13 @@ class RatingCubit extends Cubit<RatingState> {
         'rating': rating,
         'createdAt': Timestamp.now(),
       });
+
+      // إذا تم التقييم لموعد محدد، يتم تحديث حالة الموعد
+      if (appointmentId != null && appointmentId.isNotEmpty) {
+        await _db.collection('appointments').doc(appointmentId).update({
+          'isRated': true,
+        });
+      }
 
       // تحديث الـ average في الـ doctor document
       final doctorDoc = await _db

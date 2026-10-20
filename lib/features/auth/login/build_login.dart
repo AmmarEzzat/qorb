@@ -23,18 +23,7 @@ class BuildLoginButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is AuthLoading) {
-          DialogUtils.showLoading(
-            context: context,
-            message: l10n.loggingin,
-          );
-        }
-        if (state is AuthSuccess) {
-          DialogUtils.hideLoading(context);
-          // الـ StreamBuilder في main.dart هيتحكم في Navigation
-        }
         if (state is AuthError) {
-          DialogUtils.hideLoading(context);
           DialogUtils.showMessage(
             context: context,
             message: state.message,
@@ -46,7 +35,7 @@ class BuildLoginButton extends StatelessWidget {
       child: CustomElevatedButton(
         text: l10n.login,
         colorborder: AppColors.whiteColor,
-        onbuttonClicked: () {
+        onbuttonClicked: () async {
           if (emailController.text.isEmpty || passwordController.text.isEmpty) {
             DialogUtils.showMessage(
               context: context,
@@ -56,10 +45,22 @@ class BuildLoginButton extends StatelessWidget {
             );
             return;
           }
-          context.read<AuthCubit>().login(
-            emailController.text.trim(),
-            passwordController.text.trim(),
+
+          DialogUtils.showLoading(
+            context: context,
+            message: l10n.loggingin,
           );
+
+          try {
+            await context.read<AuthCubit>().login(
+              emailController.text.trim(),
+              passwordController.text.trim(),
+            );
+          } finally {
+            if (context.mounted) {
+              DialogUtils.hideLoading(context);
+            }
+          }
         },
       ),
     );

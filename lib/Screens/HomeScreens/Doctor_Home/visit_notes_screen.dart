@@ -1,6 +1,7 @@
 // lib/Screens/doctor/visit_notes_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/utils/Colors.dart';
@@ -20,6 +21,15 @@ class VisitNotesScreen extends StatefulWidget {
 }
 
 class _VisitNotesScreenState extends State<VisitNotesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'VisitNotesScreen',
+      screenClass: 'VisitNotesScreen',
+    );
+  }
+
   String? patientId;
   String? patientName;
   bool _initialized = false;
@@ -173,6 +183,7 @@ class _VisitNotesScreenState extends State<VisitNotesScreen> {
                   child: TextField(
                     controller: _noteController,
                     maxLines: 2,
+                    keyboardType: TextInputType.multiline,
                     decoration: InputDecoration(
                       hintText: "اكتب ملاحظة...",
                       border: OutlineInputBorder(

@@ -1,5 +1,6 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/reminders/reminder_cupit.dart';
@@ -27,6 +28,10 @@ class _MedicineReminderScreenState
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'MedicineReminderScreen',
+      screenClass: 'MedicineReminderScreen',
+    );
     context.read<ReminderCubit>().getReminders();
   }
 
@@ -125,6 +130,7 @@ class _MedicineReminderScreenState
 
                 TextField(
                   controller: nameController,
+                  keyboardType: TextInputType.text,
                   textAlign: TextAlign.right,
                   decoration: InputDecoration(
                     labelText: l10n.namemedicine,
@@ -139,6 +145,7 @@ class _MedicineReminderScreenState
 
                 TextField(
                   controller: doseController,
+                  keyboardType: TextInputType.text,
                   textAlign: TextAlign.right,
                   decoration: InputDecoration(
                     labelText: l10n.dosageeg500mg,

@@ -1,4 +1,5 @@
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 import 'package:shafy/features/view_model/family_member_model.dart';
@@ -7,12 +8,27 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 
-class FamilyMemberProfileSheet extends StatelessWidget {
+class FamilyMemberProfileSheet extends StatefulWidget {
   final FamilyMemberModel member;
   const FamilyMemberProfileSheet({required this.member});
 
   @override
+  State<FamilyMemberProfileSheet> createState() => _FamilyMemberProfileSheetState();
+
+}
+
+class _FamilyMemberProfileSheetState extends State<FamilyMemberProfileSheet> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'FamilyMemberProfileSheet',
+      screenClass: 'FamilyMemberProfileSheet',
+    );
+  }
+  @override
   Widget build(BuildContext context) {
+
     return SingleChildScrollView(
       padding: EdgeInsets.all(AppSizes.spaceXL),
       child: Column(
@@ -34,7 +50,7 @@ class FamilyMemberProfileSheet extends StatelessWidget {
                 backgroundColor:
                 AppColors.blueColor.withOpacity(0.1),
                 child: Icon(
-                    member.gender == 'male'
+                    widget.member.gender == 'male'
                         ? Icons.boy : Icons.girl,
                     color: AppColors.blueColor, size: AppSizes.iconXL),
               ),
@@ -42,29 +58,29 @@ class FamilyMemberProfileSheet extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(member.name,
+                  Text(widget.member.name,
                       style: TextStyle(
                           fontSize: AppSizes.xl,
                           fontWeight: FontWeight.bold)),
-                  Text("${member.age}  • ${member.bloodType}",
+                  Text("${widget.member.age}  • ${widget.member.bloodType}",
                       style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)),
                 ],
               ),
             ],
           ),
           Divider(height: AppSizes.spaceXX),
-          if (member.chronicDiseases.isNotEmpty)
+          if (widget.member.chronicDiseases.isNotEmpty)
             _section("أمراض مزمنة",
-                member.chronicDiseases, Colors.red),
-          if (member.drugAllergies.isNotEmpty)
+                widget.member.chronicDiseases, Colors.red),
+          if (widget.member.drugAllergies.isNotEmpty)
             _section("حساسية ⚠️",
-                member.drugAllergies, Colors.orange),
-          if (member.permanentMeds.isNotEmpty)
+                widget.member.drugAllergies, Colors.orange),
+          if (widget.member.permanentMeds.isNotEmpty)
             _section("أدوية دائمة",
-                member.permanentMeds, AppColors.greenColor),
-          if (member.chronicDiseases.isEmpty &&
-              member.drugAllergies.isEmpty &&
-              member.permanentMeds.isEmpty)
+                widget.member.permanentMeds, AppColors.greenColor),
+          if (widget.member.chronicDiseases.isEmpty &&
+              widget.member.drugAllergies.isEmpty &&
+              widget.member.permanentMeds.isEmpty)
             Center(
                 child: Text("لا توجد بيانات طبية",
                     style: TextStyle(color: Colors.grey, fontSize: AppSizes.md))),
@@ -94,6 +110,7 @@ class FamilyMemberProfileSheet extends StatelessWidget {
       ],
     );
   }
+
   void _viewSelectedProfile(
       BuildContext context,
       UserModel? patient,
@@ -105,6 +122,7 @@ class FamilyMemberProfileSheet extends StatelessWidget {
         context,
         DoctorViewPatientProfileScreen.route,
         arguments: patient?.uid,
+
       );
     } else {
       // ملف الفرد - بيانات من الـ FamilyMemberModel

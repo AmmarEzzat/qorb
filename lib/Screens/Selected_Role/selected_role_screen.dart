@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/assistant/link_assistant_screen.dart';
@@ -23,6 +24,15 @@ class SelectedRoleScreen extends StatefulWidget {
 }
 
 class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'SelectedRoleScreen',
+      screenClass: 'SelectedRoleScreen',
+    );
+  }
+
   int selectedIndex = -1;
 
   @override
@@ -32,33 +42,6 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
 
     return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is AuthSuccess &&
-            (state.role == 'doctor' || state.role == 'patient')) {
-          // ✅ addPostFrameCallback يضمن إن الـ build خلص قبل الـ navigation
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!context.mounted) return; // ← الإصلاح: منع الكراش لو الـ Widget اتشال قبل ما الـ Callback ينفذ
-            Navigator.pushNamedAndRemoveUntil(
-              context,
-              CompleteProfileScreen.route,
-                  (r) => false,
-              arguments: state.role,
-            );
-          });
-        }
-
-        // مؤسسة طبية: مالهاش شاشة "استكمال بروفايل" زي دكتور/مريض —
-        // بتودي مباشرة لشاشة إدخال اسم المؤسسة نفسها.
-        if (state is AuthSuccess && state.role == 'organization_admin') {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!context.mounted) return; // ← نفس الإصلاح هنا
-            Navigator.pushNamedAndRemoveUntil(
-              context,
-              RegisterOrganizationScreen.route,
-                  (r) => false,
-            );
-          });
-        }
-
         if (state is AuthError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(state.message)),

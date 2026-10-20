@@ -2,6 +2,7 @@
 //
 // إضافة أو تعديل عيادة (تخصص) داخل فرع.
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/organization/model/organization_model.dart';
@@ -25,6 +26,15 @@ class AddClinicScreen extends StatefulWidget {
 }
 
 class _AddClinicScreenState extends State<AddClinicScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'AddClinicScreen',
+      screenClass: 'AddClinicScreen',
+    );
+  }
+
   final specialtyController = TextEditingController();
   final serviceNameController = TextEditingController();
   final servicePriceController = TextEditingController();

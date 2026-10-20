@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../utils/Colors.dart';
@@ -16,6 +17,15 @@ class VitalSignsScreen extends StatefulWidget {
 }
 
 class _VitalSignsScreenState extends State<VitalSignsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'VitalSignsScreen',
+      screenClass: 'VitalSignsScreen',
+    );
+  }
+
   final String uid = FirebaseAuth.instance.currentUser!.uid;
 
   final List<Map<String, dynamic>> _vitalTypes = [

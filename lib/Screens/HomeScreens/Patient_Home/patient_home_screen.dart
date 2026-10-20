@@ -1,14 +1,19 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/features/appointments/model/appointment_model.dart';
+import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/features/rating/rating_cupit.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
 import 'package:shafy/Screens/organization/browse_organizations_screen.dart';
 import 'package:shafy/Screens/notification/notification_screen.dart';
-import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/features/diabetic_chart/view_model/diabetic_chart_cubit.dart';
+import 'package:shafy/Screens/diabetic_chart/diabetic_charts_screen.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import 'package:shafy/utils/app_spacing.dart';
@@ -25,6 +30,8 @@ import 'package:shafy/Screens/prescriptions/prescriptionsscreen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/utils/medicine_adherence.dart';
+
+import '../../../core/notifications/notification_service.dart';
 
 class PatientHomeScreen extends StatefulWidget {
   static String route = "PatientHomeScreen";
@@ -119,13 +126,178 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
     return _healthTips[dayOfYear % _healthTips.length];
   }
 
+  final Set<String> _dismissedRatingAptIds = {};
+  bool _isRatingDialogShowing = false;
+
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'PatientHomeScreen',
+      screenClass: 'PatientHomeScreen',
+    );
     _today = DateTime.now().toString().substring(0, 10);
     context.read<AuthCubit>().getCurrentUser();
     context.read<RecordsCubit>().getPatientRecords();
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUid != null) {
+      context.read<DiabeticChartCubit>().getPatientCharts(currentUid);
+    }
+    context.read<AppointmentCubit>().getPatientAppointments();
     _loadWaterCups();
+    _loadDismissedRatings();
+  }
+
+  Future<void> _loadDismissedRatings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('dismissed_rating_apts') ?? [];
+      if (mounted) {
+        setState(() {
+          _dismissedRatingAptIds.addAll(list);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveDismissedRating(String aptId) async {
+    _dismissedRatingAptIds.add(aptId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('dismissed_rating_apts') ?? [];
+      if (!list.contains(aptId)) {
+        list.add(aptId);
+        await prefs.setStringList('dismissed_rating_apts', list);
+      }
+    } catch (_) {}
+  }
+
+  void _checkAndShowPostVisitRating(List<AppointmentModel> appointments) {
+    if (_isRatingDialogShowing) return;
+    final unrated = appointments
+        .where((a) =>
+            a.status == 'completed' &&
+            !a.isRated &&
+            !_dismissedRatingAptIds.contains(a.id))
+        .toList();
+    if (unrated.isEmpty) return;
+
+    final apt = unrated.first;
+    _isRatingDialogShowing = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      double selectedRating = 5.0;
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogCtx) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSizes.radiusLG)),
+            title: Text(
+              "كيف كانت تجربتك مع د. ${apt.doctorName}؟",
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "لقد اكتملت زيارتك الطبية بنجاح. يرجى تقييم الخدمة لمساعدتنا في تحسين تجربتك.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    5,
+                    (i) => GestureDetector(
+                      onTap: () => setDialogState(() => selectedRating = i + 1.0),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          i < selectedRating ? Icons.star : Icons.star_border,
+                          color: Colors.amber,
+                          size: 36,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  selectedRating == 1
+                      ? "سيء جداً 😞"
+                      : selectedRating == 2
+                          ? "سيء 😕"
+                          : selectedRating == 3
+                              ? "متوسط 😐"
+                              : selectedRating == 4
+                                  ? "جيد 😊"
+                                  : "ممتاز 🌟",
+                  style: const TextStyle(
+                    color: Colors.amber,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  _saveDismissedRating(apt.id);
+                  context
+                      .read<AppointmentCubit>()
+                      .markAppointmentAsRatedLocal(apt.id);
+                  _isRatingDialogShowing = false;
+                  Navigator.pop(dialogCtx);
+                  // حفظ التجاهل بـ Firestore
+                  FirebaseFirestore.instance
+                      .collection('appointments')
+                      .doc(apt.id)
+                      .update({'isRated': true});
+                },
+                child: const Text("لاحقاً", style: TextStyle(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.greenColor),
+                onPressed: () async {
+                  _saveDismissedRating(apt.id);
+                  context
+                      .read<AppointmentCubit>()
+                      .markAppointmentAsRatedLocal(apt.id);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final appointmentCubit = context.read<AppointmentCubit>();
+                  Navigator.pop(dialogCtx);
+                  await context.read<RatingCubit>().rateDoctor(
+                        doctorId: apt.doctorId,
+                        rating: selectedRating,
+                        appointmentId: apt.id,
+                      );
+                  _isRatingDialogShowing = false;
+                  if (mounted) {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("✅ شكراً لك! تم إرسال تقييمك بنجاح"),
+                        backgroundColor: AppColors.greenColor,
+                      ),
+                    );
+                    appointmentCubit.getPatientAppointments(silent: true);
+                  }
+                },
+                child: const Text("إرسال التقييم",
+                    style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   Future<void> _loadWaterCups() async {
@@ -587,20 +759,17 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                           icon: Icons.medication_outlined,
                           color: Colors.orange,
                         ),
-                        // Appointments Count
-                        OnceStreamBuilder<QuerySnapshot>(
-                          identity: 'completed_apts_$uid',
-                          createStream: () => FirebaseFirestore.instance
-                              .collection('appointments')
-                              .where('patientId', isEqualTo: uid)
-                              .where('status',
-                              isEqualTo: 'completed')
-                              .snapshots(),
-                          builder: (_, snap) {
-                            final visits =
-                                snap.data?.docs.length ?? 0;
+                        // Appointments Count (من الفرز المحلي في الذاكرة لتوفير القراءات)
+                        BlocBuilder<AppointmentCubit, AppointmentState>(
+                          builder: (context, aptState) {
+                            int visitsCount = 0;
+                            if (aptState is AppointmentSuccess) {
+                              visitsCount = aptState.appointments
+                                  .where((a) => a.status == 'completed')
+                                  .length;
+                            }
                             return StatCard(
-                              number: visits.toString(),
+                              number: visitsCount.toString(),
                               label: l10n.visits,
                               icon: Icons.local_hospital_outlined,
                               color: AppColors.blueColor,
@@ -622,25 +791,24 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                     children: [
                       const SizedBox(height: 12),
 
-                      // ━━━ Next Appointment Card ━━━
-                      OnceStreamBuilder<QuerySnapshot>(
-                        identity: 'upcoming_apts_$uid',
-                        createStream: () => FirebaseFirestore.instance
-                            .collection('appointments')
-                            .where('patientId', isEqualTo: uid)
-                            .where('status',
-                            whereIn: ['pending', 'confirmed'])
-                            .snapshots(),
-                        builder: (_, snap) {
-                          final docs = snap.data?.docs ?? [];
-                          if (docs.isEmpty) return SizedBox();
+                      // ━━━ Next Appointment Card (الفرز المحلي من الـ Cubit + التقييم التلقائي) ━━━
+                      BlocBuilder<AppointmentCubit, AppointmentState>(
+                        builder: (context, aptState) {
+                          if (aptState is! AppointmentSuccess) return const SizedBox();
 
-                          // ← أقرب موعد
-                          docs.sort((a, b) =>
-                              (a['date'] ?? '').compareTo(
-                                  b['date'] ?? ''));
-                          final next = docs.first.data()
-                          as Map<String, dynamic>;
+                          final appointments = aptState.appointments;
+                          // فحص وتفعيل بوب أب التقييم التلقائي عند وجود زيارة مكتملة غير مقيّمة
+                          _checkAndShowPostVisitRating(appointments);
+
+                          final upcoming = appointments
+                              .where((a) => a.status == 'pending' || a.status == 'confirmed')
+                              .toList();
+
+                          if (upcoming.isEmpty) return const SizedBox();
+
+                          // ترتيب حسب أقرب موعد
+                          upcoming.sort((a, b) => a.date.compareTo(b.date));
+                          final next = upcoming.first;
 
                           return Container(
                             margin: AppSpacing.cardMarginBottom,
@@ -670,9 +838,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                               color: Colors.white70,
                                               fontSize: AppSizes.sm)),
                                       Text(
-                                          "د. ${next['doctorName'] ?? ''}"
-                                              " • ${next['date'] ?? ''}"
-                                              " ${next['time'] ?? ''}",
+                                          "د. ${next.doctorName}"
+                                              " • ${next.date}"
+                                              " ${next.time}",
                                           style: TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.bold,
@@ -842,9 +1010,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                           fontSize: AppSizes.lg,
                                         )),
                                     Text(
-                                        l10n.browseShafidoctorsandbookanappointment,
+                                        l10n.browseqorbdoctorsandbookanappointment,
                                         style: TextStyle(
-                                          color: Colors.white70,
+                                          color: Colors.white,
                                           fontSize: AppSizes.sm,
                                         )),
                                   ],
@@ -903,7 +1071,77 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                           ),
                         ),
                       ),
+                      BlocBuilder<DiabeticChartCubit, DiabeticChartState>(
+                        builder: (context, chartState) {
+                          final count = (chartState is DiabeticChartsLoaded)
+                              ? chartState.charts.length
+                              : 0;
 
+                          if (count == 0) return const SizedBox.shrink();
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.monitor_heart_outlined,
+                                          color: AppColors.blueColor, size: 20),
+                                      AppSpacing.wSM,
+                                      Text(
+                                        'تقارير السكري (Diabetic Reports)',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: AppSizes.md,
+                                          color: AppColors.blueColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.pushNamed(
+                                        context,
+                                        DiabeticChartsScreen.route,
+                                        arguments: {'isDoctorView': false},
+                                      );
+                                    },
+                                    child: const Text('عرض الكل'),
+                                  ),
+                                ],
+                              ),
+                              AppSpacing.hSM,
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF0B5345),
+                                    side: const BorderSide(color: Color(0xFF0B5345), width: 1.5),
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.pushNamed(
+                                      context,
+                                      DiabeticChartsScreen.route,
+                                      arguments: {'isDoctorView': false},
+                                    );
+                                  },
+                                  icon: const Icon(Icons.history_edu, size: 20),
+                                  label: Text(
+                                    'عرض تقارير السكري الطبية ($count)',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                       // ━━━ Today's Medicines ━━━
                       Row(
                         mainAxisAlignment:
@@ -969,6 +1207,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                                     name: medicine['name'] ?? '',
                                     dose: medicine['dose'] ?? '',
                                     time: medicine['timing'] ?? '',
+                                    instructions: medicine['instructions']?.toString(),
                                     recordId: medicine['recordId'] ?? '',
                                     medicineIndex: medicine['medicineIndex'] ?? 0,
                                     patientId: medicine['patientId'] ?? '',
@@ -1067,6 +1306,11 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                           return SizedBox();
                         },
                       ),
+
+                      AppSpacing.hLG,
+
+                      // Diabetic Reports Section
+
 
                       AppSpacing.hXL,
                     ],

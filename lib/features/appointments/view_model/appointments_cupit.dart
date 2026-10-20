@@ -2,8 +2,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/core/notifications/notification_service.dart';
 import '../model/appointment_model.dart';
-import '../../../Screens/notification/notification_services.dart';
+import '../model/pre_exam_summary_model.dart';
 
 abstract class AppointmentState {}
 class AppointmentInitial extends AppointmentState {}
@@ -39,7 +40,9 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   bool _isListening(String key) {
-    return _listenKey == key && _appointmentSubscription != null;
+    return _listenKey == key &&
+        _appointmentSubscription != null &&
+        state is AppointmentSuccess;
   }
 
   @override
@@ -220,6 +223,8 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     required String date,
     required String time,
     required String patientPhone,
+    String? patientName,
+    bool isForSelf = true,
     String? notes,
     // ← جديد: بيانات اختيارية، بتتحط بس لو الحجز مع دكتور مؤسسي.
     // مفيش تأثير على حجز الدكتور المستقل (بتفضل null زي ما هي).
@@ -235,7 +240,11 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     try {
       final uid = _auth.currentUser!.uid;
       final userDoc = await _db.collection('users').doc(uid).get();
-      final patientName = userDoc.data()?['name'] ?? '';
+      final defaultPatientName = userDoc.data()?['name'] ?? '';
+      final effectivePatientName =
+          (patientName != null && patientName.trim().isNotEmpty)
+              ? patientName.trim()
+              : defaultPatientName;
       final patientPhotoUrl = userDoc.data()?['photoUrl'];
 
       // حفظ الـ Appointment
@@ -244,12 +253,13 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         'doctorName': doctorName,
         'doctorSpecialization': doctorSpecialization,
         'patientId': uid,
-        'patientName': patientName,
+        'patientName': effectivePatientName,
         'patientPhotoUrl': patientPhotoUrl,
         'patientPhone': patientPhone,
         'date': date,
         'time': time,
         'status': 'pending',
+        'isForSelf': isForSelf,
         'notes': notes ?? '',
         'createdAt': Timestamp.now(),
         if (organizationId != null) 'organizationId': organizationId,
@@ -266,7 +276,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         await _syncAppointmentToQueue(
           doctorId: doctorId,
           appointmentId: aptDoc.id,
-          patientName: patientName,
+          patientName: effectivePatientName,
           patientPhone: patientPhone,
           date: date,
           time: time,
@@ -296,7 +306,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
       // ← Schedule تذكير قبل الموعد بساعة
       await _scheduleAppointmentReminder(
-        patientName: patientName,
+        patientName: effectivePatientName,
         doctorName: doctorName,
         date: date,
         time: time,
@@ -308,6 +318,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         body: "موعدك مع Dr. $doctorName في $date الساعة $time",
       );
 
+      _cancelSubscription();
       emit(AppointmentBooked());
     } catch (e) {
       emit(AppointmentError(e.toString()));
@@ -353,14 +364,14 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
 
   // ← مواعيد الدكتور (Real-time)
-  void getDoctorAppointments() {
+  void getDoctorAppointments({bool silent = false}) {
     try {
       final uid = _auth.currentUser!.uid;
       final key = 'doctor_$uid';
       if (_isListening(key)) return;
       _cancelSubscription();
       _listenKey = key;
-      emit(AppointmentLoading());
+      if (!silent) emit(AppointmentLoading());
       _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: uid)
@@ -387,13 +398,13 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   // جيب مواعيد الدكتور للأسيستنت (Real-time)
-  void getDoctorAppointmentsForAssistant(String doctorId) {
+  void getDoctorAppointmentsForAssistant(String doctorId, {bool silent = false}) {
     try {
       final key = 'assistant_$doctorId';
       if (_isListening(key)) return;
       _cancelSubscription();
       _listenKey = key;
-      emit(AppointmentLoading());
+      if (!silent) emit(AppointmentLoading());
       _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: doctorId)
@@ -413,17 +424,18 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }
 
   // ← مواعيد المريض (Real-time)
-  void getPatientAppointments() {
+  void getPatientAppointments({bool silent = false}) {
     try {
       final uid = _auth.currentUser!.uid;
       final key = 'patient_$uid';
       if (_isListening(key)) return;
       _cancelSubscription();
       _listenKey = key;
-      emit(AppointmentLoading());
+      if (!silent) emit(AppointmentLoading());
       _appointmentSubscription = _db
           .collection('appointments')
           .where('patientId', isEqualTo: uid)
+          .limit(25)
           .snapshots()
           .listen((snapshot) {
         final appointments = snapshot.docs
@@ -439,6 +451,19 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       });
     } catch (e) {
       emit(AppointmentError(e.toString()));
+    }
+  }
+
+  void markAppointmentAsRatedLocal(String aptId) {
+    if (state is AppointmentSuccess) {
+      final currentList = (state as AppointmentSuccess).appointments;
+      final updatedList = currentList.map((a) {
+        if (a.id == aptId) {
+          return a.copyWith(isRated: true);
+        }
+        return a;
+      }).toList();
+      emit(AppointmentSuccess(updatedList));
     }
   }
 
@@ -498,6 +523,20 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     try {
       await _db.collection('appointments')
           .doc(appointmentId).delete();
+    } catch (e) {
+      emit(AppointmentError(e.toString()));
+    }
+  }
+
+  Future<void> savePreExamSummary({
+    required String appointmentId,
+    required PreExamSummaryModel summary,
+  }) async {
+    try {
+      await _db
+          .collection('appointments')
+          .doc(appointmentId)
+          .update({'preExamSummary': summary.toJson()});
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }

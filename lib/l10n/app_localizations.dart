@@ -107,7 +107,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'Shafy'**
+  /// **'qorb'**
   String get appName;
 
   /// No description provided for @welcomeback.
@@ -1199,7 +1199,7 @@ abstract class AppLocalizations {
   /// No description provided for @emailNotFound.
   ///
   /// In en, this message translates to:
-  /// **'Email not found in Shafy'**
+  /// **'Email not found in qorb'**
   String get emailNotFound;
 
   /// No description provided for @invalidEmail.
@@ -1211,38 +1211,98 @@ abstract class AppLocalizations {
   /// No description provided for @onboarding1Title.
   ///
   /// In en, this message translates to:
-  /// **'Find Your Doctor Easily'**
+  /// **'Book Your Doctor with Ease'**
   String get onboarding1Title;
 
   /// No description provided for @onboarding1Desc.
   ///
   /// In en, this message translates to:
-  /// **'Browse specialized doctors, view their schedules and prices, and book in seconds.'**
+  /// **'Browse top specialists, view available slots and consultation fees, and book in seconds.'**
   String get onboarding1Desc;
 
   /// No description provided for @onboarding2Title.
   ///
   /// In en, this message translates to:
-  /// **'Safe Digital Prescriptions'**
+  /// **'Prescriptions & Medical Records'**
   String get onboarding2Title;
 
   /// No description provided for @onboarding2Desc.
   ///
   /// In en, this message translates to:
-  /// **'Your doctor sends prescriptions directly to your phone, saved forever in your medical record.'**
+  /// **'Your digital prescriptions, lab tests, and X-rays are permanently secured on your phone.'**
   String get onboarding2Desc;
 
   /// No description provided for @onboarding3Title.
   ///
   /// In en, this message translates to:
-  /// **'Care for Your Whole Family'**
+  /// **'Complete Family Healthcare'**
   String get onboarding3Title;
 
   /// No description provided for @onboarding3Desc.
   ///
   /// In en, this message translates to:
-  /// **'Add family members and book appointments for them, all in one place.'**
+  /// **'Manage family members, set smart pill reminders, and stay on top of your health.'**
   String get onboarding3Desc;
+
+  /// No description provided for @onboardingTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Healthcare Platform'**
+  String get onboardingTagline;
+
+  /// No description provided for @onboarding1Tag1.
+  ///
+  /// In en, this message translates to:
+  /// **'⚡ Instant Booking'**
+  String get onboarding1Tag1;
+
+  /// No description provided for @onboarding1Tag2.
+  ///
+  /// In en, this message translates to:
+  /// **'👨‍⚕️ Verified Doctors'**
+  String get onboarding1Tag2;
+
+  /// No description provided for @onboarding1Tag3.
+  ///
+  /// In en, this message translates to:
+  /// **'⭐ Real Reviews'**
+  String get onboarding1Tag3;
+
+  /// No description provided for @onboarding2Tag1.
+  ///
+  /// In en, this message translates to:
+  /// **'📋 E-Prescriptions'**
+  String get onboarding2Tag1;
+
+  /// No description provided for @onboarding2Tag2.
+  ///
+  /// In en, this message translates to:
+  /// **'📁 Full Health History'**
+  String get onboarding2Tag2;
+
+  /// No description provided for @onboarding2Tag3.
+  ///
+  /// In en, this message translates to:
+  /// **'🔒 Safe & Cloud Saved'**
+  String get onboarding2Tag3;
+
+  /// No description provided for @onboarding3Tag1.
+  ///
+  /// In en, this message translates to:
+  /// **'⏰ Pill Reminders'**
+  String get onboarding3Tag1;
+
+  /// No description provided for @onboarding3Tag2.
+  ///
+  /// In en, this message translates to:
+  /// **'👨‍👩‍👧‍👦 Family Accounts'**
+  String get onboarding3Tag2;
+
+  /// No description provided for @onboarding3Tag3.
+  ///
+  /// In en, this message translates to:
+  /// **'💚 Continuous Care'**
+  String get onboarding3Tag3;
 
   /// No description provided for @yourHealthOurPriority.
   ///
@@ -1250,11 +1310,11 @@ abstract class AppLocalizations {
   /// **'Your Health, Our Priority'**
   String get yourHealthOurPriority;
 
-  /// No description provided for @browseShafidoctorsandbookanappointment.
+  /// No description provided for @browseqorbdoctorsandbookanappointment.
   ///
   /// In en, this message translates to:
-  /// **'Browse Shafi doctors and book an appointment'**
-  String get browseShafidoctorsandbookanappointment;
+  /// **'Browse qorb doctors and book an appointment'**
+  String get browseqorbdoctorsandbookanappointment;
 
   /// No description provided for @latestprescriptions.
   ///
@@ -1514,11 +1574,11 @@ abstract class AppLocalizations {
   /// **'My health measurements'**
   String get myhealthmeasurements;
 
-  /// No description provided for @shafydoctors.
+  /// No description provided for @qorbdoctors.
   ///
   /// In en, this message translates to:
-  /// **'أطباء شافي'**
-  String get shafydoctors;
+  /// **'أطباء قُرب'**
+  String get qorbdoctors;
 
   /// No description provided for @browsedoctorsandbookanappointment.
   ///
@@ -1633,6 +1693,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change Language'**
   String get changeLanguage;
+
+  /// No description provided for @preExamSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-Exam Summary 📋'**
+  String get preExamSummary;
+
+  /// No description provided for @fillPreExamSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill Pre-Exam Summary 📋'**
+  String get fillPreExamSummary;
+
+  /// No description provided for @editPreExamSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Pre-Exam Summary 📝'**
+  String get editPreExamSummary;
+
+  /// No description provided for @symptoms.
+  ///
+  /// In en, this message translates to:
+  /// **'Symptoms & Complaint'**
+  String get symptoms;
+
+  /// No description provided for @symptomDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Symptoms Onset'**
+  String get symptomDuration;
+
+  /// No description provided for @severityLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Severity Level'**
+  String get severityLevel;
+
+  /// No description provided for @mild.
+  ///
+  /// In en, this message translates to:
+  /// **'Mild'**
+  String get mild;
+
+  /// No description provided for @moderate.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderate'**
+  String get moderate;
+
+  /// No description provided for @severe.
+  ///
+  /// In en, this message translates to:
+  /// **'Severe'**
+  String get severe;
+
+  /// No description provided for @chronicDiseasesAndMeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Medications or Chronic Conditions'**
+  String get chronicDiseasesAndMeds;
+
+  /// No description provided for @additionalPatientNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional Patient Notes'**
+  String get additionalPatientNotes;
+
+  /// No description provided for @preExamSummarySent.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-Exam Summary Sent ✅'**
+  String get preExamSummarySent;
+
+  /// No description provided for @savePreExamSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Send to Doctor'**
+  String get savePreExamSummary;
 }
 
 class _AppLocalizationsDelegate

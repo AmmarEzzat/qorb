@@ -1,5 +1,6 @@
 // lib/Screens/organization/add_branch_screen.dart
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/organization/view_model/organization_cupit.dart';
@@ -20,6 +21,15 @@ class AddBranchScreen extends StatefulWidget {
 }
 
 class _AddBranchScreenState extends State<AddBranchScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'AddBranchScreen',
+      screenClass: 'AddBranchScreen',
+    );
+  }
+
   final nameController = TextEditingController();
   final addressController = TextEditingController();
   bool _isNavigating = false; // ✅ لمنع اللودينج المتكرر
@@ -78,6 +88,7 @@ class _AddBranchScreenState extends State<AddBranchScreen> {
                 CustomTextField(
                   borderColor: AppColors.greyColor,
                   controller: nameController,
+                  keyboardType: TextInputType.text,
                   hintText: "مثال: فرع المعادي",
                   labelText: "اسم الفرع",
                   prefixIcon: const Icon(Icons.store_outlined, color: AppColors.greyColor),
@@ -87,6 +98,7 @@ class _AddBranchScreenState extends State<AddBranchScreen> {
                 CustomTextField(
                   borderColor: AppColors.greyColor,
                   controller: addressController,
+                  keyboardType: TextInputType.streetAddress,
                   hintText: "العنوان بالتفصيل",
                   labelText: "العنوان",
                   prefixIcon: const Icon(Icons.location_on_outlined, color: AppColors.greyColor),

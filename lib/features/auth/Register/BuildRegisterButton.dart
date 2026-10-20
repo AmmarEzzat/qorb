@@ -26,21 +26,9 @@ class BuildRegisterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return BlocConsumer<AuthCubit, AuthState>(
+    return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is! AuthLoading) {
-          DialogUtils.hideLoading(context);
-        }
-        if (state is AuthLoading) {
-          DialogUtils.showLoading(
-            context: context,
-            message: l10n.accountcreationisunderway,
-          );
-          return;
-        }
         if (state is AuthSuccess) {
-          // ← روح لـ SelectedRoleScreen بس من غير pushNamedAndRemoveUntil
-          // عشان StreamBuilder في main ميتعارضش
           if (context.mounted) {
             Navigator.pushNamed(
               context,
@@ -57,44 +45,54 @@ class BuildRegisterButton extends StatelessWidget {
           );
         }
       },
-      builder: (context, state) {
-        return CustomElevatedButton(
-          text: l10n.register,
-          backgroundColor: AppColors.blueColor,
-          stylebutton: TextStyle(
-            fontSize: 20,
-            color: AppColors.whiteColor,
-          ),
-          onbuttonClicked: () {
-            if (nameController.text.isEmpty ||
-                emailController.text.isEmpty ||
-                passwordController.text.isEmpty) {
-              DialogUtils.showMessage(
-                context: context,
-                message: l10n.pleaseenterallthedata,
-                title: l10n.error,
-                posActionName: l10n.ok,
-              );
-              return;
-            }
-            if (passwordController.text !=
-                confirmPasswordController.text) {
-              DialogUtils.showMessage(
-                context: context,
-                message: l10n.passwordMismatch,
-                title: l10n.error,
-                posActionName: l10n.ok,
-              );
-              return;
-            }
-            context.read<AuthCubit>().register(
+      child: CustomElevatedButton(
+        text: l10n.register,
+        backgroundColor: AppColors.blueColor,
+        stylebutton: const TextStyle(
+          fontSize: 20,
+          color: AppColors.whiteColor,
+        ),
+        onbuttonClicked: () async {
+          if (nameController.text.isEmpty ||
+              emailController.text.isEmpty ||
+              passwordController.text.isEmpty) {
+            DialogUtils.showMessage(
+              context: context,
+              message: l10n.pleaseenterallthedata,
+              title: l10n.error,
+              posActionName: l10n.ok,
+            );
+            return;
+          }
+          if (passwordController.text !=
+              confirmPasswordController.text) {
+            DialogUtils.showMessage(
+              context: context,
+              message: l10n.passwordMismatch,
+              title: l10n.error,
+              posActionName: l10n.ok,
+            );
+            return;
+          }
+
+          DialogUtils.showLoading(
+            context: context,
+            message: l10n.accountcreationisunderway,
+          );
+
+          try {
+            await context.read<AuthCubit>().register(
               emailController.text.trim(),
               passwordController.text.trim(),
               nameController.text.trim(),
             );
-          },
-        );
-      },
+          } finally {
+            if (context.mounted) {
+              DialogUtils.hideLoading(context);
+            }
+          }
+        },
+      ),
     );
   }
 }

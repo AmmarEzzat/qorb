@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
@@ -11,6 +12,7 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_text_styles.dart';
 import 'package:shafy/utils/medicine_adherence.dart';
+import 'package:shafy/utils/prescription_print_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -26,6 +28,14 @@ class MedicalRecordDetailsScreen extends StatefulWidget {
 
 class _MedicalRecordDetailsScreenState
     extends State<MedicalRecordDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'MedicalRecordDetailsScreen',
+      screenClass: 'MedicalRecordDetailsScreen',
+    );
+  }
 
   RecordModel? record;
   bool _initialized = false;
@@ -53,7 +63,7 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
           ? 'application/pdf' : 'image/$ext';
 
       final url = Uri.parse(
-          'https://api.cloudinary.com/v1_1/$_cloudName/upload');
+          'https://api.cloudinary.com/v1_1/$_cloudName/auto/upload');
 
       final response = await http.post(url, body: {
         'file': 'data:$mediaType;base64,$base64Data',
@@ -290,14 +300,24 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
         backgroundColor: AppColors.greenColor,
-        iconTheme: IconThemeData(color: Colors.white),
+        iconTheme: const IconThemeData(color: Colors.white),
         centerTitle: true,
         title: Column(
           children: [
             Text(l10n.prescription, style: AppTextStyles.h3White),
-
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'طباعة الروشتة (Qorb Print)',
+            icon: const Icon(Icons.print_outlined, color: Colors.white),
+            onPressed: () {
+              if (record != null) {
+                PrescriptionPrintHelper.printPrescription(context, record!);
+              }
+            },
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -305,6 +325,33 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
             padding: EdgeInsets.all(AppSizes.spaceLG),
             child: Column(
               children: [
+                // Print Button Banner
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0B5345),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                      ),
+                    ),
+                    onPressed: () {
+                      if (record != null) {
+                        PrescriptionPrintHelper.printPrescription(
+                            context, record!);
+                      }
+                    },
+                    icon: const Icon(Icons.print, size: 20),
+                    label: const Text(
+                      '🖨️ طباعة الروشتة وتصدير PDF (براند قُرب)',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ),
+                ),
+                AppSpacing.hMD,
 
                 // ━━━ Family Banner ━━━
                 if (record!.isFamilyMember)
@@ -380,6 +427,8 @@ AppLocalizations get l10n => AppLocalizations.of(context)!;
                                   _row(l10n.howoften, m['timing']!),
                                 if ((m['duration'] ?? '').isNotEmpty)
                                   _row(l10n.duration, m['duration']!),
+                                if ((m['instructions'] ?? '').isNotEmpty)
+                                  _row("تعليمات الدواء", m['instructions']!),
                                 AppSpacing.hMD,
                                 _MedicineAdherenceSection(
                                   patientId: record!.patientId,

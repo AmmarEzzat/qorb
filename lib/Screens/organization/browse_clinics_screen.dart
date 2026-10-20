@@ -3,6 +3,7 @@
 // خطوة 3: عيادات فرع معين، ظاهر جنب كل واحدة كام دكتور شغال فيها.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/organization/browse_clinic_doctors_screen.dart';
 import 'package:shafy/utils/app_spacing.dart';
@@ -10,9 +11,23 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
-class BrowseClinicsScreen extends StatelessWidget {
+class BrowseClinicsScreen extends StatefulWidget {
   static const String route = "BrowseClinicsScreen";
   const BrowseClinicsScreen({super.key});
+
+  @override
+  State<BrowseClinicsScreen> createState() => _BrowseClinicsScreenState();
+}
+
+class _BrowseClinicsScreenState extends State<BrowseClinicsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'BrowseClinicsScreen',
+      screenClass: 'BrowseClinicsScreen',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

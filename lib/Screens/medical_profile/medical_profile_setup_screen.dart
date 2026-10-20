@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,6 +47,10 @@ class _MedicalProfileSetupScreenState
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'MedicalProfileSetupScreen',
+      screenClass: 'MedicalProfileSetupScreen',
+    );
     context.read<MedicalProfileCubit>().getMyMedicalProfile();
   }
 
@@ -84,6 +89,7 @@ class _MedicalProfileSetupScreenState
         content: TextField(
           controller: _addController,
           autofocus: true,
+          keyboardType: TextInputType.text,
           decoration: InputDecoration(
             hintText: l10n.writehere,
             border: OutlineInputBorder(

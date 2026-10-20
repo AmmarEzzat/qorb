@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shafy/core/storage/cloudinary_service.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
@@ -13,7 +15,6 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
-import 'package:shafy/utils/cloudinary_service.dart';
 import 'package:shafy/utils/locale_provider.dart';
 import 'package:shafy/widget/custom_elevated_button.dart';
 
@@ -37,6 +38,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'DoctorProfileScreen',
+      screenClass: 'DoctorProfileScreen',
+    );
     final user = context.read<AuthCubit>().currentUser;
     summaryController.text = user?.summary ?? '';
     addressController.text = user?.clinicAddress ?? '';
@@ -318,6 +323,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 editChild: TextField(
                                   controller: summaryController,
                                   maxLines: 4,
+                                  keyboardType: TextInputType.multiline,
                                   decoration: InputDecoration(
                                     hintText: "اكتب نبذة عنك...",
                                     border: OutlineInputBorder(
@@ -416,6 +422,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                   children: [
                                     TextField(
                                       controller: addressController,
+                                      keyboardType: TextInputType.streetAddress,
                                       decoration: InputDecoration(
                                         labelText: "عنوان العيادة",
                                         hintText:

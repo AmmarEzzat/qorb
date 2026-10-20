@@ -1,13 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/family/family_member_profile_sheet.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/family_cupit.dart';
 import 'package:shafy/features/view_model/family_member_model.dart';
+import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/prescription_print_helper.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
@@ -31,6 +34,15 @@ class WritePrescriptionScreen extends StatefulWidget {
 
 class _WritePrescriptionScreenState
     extends State<WritePrescriptionScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'WritePrescriptionScreen',
+      screenClass: 'WritePrescriptionScreen',
+    );
+  }
+
   bool _hasFollowUp = false;
   int _followUpDays = 7;
   final _followUpController = TextEditingController();
@@ -58,6 +70,7 @@ class _WritePrescriptionScreenState
       'dose': TextEditingController(),
       'timing': TextEditingController(),
       'duration': TextEditingController(),
+      'instructions': TextEditingController(),
     }
   ];
 
@@ -140,6 +153,7 @@ class _WritePrescriptionScreenState
         'dose': TextEditingController(),
         'timing': TextEditingController(),
         'duration': TextEditingController(),
+        'instructions': TextEditingController(),
       });
     });
   }
@@ -177,24 +191,77 @@ class _WritePrescriptionScreenState
         }
         if (state is PrescriptionSuccess) {
           DialogUtils.hideLoading(context);
-          DialogUtils.showMessage(
-            context: context,
-            message: "✅ تم إرسال الوصفة للمريض بنجاح\nفي انتظار موافقة المريض",
-            title: "تم الإرسال",
-            posActionName: "حسناً",
-            posAction: () {
-              if (context.mounted) Navigator.pop(context);
-            },
-          );
+          Future.microtask(() {
+            if (!context.mounted) return;
+
+            final doctor = context.read<AuthCubit>().currentUser;
+            final medicinesList = medicines.map((m) => {
+              'name': m['name']!.text,
+              'dose': m['dose']!.text,
+              'timing': m['timing']!.text,
+              'duration': m['duration']!.text,
+              'instructions': m['instructions']!.text,
+            }).toList();
+
+            final tests = _testControllers.map((c) => c.text).where((t) => t.isNotEmpty).toList();
+            final scans = _scanControllers.map((c) => c.text).where((s) => s.isNotEmpty).toList();
+
+            final tempRecord = RecordModel(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              patientId: selectedPatientId ?? '',
+              patientName: selectedMemberId != null
+                  ? (selectedMemberName ?? '')
+                  : (selectedPatientName ?? patient?.name ?? ''),
+              doctorId: doctor?.uid ?? '',
+              doctorName: doctor?.name ?? '',
+              doctorSpecialization: doctor?.specialization ?? '',
+              diagnosis: diagnosisController.text,
+              notes: notesController.text,
+              status: 'pending',
+              date: DateTime.now(),
+              medicines: medicinesList,
+              requiredTests: tests,
+              requiredScans: scans,
+              hasFollowUp: _hasFollowUp,
+              followUpDays: _followUpDays,
+              followUpNotes: _followUpController.text,
+            );
+
+            DialogUtils.showMessage(
+              context: context,
+              message: "✅ تم إرسال الوصفة للمريض بنجاح",
+              title: "تم الإرسال",
+              posActionName: "حسناً",
+              negActionName: "🖨️ طباعة الروشتة",
+              posAction: () {
+                if (context.mounted) {
+                  final cubit = context.read<RecordsCubit>();
+                  Navigator.pop(context);
+                  cubit.getDoctorRecords(silent: true);
+                }
+              },
+              negAction: () {
+                PrescriptionPrintHelper.printPrescription(context, tempRecord);
+                if (context.mounted) {
+                  final cubit = context.read<RecordsCubit>();
+                  Navigator.pop(context);
+                  cubit.getDoctorRecords(silent: true);
+                }
+              },
+            );
+          });
         }
         if (state is RecordsError) {
           DialogUtils.hideLoading(context);
-          DialogUtils.showMessage(
-            context: context,
-            message: state.message,
-            title: "خطأ",
-            posActionName: "حسناً",
-          );
+          Future.microtask(() {
+            if (!context.mounted) return;
+            DialogUtils.showMessage(
+              context: context,
+              message: state.message,
+              title: "خطأ",
+              posActionName: "حسناً",
+            );
+          });
         }
       },
       child: SafeArea(
@@ -375,8 +442,7 @@ class _WritePrescriptionScreenState
                           ],
                         ),
                       ),
-                      AppSpacing.hLG
-                      ,
+                      AppSpacing.hLG,
 
                       // Diagnosis
                       Container(
@@ -505,6 +571,7 @@ class _WritePrescriptionScreenState
                                       child: CustomTextField(
                                         controller:
                                         medicines[index]['dose'],
+                                        keyboardType: TextInputType.text,
                                         hintText: "e.g., 500mg",
                                         labelText: "الجرعة",
                                         labelStyle: TextStyle(
@@ -516,6 +583,7 @@ class _WritePrescriptionScreenState
                                       child: CustomTextField(
                                         controller:
                                         medicines[index]['timing'],
+                                        keyboardType: TextInputType.text,
                                         hintText: "e.g., 3 مرات",
                                         labelText: "عدد المرات",
                                         labelStyle: TextStyle(
@@ -528,8 +596,19 @@ class _WritePrescriptionScreenState
                                 CustomTextField(
                                   controller:
                                   medicines[index]['duration'],
+                                  keyboardType: TextInputType.text,
                                   hintText: "مثال: 7 أيام",
                                   labelText: "المدة",
+                                  labelStyle: TextStyle(
+                                      color: AppColors.greyColor),
+                                ),
+                                AppSpacing.hSM,
+                                CustomTextField(
+                                  controller:
+                                  medicines[index]['instructions'],
+                                  keyboardType: TextInputType.text,
+                                  hintText: "مثال: بعد الأكل / قبل الأكل / عند اللزوم",
+                                  labelText: "تعليمات الدواء",
                                   labelStyle: TextStyle(
                                       color: AppColors.greyColor),
                                 ),
@@ -692,6 +771,7 @@ class _WritePrescriptionScreenState
 
                               TextField(
                                 controller: _followUpController,
+                                keyboardType: TextInputType.text,
                                 decoration: InputDecoration(
                                   hintText: "ملاحظات للمراجعة...",
                                   border: OutlineInputBorder(
@@ -736,6 +816,7 @@ class _WritePrescriptionScreenState
                 child: CustomElevatedButton(
                   text: "إرسال الوصفة للمريض",
                   onbuttonClicked: () {
+
                     if (selectedPatientId == null ||
                         selectedPatientId!.isEmpty) {
                       DialogUtils.showMessage(
@@ -761,6 +842,7 @@ class _WritePrescriptionScreenState
                       'dose': m['dose']!.text,
                       'timing': m['timing']!.text,
                       'duration': m['duration']!.text,
+                      'instructions': m['instructions']!.text,
                     }).toList();
 
                     final tests = _testControllers.map((c) => c.text).where((t) => t.isNotEmpty).toList();

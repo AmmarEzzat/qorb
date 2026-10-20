@@ -34,7 +34,9 @@ class RecordsCubit extends Cubit<RecordsState> {
   }
 
   bool _isListening(String key) {
-    return _listenKey == key && _recordsSubscription != null;
+    return _listenKey == key &&
+        _recordsSubscription != null &&
+        state is RecordsSuccess;
   }
 
   @override
@@ -101,14 +103,15 @@ class RecordsCubit extends Cubit<RecordsState> {
           .get();
       final fcmToken = patientDoc.data()?['fcmToken'];
 
-      if (fcmToken != null) {
-        await sendFCMNotification(
+      if (fcmToken != null && fcmToken.toString().isNotEmpty) {
+        sendFCMNotification(
           token: fcmToken.toString(),
           title: "💊 وصفة طبية جديدة",
           body: "Dr. $doctorName أرسل لك وصفة طبية جديدة",
-        );
+        ).catchError((_) {});
       }
 
+      _cancelSubscription();
       emit(PrescriptionSuccess());
     } catch (e) {
       emit(RecordsError(e.toString()));
@@ -116,19 +119,20 @@ class RecordsCubit extends Cubit<RecordsState> {
   }
 
   // جيب records المريض المقبولة (Real-time)
-  void getPatientRecords() {
+  void getPatientRecords({bool silent = false}) {
     try {
       final uid = _auth.currentUser!.uid;
       final key = 'patient_accepted_$uid';
       if (_isListening(key)) return;
       _cancelSubscription();
       _listenKey = key;
-      emit(RecordsLoading());
+      if (!silent) emit(RecordsLoading());
       _recordsSubscription = _firestore
           .collection('records')
           .where('patientId', isEqualTo: uid)
           .where('status', isEqualTo: 'accepted')
           .orderBy('date', descending: true)
+          .limit(20)
           .snapshots()
           .listen((snapshot) {
         final records = snapshot.docs
@@ -145,14 +149,14 @@ class RecordsCubit extends Cubit<RecordsState> {
   }
 
   // جيب records المريض المعلقة (Real-time)
-  void getPendingRecords() {
+  void getPendingRecords({bool silent = false}) {
     try {
       final uid = _auth.currentUser!.uid;
       final key = 'patient_pending_$uid';
       if (_isListening(key)) return;
       _cancelSubscription();
       _listenKey = key;
-      emit(RecordsLoading());
+      if (!silent) emit(RecordsLoading());
       _recordsSubscription = _firestore
           .collection('records')
           .where('patientId', isEqualTo: uid)
@@ -188,14 +192,14 @@ class RecordsCubit extends Cubit<RecordsState> {
   }
 
   // جيب records الدكتور (Real-time)
-  void getDoctorRecords() {
+  void getDoctorRecords({bool silent = false}) {
     try {
       final uid = _auth.currentUser!.uid;
       final key = 'doctor_$uid';
       if (_isListening(key)) return;
       _cancelSubscription();
       _listenKey = key;
-      emit(RecordsLoading());
+      if (!silent) emit(RecordsLoading());
       _recordsSubscription = _firestore
           .collection('records')
           .where('doctorId', isEqualTo: uid)

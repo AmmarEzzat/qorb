@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'dart:async';
@@ -40,6 +41,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'SplashScreen',
+      screenClass: 'SplashScreen',
+    );
 
     // 1. تعريف الكنترولر الأول (اللوجو)
     _controller = AnimationController(
@@ -127,7 +132,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         // اللوجو الأساسي
 
                        Text(
-                          'Shafy',
+                          'qorb',
                        style: AppStyles.w800white.copyWith(fontSize: 40),
 
 

@@ -1,6 +1,7 @@
 // lib/Screens/assistant/link_assistant_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,6 +32,10 @@ class _LinkAssistantScreenState extends State<LinkAssistantScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'LinkAssistantScreen',
+      screenClass: 'LinkAssistantScreen',
+    );
     _loadMyInvitations();
   }
 

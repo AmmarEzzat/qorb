@@ -1,6 +1,7 @@
 // lib/Screens/organization/organization_appointments_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
@@ -13,9 +14,23 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
-class OrganizationAppointmentsScreen extends StatelessWidget {
+class OrganizationAppointmentsScreen extends StatefulWidget {
   static const String route = "OrganizationAppointmentsScreen";
   const OrganizationAppointmentsScreen({super.key});
+
+  @override
+  State<OrganizationAppointmentsScreen> createState() => _OrganizationAppointmentsScreenState();
+}
+
+class _OrganizationAppointmentsScreenState extends State<OrganizationAppointmentsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'OrganizationAppointmentsScreen',
+      screenClass: 'OrganizationAppointmentsScreen',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

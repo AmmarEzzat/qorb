@@ -3,6 +3,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/material.dart';
+import 'pre_exam_summary_model.dart';
+
 class AppointmentModel {
   final String id;
   final String? patientPhotoUrl;
@@ -16,6 +18,7 @@ class AppointmentModel {
   final String time;
   final String status;
   final String? notes;
+  final bool isForSelf;
   final String? organizationId;
   final String? branchId;
   final String? branchName;
@@ -24,6 +27,8 @@ class AppointmentModel {
   final String? assignmentId;
   final double consultationFee;
   final bool hiddenFromOrg;
+  final bool isRated;
+  final PreExamSummaryModel? preExamSummary;
   final DateTime createdAt;
 
   AppointmentModel({
@@ -39,6 +44,7 @@ class AppointmentModel {
     required this.time,
     required this.status,
     this.notes,
+    this.isForSelf = true,
     this.organizationId,
     this.branchId,
     this.branchName,
@@ -47,6 +53,8 @@ class AppointmentModel {
     this.assignmentId,
     this.consultationFee = 0,
     this.hiddenFromOrg = false,
+    this.isRated = false,
+    this.preExamSummary,
     required this.createdAt,
   });
 
@@ -64,6 +72,7 @@ class AppointmentModel {
       time: json['time'] ?? '',
       status: json['status'] ?? 'pending',
       notes: json['notes'],
+      isForSelf: json['isForSelf'] ?? true,
       organizationId: json['organizationId'],
       branchId: json['branchId'],
       branchName: json['branchName'],
@@ -72,6 +81,11 @@ class AppointmentModel {
       assignmentId: json['assignmentId'],
       consultationFee: (json['consultationFee'] ?? 0).toDouble(),
       hiddenFromOrg: json['hiddenFromOrg'] ?? false,
+      isRated: json['isRated'] ?? false,
+      preExamSummary: json['preExamSummary'] != null
+          ? PreExamSummaryModel.fromJson(
+              json['preExamSummary'] as Map<String, dynamic>)
+          : null,
       createdAt: (json['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -87,6 +101,7 @@ class AppointmentModel {
     'time': time,
     'status': status,
     'notes': notes ?? '',
+    'isForSelf': isForSelf,
     'organizationId': organizationId,
     'branchId': branchId,
     'branchName': branchName,
@@ -95,8 +110,64 @@ class AppointmentModel {
     'assignmentId': assignmentId,
     'consultationFee': consultationFee,
     'hiddenFromOrg': hiddenFromOrg,
+    'isRated': isRated,
+    if (preExamSummary != null) 'preExamSummary': preExamSummary!.toJson(),
     'createdAt': Timestamp.fromDate(createdAt),
   };
+
+  AppointmentModel copyWith({
+    String? id,
+    String? patientPhotoUrl,
+    String? doctorId,
+    String? doctorName,
+    String? doctorSpecialization,
+    String? patientId,
+    String? patientName,
+    String? patientPhone,
+    String? date,
+    String? time,
+    String? status,
+    String? notes,
+    bool? isForSelf,
+    String? organizationId,
+    String? branchId,
+    String? branchName,
+    String? clinicId,
+    String? clinicName,
+    String? assignmentId,
+    double? consultationFee,
+    bool? hiddenFromOrg,
+    bool? isRated,
+    PreExamSummaryModel? preExamSummary,
+    DateTime? createdAt,
+  }) {
+    return AppointmentModel(
+      id: id ?? this.id,
+      patientPhotoUrl: patientPhotoUrl ?? this.patientPhotoUrl,
+      doctorId: doctorId ?? this.doctorId,
+      doctorName: doctorName ?? this.doctorName,
+      doctorSpecialization: doctorSpecialization ?? this.doctorSpecialization,
+      patientId: patientId ?? this.patientId,
+      patientName: patientName ?? this.patientName,
+      patientPhone: patientPhone ?? this.patientPhone,
+      date: date ?? this.date,
+      time: time ?? this.time,
+      status: status ?? this.status,
+      notes: notes ?? this.notes,
+      isForSelf: isForSelf ?? this.isForSelf,
+      organizationId: organizationId ?? this.organizationId,
+      branchId: branchId ?? this.branchId,
+      branchName: branchName ?? this.branchName,
+      clinicId: clinicId ?? this.clinicId,
+      clinicName: clinicName ?? this.clinicName,
+      assignmentId: assignmentId ?? this.assignmentId,
+      consultationFee: consultationFee ?? this.consultationFee,
+      hiddenFromOrg: hiddenFromOrg ?? this.hiddenFromOrg,
+      isRated: isRated ?? this.isRated,
+      preExamSummary: preExamSummary ?? this.preExamSummary,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 
   String get statusAr => {
     'pending': 'في الانتظار ⏳',

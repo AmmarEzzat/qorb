@@ -12,11 +12,15 @@ import 'package:shafy/utils/app_sizes.dart';
 class RatingWidget extends StatefulWidget {
   final String doctorId;
   final bool interactive;
+  final double? initialRating;
+  final int? initialCount;
 
   const RatingWidget({
     super.key,
     required this.doctorId,
     this.interactive = false,
+    this.initialRating,
+    this.initialCount,
   });
 
   @override
@@ -32,7 +36,32 @@ class _RatingWidgetState extends State<RatingWidget> {
   @override
   void initState() {
     super.initState();
-    _loadRating();
+    if (widget.initialRating != null) {
+      rating = widget.initialRating!;
+      count = widget.initialCount ?? 0;
+      isLoading = false;
+      if (widget.interactive) {
+        _loadMyRating();
+      }
+    } else {
+      _loadRating();
+    }
+  }
+
+  Future<void> _loadMyRating() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      final myDoc = await FirebaseFirestore.instance
+          .collection('ratings')
+          .doc('${widget.doctorId}_$uid')
+          .get();
+      if (myDoc.exists && mounted) {
+        setState(() {
+          myRating = (myDoc.data()?['rating'] ?? 0).toDouble();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadRating() async {
@@ -60,14 +89,16 @@ class _RatingWidgetState extends State<RatingWidget> {
         }
       }
 
-      setState(() {
-        rating = r;
-        count = c;
-        myRating = mine;
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          rating = r;
+          count = c;
+          myRating = mine;
+          isLoading = false;
+        });
+      }
     } catch (_) {
-      setState(() => isLoading = false);
+      if (mounted) setState(() => isLoading = false);
     }
   }
 

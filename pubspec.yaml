@@ -43,6 +43,8 @@ dependencies:
   shared_preferences: ^2.2.0
   firebase_storage: ^12.0.0
   firebase_messaging: ^15.0.0
+  app_links: ^6.3.2
+
   sqflite: ^2.3.0
   path: ^1.9.0
   path_provider: ^2.1.2
@@ -56,13 +58,16 @@ dependencies:
   http: ^1.6.0
   js: ^0.6.7
   file_picker: ^12.0.0
+  pdf: ^3.11.1
+  printing: ^5.13.2
   url_launcher: ^6.3.0
+  firebase_analytics: ^11.6.0
  
 flutter_launcher_icons:
 
   android: true
   ios: true
-  image_path: "assets/images/shafy_icon.png"
+  image_path: "assets/images/qorb icon.png"
 dev_dependencies:
   flutter_launcher_icons: "^0.14.4"
 

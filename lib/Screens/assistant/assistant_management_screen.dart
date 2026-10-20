@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/assistant/add_assistant_screen.dart';
@@ -24,6 +25,10 @@ class _AssistantsManagementScreenState
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'AssistantsManagementScreen',
+      screenClass: 'AssistantsManagementScreen',
+    );
     context.read<AssistantCubit>().getAssistants();
   }
 

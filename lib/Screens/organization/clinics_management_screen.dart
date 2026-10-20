@@ -3,6 +3,7 @@
 // تعرض عيادات فرع معين، وتوديك لدعوة دكتور لعيادة محددة.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/organization/add_clinic_screen.dart';
@@ -26,6 +27,15 @@ class ClinicsManagementScreen extends StatefulWidget {
 }
 
 class _ClinicsManagementScreenState extends State<ClinicsManagementScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'ClinicsManagementScreen',
+      screenClass: 'ClinicsManagementScreen',
+    );
+  }
+
   late Map<String, dynamic> args;
   bool _didInit = false;
 

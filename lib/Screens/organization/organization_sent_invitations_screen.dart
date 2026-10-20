@@ -6,6 +6,7 @@
 // المشترك وهي مفتوحة.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/organization/view_model/organization_cupit.dart';
@@ -16,9 +17,23 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
-class OrganizationSentInvitationsScreen extends StatelessWidget {
+class OrganizationSentInvitationsScreen extends StatefulWidget {
   static const String route = "OrganizationSentInvitationsScreen";
   const OrganizationSentInvitationsScreen({super.key});
+
+  @override
+  State<OrganizationSentInvitationsScreen> createState() => _OrganizationSentInvitationsScreenState();
+}
+
+class _OrganizationSentInvitationsScreenState extends State<OrganizationSentInvitationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'OrganizationSentInvitationsScreen',
+      screenClass: 'OrganizationSentInvitationsScreen',
+    );
+  }
 
   Widget _statusChip(String status) {
     Color color;

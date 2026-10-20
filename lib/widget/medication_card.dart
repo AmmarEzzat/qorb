@@ -10,6 +10,7 @@ class MedicineCard extends StatefulWidget {
   final String name;
   final String dose;
   final String time;
+  final String? instructions;
   final int totalTimesPerDay;
   final int durationDays;
   final DateTime startDate;
@@ -28,6 +29,7 @@ class MedicineCard extends StatefulWidget {
     required this.name,
     required this.dose,
     required this.time,
+    this.instructions,
     required this.recordId,
     required this.medicineIndex,
     required this.patientId,
@@ -350,6 +352,23 @@ class _MedicineCardState extends State<MedicineCard> {
                         ),
                       ],
                     ),
+                    if (widget.instructions != null && widget.instructions!.isNotEmpty) ...[
+                      SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(Icons.info_outline, size: 12, color: Colors.orange.shade800),
+                          SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              "تعليمات: ${widget.instructions}",
+                              style: TextStyle(color: Colors.orange.shade800, fontSize: AppSizes.xs),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

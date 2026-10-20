@@ -1,6 +1,6 @@
 
-
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/organization/view_model/organization_cupit.dart';
@@ -13,9 +13,23 @@ import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 
-class OrganizationDoctorsScreen extends StatelessWidget {
+class OrganizationDoctorsScreen extends StatefulWidget {
   static const String route = "OrganizationDoctorsScreen";
   const OrganizationDoctorsScreen({super.key});
+
+  @override
+  State<OrganizationDoctorsScreen> createState() => _OrganizationDoctorsScreenState();
+}
+
+class _OrganizationDoctorsScreenState extends State<OrganizationDoctorsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'OrganizationDoctorsScreen',
+      screenClass: 'OrganizationDoctorsScreen',
+    );
+  }
 
   static const _dayLabels = {
     'SAT': 'سبت', 'SUN': 'أحد', 'MON': 'اتنين', 'TUE': 'تلات',

@@ -1,5 +1,6 @@
 // lib/Screens/prescriptions/prescriptions_screen.dart
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/view_model/record_state.dart';
@@ -24,6 +25,10 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'PrescriptionsScreen',
+      screenClass: 'PrescriptionsScreen',
+    );
     context.read<RecordsCubit>().getPatientRecords();
   }
 

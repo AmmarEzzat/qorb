@@ -1,6 +1,7 @@
 // lib/Screens/doctors/doctor_details_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/book_appointment_screen.dart';
@@ -24,6 +25,15 @@ class DoctorDetailsScreen extends StatefulWidget {
 }
 
 class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'DoctorDetailsScreen',
+      screenClass: 'DoctorDetailsScreen',
+    );
+  }
+
   late UserModel doctor;
   DateTime selectedDate = DateTime.now();
   bool _initialized = false;

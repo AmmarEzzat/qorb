@@ -12,7 +12,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get loggingin => 'جاري تسجيل الدخول...';
 
   @override
-  String get appName => 'شافي';
+  String get appName => 'قُرب';
 
   @override
   String get welcomeback => 'مرحبًا بعودتك';
@@ -568,32 +568,62 @@ class AppLocalizationsAr extends AppLocalizations {
   String get invalidEmail => 'الإيميل غير صحيح';
 
   @override
-  String get onboarding1Title => 'ابحث عن طبيبك بسهولة';
+  String get onboarding1Title => 'احجز دكتورك وسهّل كشفك';
 
   @override
   String get onboarding1Desc =>
-      'تصفح الأطباء المتخصصين، شوف مواعيدهم وأسعارهم، واحجز في ثواني.';
+      'تصفح نخبة الأطباء المتخصصين، اعرف المواعيد والأسعار، واحجز كشفك في ثوانٍ بدون انتظار.';
 
   @override
-  String get onboarding2Title => 'روشتات رقمية آمنة';
+  String get onboarding2Title => 'روشتتك وسجلك الطبي في جيبك';
 
   @override
   String get onboarding2Desc =>
-      'الدكتور بيبعتلك الروشتة على موبايلك مباشرة، وبتتحفظ في سجلك الطبي للأبد.';
+      'كل روشتاتك، نتائج التحاليل، والأشعة بتتوثق على حسابك وبتفضل محفوظة معاك للأبد.';
 
   @override
-  String get onboarding3Title => 'اهتم بصحة أسرتك كلها';
+  String get onboarding3Title => 'رعاية كاملة ليك ولأسرتك';
 
   @override
   String get onboarding3Desc =>
-      'أضف أفراد أسرتك واحجز لهم مواعيد، وتابع سجلاتهم الطبية في مكان واحد.';
+      'تابع أفراد أسرتك، حَدد تذكيرات الأدوية، واستقبل التنبيهات عشان تفضل صحتك وصحتهم دايماً في أمان.';
+
+  @override
+  String get onboardingTagline => 'منصتك الطبية الذكية';
+
+  @override
+  String get onboarding1Tag1 => '⚡ حجز فوري';
+
+  @override
+  String get onboarding1Tag2 => '👨‍⚕️ أطباء معتمدين';
+
+  @override
+  String get onboarding1Tag3 => '⭐ تقييمات حقيقية';
+
+  @override
+  String get onboarding2Tag1 => '📋 روشتة رقمية';
+
+  @override
+  String get onboarding2Tag2 => '📁 سجل طبي شامل';
+
+  @override
+  String get onboarding2Tag3 => '🔒 حفظ آمن';
+
+  @override
+  String get onboarding3Tag1 => '⏰ منبه الجرعات';
+
+  @override
+  String get onboarding3Tag2 => '👨‍👩‍👧‍👦 ملفات الأسرة';
+
+  @override
+  String get onboarding3Tag3 => '💚 متابعة مستمرة';
 
   @override
   String get yourHealthOurPriority => 'صحتكم، أولويتنا';
 
   @override
-  String get browseShafidoctorsandbookanappointment =>
-      'تصفح أطباء شافي واحجز موعد';
+  String get browseqorbdoctorsandbookanappointment =>
+      'تصفح أطباء قُرب واحجز موعد';
 
   @override
   String get latestprescriptions => 'آخر الروشتات 📋';
@@ -728,7 +758,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get myhealthmeasurements => 'قياساتي الصحية';
 
   @override
-  String get shafydoctors => 'Shafy doctors';
+  String get qorbdoctors => 'أطباء قُرب';
 
   @override
   String get browsedoctorsandbookanappointment => 'تصفح الأطباء واحجز موعد';
@@ -786,4 +816,43 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get changeLanguage => 'تغيير اللغة';
+
+  @override
+  String get preExamSummary => 'ملخص قبل الكشف 📋';
+
+  @override
+  String get fillPreExamSummary => 'تعبئة ملخص الأعراض 📋';
+
+  @override
+  String get editPreExamSummary => 'تعديل ملخص الأعراض 📝';
+
+  @override
+  String get symptoms => 'الأعراض والشكوى';
+
+  @override
+  String get symptomDuration => 'منذ متى بدأت الأعراض؟';
+
+  @override
+  String get severityLevel => 'شدة الأعراض';
+
+  @override
+  String get mild => 'خفيف';
+
+  @override
+  String get moderate => 'متوسط';
+
+  @override
+  String get severe => 'شديد';
+
+  @override
+  String get chronicDiseasesAndMeds => 'أدوية أو أمراض مزمنة';
+
+  @override
+  String get additionalPatientNotes => 'ملاحظات إضافية للمريض';
+
+  @override
+  String get preExamSummarySent => 'تم إرسال الملخص الطبي ✅';
+
+  @override
+  String get savePreExamSummary => 'حفظ وإرسال للدكتور';
 }

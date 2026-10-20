@@ -5,8 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/core/storage/cloudinary_service.dart';
 import 'package:shafy/features/view_model/user_model.dart';
-import 'package:shafy/utils/cloudinary_service.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import 'auth_state.dart';
 
@@ -18,7 +18,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   UserModel? currentUser;
 
-  void login(String email, String password) async {
+  Future<void> login(String email, String password) async {
     emit(AuthLoading());
     try {
       final normalizedEmail = email.trim().toLowerCase();
@@ -26,39 +26,48 @@ class AuthCubit extends Cubit<AuthState> {
         email: normalizedEmail,
         password: password,
       );
-      debugPrint('========== LOGIN ==========');
-      debugPrint('LOGIN UID => ${credential.user?.uid}');
-      debugPrint('LOGIN EMAIL => ${credential.user?.email}');
-      debugPrint(
-        'LOGIN PROJECT => ${Firebase.app().options.projectId}',
-      );
+
       final doc = await _firestore
           .collection('users')
           .doc(credential.user!.uid)
           .get();
 
-      final role = doc.data()?['role'] ?? '';
-      currentUser = UserModel.fromJson(doc.data()!, credential.user!.uid);
+      final data = doc.data();
+      if (data == null) {
+        if (!isClosed) emit(AuthError('لم يتم العثور على بيانات المستخدم في قاعدة البيانات.'));
+        return;
+      }
+
+      final role = data['role'] ?? '';
+      currentUser = UserModel.fromJson(data, credential.user!.uid);
       if (!isClosed) emit(AuthSuccess(role));
 
     } on FirebaseAuthException catch (e) {
+      debugPrint('FirebaseAuthException during login: code=${e.code}, message=${e.message}');
+      final errMessage = (e.message ?? '').toUpperCase();
+      final errCode = e.code.toLowerCase();
+
       if (!isClosed) {
-        if (e.code == 'user-not-found') {
+        if (errCode == 'user-not-found' || errMessage.contains('USER-NOT-FOUND') || errMessage.contains('USER_NOT_FOUND')) {
           emit(AuthError('البريد الإلكتروني غير موجود'));
-        } else if (e.code == 'wrong-password') {
+        } else if (errCode == 'wrong-password' || errMessage.contains('WRONG-PASSWORD') || errMessage.contains('WRONG_PASSWORD')) {
           emit(AuthError('كلمة المرور غلط'));
-        } else if (e.code == 'invalid-credential') {
+        } else if (errCode == 'invalid-credential' || errMessage.contains('INVALID-CREDENTIAL') || errMessage.contains('INVALID_LOGIN_CREDENTIALS')) {
           emit(AuthError('البريد أو كلمة المرور غلط'));
+        } else if (errCode.contains('request') || errMessage.contains('REQUEST') || errMessage.contains('BLOCKED')) {
+          emit(AuthError('خطأ في الاتصال: يرجى التحقق من قيود الـ API Key أو إضافة مانع الإعلانات.'));
         } else {
-          emit(AuthError(e.message ?? 'حدث خطأ'));
+          emit(AuthError('البريد أو كلمة المرور غلط'));
         }
       }
+    } on FirebaseException catch (e) {
+      if (!isClosed) emit(AuthError('خطأ في قاعدة البيانات: ${e.code}'));
     } catch (e) {
-      if (!isClosed) emit(AuthError(e.toString()));
+      if (!isClosed) emit(AuthError('خطأ غير متوقع: ${e.toString()}'));
     }
   }
 
-  void register(String email, String password, String name) async {
+  Future<void> register(String email, String password, String name) async {
     emit(AuthLoading());
     try {
       final normalizedEmail = email.trim().toLowerCase();
@@ -67,9 +76,6 @@ class AuthCubit extends Cubit<AuthState> {
         password: password,
       );
 
-      // نستخدم set(merge:true) هنا كمان بدل set() العادي، عشان لو
-      // حصل أي محاولة تسجيل تانية (نادر لكن ممكن) متبقاش بتمسح بيانات
-      // كتبت قبل كده على نفس الـ uid.
       await _firestore
           .collection('users')
           .doc(credential.user!.uid)
@@ -77,19 +83,23 @@ class AuthCubit extends Cubit<AuthState> {
         'name': name,
         'email': normalizedEmail,
         'role': '',
-        'profileCompleted': false, // ← العلم الأساسي لحل مشكلة نص التسجيل
+        'profileCompleted': false,
         'createdAt': Timestamp.now(),
       }, SetOptions(merge: true));
 
       if (!isClosed) emit(AuthSuccess(''));
     } on FirebaseAuthException catch (e) {
+      debugPrint('FirebaseAuthException during register: code=${e.code}, message=${e.message}');
+      final errMessage = (e.message ?? '').toUpperCase();
+      final errCode = e.code.toLowerCase();
+
       if (!isClosed) {
-        if (e.code == 'weak-password') {
+        if (errCode == 'weak-password' || errMessage.contains('WEAK-PASSWORD') || errMessage.contains('WEAK_PASSWORD')) {
           emit(AuthError('كلمة المرور ضعيفة'));
-        } else if (e.code == 'email-already-in-use') {
+        } else if (errCode == 'email-already-in-use' || errMessage.contains('EMAIL-ALREADY-IN-USE') || errMessage.contains('EMAIL_ALREADY_IN_USE')) {
           emit(AuthError('البريد الإلكتروني مستخدم بالفعل'));
         } else {
-          emit(AuthError(e.message ?? 'حدث خطأ'));
+          emit(AuthError(e.message ?? 'حدث خطأ أثناء التسجيل'));
         }
       }
     } catch (e) {
@@ -108,10 +118,6 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      // set(merge:true) بدل update(): لو حصل كراش قبل ما وثيقة المستخدم
-      // تتعمل أصلاً في register()، update() كانت هترمي Error هنا.
-      // set(merge:true) بيشتغل في الحالتين (الوثيقة موجودة أو لأ) من غير
-      // ما يمسح أي حقل تاني موجود بالفعل.
       await _firestore
           .collection('users')
           .doc(uid)
@@ -122,7 +128,7 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  void saveProfile({
+  Future<void> saveProfile({
     required String role,
     String? specialization,
     String? licenseNumber,
@@ -140,29 +146,24 @@ class AuthCubit extends Cubit<AuthState> {
           'specialization': specialization,
           'licenseNumber': licenseNumber,
           'isVerified': false,
-          'profileCompleted': true, // ← البروفايل خلص فعليًا هنا
-          'listedInDoctorSearch': true, // عيادة مستقلة تظهر في البحث
+          'profileCompleted': true,
+          'listedInDoctorSearch': true,
         };
       } else {
         data = {
           'role': 'patient',
           'username': username,
           'birthDate': Timestamp.fromDate(birthDate!),
-          'profileCompleted': true, // ← البروفايل خلص فعليًا هنا
+          'profileCompleted': true,
         };
       }
 
-      // set(merge:true) بدل update(): نفس سبب saveRole بالظبط —
-      // بيحمينا لو الكراش حصل قبل كده وحتى وثيقة الـ role الأساسية
-      // معملتش set نهائي.
       await _firestore
           .collection('users')
           .doc(uid)
           .set(data, SetOptions(merge: true));
 
-      // ← جيب البيانات وحدث currentUser
       await getCurrentUser();
-
       if (!isClosed) emit(ProfileSaved(role));
     } catch (e) {
       if (!isClosed) emit(AuthError(e.toString()));
@@ -175,8 +176,6 @@ class AuthCubit extends Cubit<AuthState> {
       final doc = await _firestore.collection('users').doc(uid).get();
       final data = doc.data()!;
 
-      // إصلاح ذاتي: حساب قديم عنده بيانات كاملة فعليًا بس علم
-      // profileCompleted متسجلش وقتها لإنه اتسجل قبل إضافة الحقل ده
       final alreadyComplete = data['profileCompleted'] == true ||
           (data['role'] == 'doctor' &&
               (data['specialization']?.toString().isNotEmpty ?? false) &&
@@ -197,12 +196,11 @@ class AuthCubit extends Cubit<AuthState> {
       if (!isClosed) emit(AuthError(e.toString()));
     }
   }
-  Future<void> uploadProfilePhoto(File imageFile) async {
+
+  Future<void> uploadProfilePhoto(dynamic imageFile) async {
     try {
       if (!isClosed) emit(AuthLoading());
       final uid = _auth.currentUser!.uid;
-
-      // ← رفع على Cloudinary بدل Firebase Storage
       final url = await CloudinaryService.uploadImage(imageFile);
 
       if (url == null) {
@@ -239,18 +237,15 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-
   Future<void> updateSummary(String summary) async {
     try {
       final uid = _auth.currentUser!.uid;
-
       await _firestore
           .collection('users')
           .doc(uid)
           .update({'summary': summary});
 
       currentUser = currentUser?.copyWith(summary: summary);
-
       if (!isClosed) emit(AuthSuccess(currentUser!.role));
     } catch (e) {
       if (!isClosed) emit(AuthError(e.toString()));
@@ -278,5 +273,4 @@ class AuthCubit extends Cubit<AuthState> {
       if (!isClosed) emit(AuthError(e.toString()));
     }
   }
-
 }

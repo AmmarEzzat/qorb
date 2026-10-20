@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_card.dart';
@@ -27,6 +28,10 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'SearchPatientScreen',
+      screenClass: 'SearchPatientScreen',
+    );
     _loadRecentSearches();
   }
 
@@ -127,6 +132,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                     ),
                     child: TextField(
                       controller: searchController,
+                      keyboardType: TextInputType.text,
                       onChanged: (value) {
                         setState(() {});
                         context.read<SearchCubit>().searchPatient(value);

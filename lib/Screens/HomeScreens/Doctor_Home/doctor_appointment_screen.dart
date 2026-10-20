@@ -1,5 +1,7 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/appointments/widgets/pre_exam_summary_card.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/utils/Colors.dart';
@@ -29,6 +31,10 @@ class _DoctorAppointmentsScreenState
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'DoctorAppointmentsScreen',
+      screenClass: 'DoctorAppointmentsScreen',
+    );
     _tabController = TabController(length: 4, vsync: this);
   }
 
@@ -249,50 +255,69 @@ class _DoctorAppointmentsScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: AppSizes.avatarMD / 2,
-                    backgroundColor: Colors.grey.shade200,
-                    backgroundImage: apt.patientPhotoUrl != null
-                        ? NetworkImage(apt.patientPhotoUrl!)
-                        : null,
-                    child: apt.patientPhotoUrl == null
-                        ? Icon(Icons.person,
-                        color: Colors.grey, size: AppSizes.iconMD)
-                        : null,
-                  ),
-                  AppSpacing.wMD,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(apt.patientName,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: AppSizes.lg,
-                          )),
-                      Text("${apt.date} - ${apt.time}",
-                          style: TextStyle(
-                              color: Colors.grey, fontSize: AppSizes.sm)),
-                      if (apt.patientPhone.isNotEmpty)
-                        Row(
-                          children: [
-                            Icon(Icons.phone_outlined,
-                                size: AppSizes.xs,
-                                color: AppColors.blueColor),
-                            AppSpacing.wXS,
-                            Text(apt.patientPhone,
-                                style: TextStyle(
-                                  color: AppColors.blueColor,
-                                  fontSize: AppSizes.sm,
-                                  fontWeight: FontWeight.bold,
-                                )),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: AppSizes.avatarMD / 2,
+                      backgroundColor: Colors.grey.shade200,
+                      backgroundImage: apt.patientPhotoUrl != null
+                          ? NetworkImage(apt.patientPhotoUrl!)
+                          : null,
+                      child: apt.patientPhotoUrl == null
+                          ? Icon(Icons.person,
+                          color: Colors.grey, size: AppSizes.iconMD)
+                          : null,
+                    ),
+                    AppSpacing.wMD,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            apt.patientName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: AppSizes.lg,
+                            ),
+                          ),
+                          Text(
+                            "${apt.date} - ${apt.time}",
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontSize: AppSizes.sm,
+                            ),
+                          ),
+                          if (apt.patientPhone.isNotEmpty)
+                            Row(
+                              children: [
+                                Icon(Icons.phone_outlined,
+                                    size: AppSizes.xs,
+                                    color: AppColors.blueColor),
+                                AppSpacing.wXS,
+                                Flexible(
+                                  child: Text(
+                                    apt.patientPhone,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.blueColor,
+                                      fontSize: AppSizes.sm,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              AppSpacing.wSM,
               Container(
                 padding: EdgeInsets.symmetric(
                     horizontal: AppSizes.spaceSM, vertical: AppSizes.spaceXS),
@@ -328,6 +353,51 @@ class _DoctorAppointmentsScreenState
                             color: Colors.grey, fontSize: AppSizes.sm)),
                   ),
                 ],
+              ),
+            ),
+          ],
+
+          // Pre-examination summary for Doctor
+          if (apt.preExamSummary != null) ...[
+            AppSpacing.hSM,
+            InkWell(
+              onTap: () {
+                PreExamSummaryCard.showSummaryDialog(
+                  context,
+                  summary: apt.preExamSummary!,
+                  patientName: apt.patientName,
+                );
+              },
+              borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+              child: Container(
+                padding: EdgeInsets.all(AppSizes.spaceSM),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                  border: Border.all(color: AppColors.blueColor.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.assignment_outlined,
+                        color: AppColors.blueColor, size: AppSizes.iconSM),
+                    AppSpacing.wSM,
+                    Expanded(
+                      child: Text(
+                        "ملخص قبل الكشف: ${apt.preExamSummary!.symptoms.join(', ')} (${apt.preExamSummary!.severity})",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.blueColor,
+                          fontWeight: FontWeight.bold,
+
+                          fontSize: AppSizes.sm,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward_ios,
+                        color: AppColors.blueColor, size: 14),
+                  ],
+                ),
               ),
             ),
           ],

@@ -3,6 +3,7 @@
 // خطوة 1: كل المؤسسات الطبية المتاحة على شافي.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/organization/browse_branches_screen.dart';
 import 'package:shafy/utils/app_Styles.dart';
@@ -10,9 +11,23 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 
-class BrowseOrganizationsScreen extends StatelessWidget {
+class BrowseOrganizationsScreen extends StatefulWidget {
   static const String route = "BrowseOrganizationsScreen";
   const BrowseOrganizationsScreen({super.key});
+
+  @override
+  State<BrowseOrganizationsScreen> createState() => _BrowseOrganizationsScreenState();
+}
+
+class _BrowseOrganizationsScreenState extends State<BrowseOrganizationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'BrowseOrganizationsScreen',
+      screenClass: 'BrowseOrganizationsScreen',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

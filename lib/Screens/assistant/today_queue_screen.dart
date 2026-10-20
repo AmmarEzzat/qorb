@@ -1,12 +1,20 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/features/view_model/auth_cubit.dart';
+import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
+import 'package:shafy/utils/drug_database_helper.dart';
+import 'package:shafy/utils/prescription_print_helper.dart';
+import 'package:shafy/widget/custom_elevated_button.dart';
+import 'package:shafy/widget/custom_text_field.dart';
+import 'package:shafy/widget/generic_search_field.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_Styles.dart';
-import '../../utils/dialog_utils.dart';
 
 class TodayQueueScreen extends StatefulWidget {
   static const String route = "TodayQueueScreen";
@@ -18,6 +26,15 @@ class TodayQueueScreen extends StatefulWidget {
 }
 
 class _TodayQueueScreenState extends State<TodayQueueScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'TodayQueueScreen',
+      screenClass: 'TodayQueueScreen',
+    );
+  }
+
   late String doctorId;
   bool _initialized = false;
 
@@ -52,6 +69,7 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
           children: [
             TextField(
               controller: nameController,
+              keyboardType: TextInputType.name,
               textAlign: TextAlign.right,
               decoration: InputDecoration(
                 labelText: "اسم المريض",
@@ -342,15 +360,23 @@ class _QueueCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(patient.patientName,
+                Text(
+                    patient.patientName,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: AppSizes.md,
-                    )),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                ),
                 if (patient.patientPhone.isNotEmpty)
-                  Text(patient.patientPhone,
+                  Text(
+                      patient.patientPhone,
                       style: TextStyle(
-                          color: Colors.grey, fontSize: AppSizes.sm)),
+                          color: Colors.grey, fontSize: AppSizes.sm),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                  ),
                 Row(
                   children: [
                     Icon(patient.statusIcon,
@@ -384,11 +410,62 @@ class _QueueCard extends StatelessWidget {
               ],
             ),
           ),
-          _buildActionButton(context),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 90),
+            child: Wrap(
+              spacing: 0,
+              runSpacing: 0,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                // Prescription Button for Manual Patients (Doctor only)
+                if (patient.isManual)
+                  Builder(
+                    builder: (ctx) {
+                      final authCubit = context.read<AuthCubit>();
+                      final user = authCubit.currentUser;
+                      if (user?.role == 'doctor') {
+                        return IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(4),
+                          constraints: const BoxConstraints(),
+                          tooltip: 'كتابة وطباعة روشتة',
+                          icon: const Icon(Icons.medical_services_outlined, color: AppColors.greenColor, size: 20),
+                          onPressed: () {
+                            Future.delayed(const Duration(milliseconds: 150), () {
+                              if (context.mounted) {
+                                showModalBottomSheet(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.grey.shade100,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.radiusXL)),
+                                  ),
+                                  builder: (_) => _QueuePrescriptionBottomSheet(
+                                    patientName: patient.patientName,
+                                    doctorId: doctorId,
+                                    doctorName: user?.name ?? '',
+                                    doctorSpecialization: user?.specialization ?? '',
+                                  ),
+                                );
+                              }
+                            });
+                          },
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                _buildActionButton(context),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
+
+
 
   Widget _buildActionButton(BuildContext context) {
     if (patient.status == 'done' ||
@@ -449,6 +526,585 @@ class _QueueCard extends StatelessWidget {
         }
         return items;
       },
+    );
+  }
+}
+
+class _QueuePrescriptionBottomSheet extends StatefulWidget {
+  final String patientName;
+  final String doctorId;
+  final String doctorName;
+  final String doctorSpecialization;
+
+  const _QueuePrescriptionBottomSheet({
+    required this.patientName,
+    required this.doctorId,
+    required this.doctorName,
+    required this.doctorSpecialization,
+  });
+
+  @override
+  State<_QueuePrescriptionBottomSheet> createState() => _QueuePrescriptionBottomSheetState();
+}
+
+class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomSheet> {
+  late final TextEditingController patientNameController;
+  final diagnosisController = TextEditingController();
+  final notesController = TextEditingController();
+  final _followUpController = TextEditingController();
+  bool _hasFollowUp = false;
+  int _followUpDays = 7;
+
+  bool _hasWoundCare = false;
+  int _woundChangeDays = 1;
+  final _woundCareInstructionsController = TextEditingController();
+
+  final List<TextEditingController> _testControllers = [];
+  final List<TextEditingController> _scanControllers = [];
+
+  final List<Map<String, TextEditingController>> medicines = [
+    {
+      'name': TextEditingController(),
+      'dose': TextEditingController(),
+      'timing': TextEditingController(),
+      'duration': TextEditingController(),
+      'instructions': TextEditingController(),
+    }
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    patientNameController = TextEditingController(text: widget.patientName);
+  }
+
+  @override
+  void dispose() {
+    patientNameController.dispose();
+    diagnosisController.dispose();
+    notesController.dispose();
+    _followUpController.dispose();
+    _woundCareInstructionsController.dispose();
+    for (var m in medicines) {
+      m.values.forEach((c) => c.dispose());
+    }
+    for (var c in _testControllers) {
+      c.dispose();
+    }
+    for (var c in _scanControllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void addMedicine() {
+    setState(() {
+      medicines.add({
+        'name': TextEditingController(),
+        'dose': TextEditingController(),
+        'timing': TextEditingController(),
+        'duration': TextEditingController(),
+        'instructions': TextEditingController(),
+      });
+    });
+  }
+
+  void removeMedicine(int index) {
+    setState(() => medicines.removeAt(index));
+  }
+
+  Widget _sectionTitle(String title, IconData icon, Color color, VoidCallback onAdd) {
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: AppSizes.iconSM),
+              AppSpacing.wSM,
+              Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: onAdd,
+          icon: Icon(Icons.add_circle_outline, color: AppColors.greenColor),
+        ),
+      ],
+    );
+  }
+
+  Widget _dynamicSearchField(
+    TextEditingController controller, 
+    String hint, 
+    IconData icon,
+    Future<List<Map<String, dynamic>>> Function(String) searchFn,
+    VoidCallback onRemove
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: GenericSearchField(
+              controller: controller,
+              labelText: hint,
+              hintText: hint,
+              prefixIcon: icon,
+              searchCallback: searchFn,
+              onItemSelected: (item) {
+                controller.text = item['name'] ?? item['name_en'] ?? '';
+              },
+              itemBuilder: (item) => ListTile(
+                dense: true,
+                title: Text(item['name'] ?? item['name_en'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: item['category'] != null ? Text(item['category'], style: const TextStyle(fontSize: 11)) : null,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            icon: Icon(Icons.remove_circle_outline, color: Colors.red.shade300),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyPlaceholder(String text) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Center(
+        child: Text(text, style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
+      ),
+    );
+  }
+
+  Widget _dayChip(String label, int days) {
+    final selected = _followUpDays == days;
+    return GestureDetector(
+      onTap: () => setState(() => _followUpDays = days),
+      child: Container(
+        margin: EdgeInsets.only(right: AppSizes.spaceXS),
+        padding: EdgeInsets.symmetric(
+            horizontal: AppSizes.spaceMD,
+            vertical: AppSizes.spaceXS),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.blueColor : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(AppSizes.radiusXXL),
+          border: Border.all(
+              color: selected
+                  ? AppColors.blueColor : Colors.grey.shade300),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.grey,
+              fontSize: AppSizes.sm,
+              fontWeight: selected
+                  ? FontWeight.bold : FontWeight.normal,
+            )),
+      ),
+    );
+  }
+
+  Widget _woundDayChip(String label, int days) {
+    final selected = _woundChangeDays == days;
+    return GestureDetector(
+      onTap: () => setState(() => _woundChangeDays = days),
+      child: Container(
+        margin: EdgeInsets.only(right: AppSizes.spaceXS),
+        padding: EdgeInsets.symmetric(
+            horizontal: AppSizes.spaceMD,
+            vertical: AppSizes.spaceXS),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.greenColor : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(AppSizes.radiusXXL),
+          border: Border.all(
+              color: selected
+                  ? AppColors.greenColor : Colors.grey.shade300),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.grey,
+              fontSize: AppSizes.sm,
+              fontWeight: selected
+                  ? FontWeight.bold : FontWeight.normal,
+            )),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.9,
+      maxChildSize: 0.95,
+      minChildSize: 0.5,
+      expand: false,
+      builder: (_, controller) => Column(
+        children: [
+          Center(
+            child: Container(
+              margin: EdgeInsets.only(top: AppSizes.spaceMD, bottom: AppSizes.spaceSM),
+              width: 40, height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSizes.spaceLG),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text("كتابة وطباعة روشتة", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Divider(),
+          Expanded(
+            child: ListView(
+              controller: controller,
+              padding: EdgeInsets.fromLTRB(
+                AppSizes.spaceLG,
+                AppSizes.spaceLG,
+                AppSizes.spaceLG,
+                AppSizes.spaceLG + MediaQuery.of(context).viewInsets.bottom,
+              ),
+              children: [
+                CustomTextField(
+                  controller: patientNameController,
+                  labelText: "اسم المريض",
+                  hintText: "اسم المريض...",
+                  prefixIcon: Icon(Icons.person_outline, color: AppColors.greyColor),
+                  labelStyle: TextStyle(color: AppColors.greyColor),
+                ),
+                AppSpacing.hMD,
+                CustomTextField(
+                  controller: diagnosisController,
+                  labelText: "التشخيص (Diagnosis)",
+                  hintText: "أدخل التشخيص...",
+                  maxLines: 3,
+                  prefixIcon: Icon(Icons.description_outlined, color: AppColors.greyColor),
+                  labelStyle: TextStyle(color: AppColors.greyColor),
+                ),
+                AppSpacing.hMD,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text("الأدوية (Medications)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+                    ),
+                    Flexible(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenColor),
+                        onPressed: addMedicine,
+                        icon: Icon(Icons.add, color: Colors.white, size: AppSizes.iconSM),
+                        label: Text("إضافة دواء", style: TextStyle(color: Colors.white, fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                ),
+                AppSpacing.hSM,
+                ...medicines.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final med = entry.value;
+                  return Container(
+                    margin: EdgeInsets.only(bottom: 12),
+                    padding: EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text("دواء ${index + 1}", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                            if (medicines.length > 1)
+                              InkWell(
+                                onTap: () => removeMedicine(index),
+                                child: Icon(Icons.delete_outline, color: Colors.red, size: AppSizes.iconMD),
+                              ),
+                          ],
+                        ),
+                        AppSpacing.hSM,
+                        GenericSearchField(
+                          controller: med['name']!,
+                          labelText: "اسم الدواء",
+                          hintText: "e.g., Paracetamol",
+                          prefixIcon: Icons.medication_outlined,
+                          searchCallback: DrugDatabaseHelper.searchDrugs,
+                          onItemSelected: (drug) {
+                            setState(() {
+                              med['name']!.text = drug['name_en'];
+                            });
+                          },
+                          itemBuilder: (drug) => ListTile(
+                            dense: true,
+                            title: Text(drug['name_en'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text("${drug['scientific_name']} | ${drug['manufacturer']}", 
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                        AppSpacing.hSM,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: CustomTextField(
+                                controller: med['dose'],
+                                hintText: "500mg",
+                                labelText: "الجرعة",
+                                labelStyle: TextStyle(color: AppColors.greyColor),
+                              ),
+                            ),
+                            AppSpacing.wSM,
+                            Expanded(
+                              child: CustomTextField(
+                                controller: med['timing'],
+                                hintText: "3 مرات",
+                                labelText: "عدد المرات",
+                                labelStyle: TextStyle(color: AppColors.greyColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                        AppSpacing.hSM,
+                        CustomTextField(
+                          controller: med['duration'],
+                          hintText: "7 أيام",
+                          labelText: "المدة",
+                          labelStyle: TextStyle(color: AppColors.greyColor),
+                        ),
+                        AppSpacing.hSM,
+                        CustomTextField(
+                          controller: med['instructions'],
+                          hintText: "بعد الأكل / قبل الأكل",
+                          labelText: "تعليمات الدواء",
+                          labelStyle: TextStyle(color: AppColors.greyColor),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                AppSpacing.hMD,
+
+                // Required Tests
+                _sectionTitle("Required Tests / تحاليل مطلوبة", Icons.biotech_outlined, AppColors.blueColor, () {
+                  setState(() => _testControllers.add(TextEditingController()));
+                }),
+                AppSpacing.hSM,
+                ...List.generate(_testControllers.length, (index) => _dynamicSearchField(
+                    _testControllers[index], 
+                    "اسم التحليل (مثال: CBC)", 
+                    Icons.biotech_outlined,
+                    DrugDatabaseHelper.searchLabs,
+                    () {
+                      setState(() => _testControllers.removeAt(index));
+                    })),
+                if (_testControllers.isEmpty) _emptyPlaceholder("لا يوجد تحاليل مطلوبة"),
+                AppSpacing.hLG,
+
+                // Required Scans
+                _sectionTitle("Required Scans / أشعة مطلوبة", Icons.image_search_outlined, AppColors.blueColor, () {
+                  setState(() => _scanControllers.add(TextEditingController()));
+                }),
+                AppSpacing.hSM,
+                ...List.generate(_scanControllers.length, (index) => _dynamicSearchField(
+                    _scanControllers[index], 
+                    "اسم الأشعة (مثال: أشعة مقطعية على العظام)",
+                    Icons.image_search_outlined,
+                    DrugDatabaseHelper.searchRadiology,
+                    () {
+                      setState(() => _scanControllers.removeAt(index));
+                    })),
+                if (_scanControllers.isEmpty) _emptyPlaceholder("لا يوجد أشعة مطلوبة"),
+                AppSpacing.hLG,
+
+                // Wound Care
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.healing_outlined, color: AppColors.greenColor, size: AppSizes.iconSM),
+                              AppSpacing.wSM,
+                              Text("Wound Care / العناية بالجرح", style: TextStyle(fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                          Switch(
+                            value: _hasWoundCare,
+                            activeColor: AppColors.greenColor,
+                            onChanged: (v) => setState(() => _hasWoundCare = v),
+                          ),
+                        ],
+                      ),
+                      if (_hasWoundCare) ...[
+                        AppSpacing.hMD,
+                        Text("تغيير الضمادة كل:", style: TextStyle(fontSize: 13, color: Colors.grey)),
+                        AppSpacing.hSM,
+                        Row(
+                          children: [
+                            _woundDayChip("يومياً", 1),
+                            _woundDayChip("يومين", 2),
+                            _woundDayChip("3 أيام", 3),
+                            _woundDayChip("أسبوع", 7),
+                          ],
+                        ),
+                        AppSpacing.hMD,
+                        CustomTextField(
+                          controller: _woundCareInstructionsController,
+                          hintText: "تعليمات العناية بالجرح...",
+                          labelText: "التعليمات",
+                          maxLines: 2,
+                          labelStyle: TextStyle(color: AppColors.greyColor),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                AppSpacing.hLG,
+
+                // Follow-up
+                Container(
+                  padding: EdgeInsets.all(AppSizes.spaceLG),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text("موعد المراجعة", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          Switch(
+                            value: _hasFollowUp,
+                            activeColor: AppColors.blueColor,
+                            onChanged: (v) => setState(() => _hasFollowUp = v),
+                          ),
+                        ],
+                      ),
+                      if (_hasFollowUp) ...[
+                        AppSpacing.hMD,
+                        Text("راجعني بعد:", style: TextStyle(fontSize: 13, color: Colors.grey)),
+                        AppSpacing.hSM,
+                        Row(
+                          children: [
+                            _dayChip("3 أيام", 3),
+                            _dayChip("أسبوع", 7),
+                            _dayChip("أسبوعين", 14),
+                            _dayChip("شهر", 30),
+                          ],
+                        ),
+                        AppSpacing.hSM,
+                        TextField(
+                          controller: _followUpController,
+                          keyboardType: TextInputType.text,
+                          decoration: InputDecoration(
+                            hintText: "ملاحظات للمراجعة...",
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                AppSpacing.hLG,
+
+                CustomTextField(
+                  controller: notesController,
+                  labelText: "ملاحظات الطبيب",
+                  hintText: "ملاحظات إضافية...",
+                  maxLines: 2,
+                  keyboardType: TextInputType.multiline,
+                  labelStyle: TextStyle(color: AppColors.greyColor),
+                ),
+                AppSpacing.hLG,
+                CustomElevatedButton(
+                  text: "🖨️ طباعة الروشتة",
+                  backgroundColor: AppColors.blueColor,
+                  onbuttonClicked: () {
+                    if (patientNameController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("من فضلك ادخل اسم المريض"), backgroundColor: Colors.red),
+                      );
+                      return;
+                    }
+                    if (diagnosisController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("من فضلك ادخل التشخيص"), backgroundColor: Colors.red),
+                      );
+                      return;
+                    }
+
+                    final medicinesList = medicines.map((m) => {
+                      'name': m['name']!.text,
+                      'dose': m['dose']!.text,
+                      'timing': m['timing']!.text,
+                      'duration': m['duration']!.text,
+                      'instructions': m['instructions']!.text,
+                    }).toList();
+
+                    final tests = _testControllers.map((c) => c.text).where((t) => t.isNotEmpty).toList();
+                    final scans = _scanControllers.map((c) => c.text).where((s) => s.isNotEmpty).toList();
+
+                    final tempRecord = RecordModel(
+                      id: DateTime.now().millisecondsSinceEpoch.toString(),
+                      patientId: 'queue_patient',
+                      patientName: patientNameController.text.trim(),
+                      doctorId: widget.doctorId,
+                      doctorName: widget.doctorName,
+                      doctorSpecialization: widget.doctorSpecialization,
+                      diagnosis: diagnosisController.text,
+                      notes: notesController.text,
+                      status: 'accepted',
+                      date: DateTime.now(),
+                      medicines: medicinesList,
+                      requiredTests: tests,
+                      requiredScans: scans,
+                      hasWoundCare: _hasWoundCare,
+                      woundChangeDays: _woundChangeDays,
+                      woundCareInstructions: _woundCareInstructionsController.text,
+                      hasFollowUp: _hasFollowUp,
+                      followUpDays: _followUpDays,
+                      followUpNotes: _followUpController.text,
+                    );
+
+                    Navigator.pop(context);
+                    PrescriptionPrintHelper.printPrescription(context, tempRecord);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

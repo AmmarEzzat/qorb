@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shafy/l10n/app_localizations.dart';
@@ -5,10 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/login/login_screen.dart';
 import '../../utils/Colors.dart';
 import '../../utils/app_sizes.dart';
-import '../../utils/app_text_styles.dart';
-import '../../utils/app_spacing.dart';
 import '../../utils/locale_provider.dart';
-import '../../widget/language_toggle.dart';
 
 class OnboardingScreen extends StatefulWidget {
   static const String route = "OnboardingScreen";
@@ -22,26 +20,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  List<_OnboardingData> _getPages(AppLocalizations l10n) => [
-    _OnboardingData(
-      icon: Icons.medical_services_outlined,
-      color: AppColors.blueColor,
-      title: l10n.onboarding1Title,
-      description: l10n.onboarding1Desc,
-    ),
-    _OnboardingData(
-      icon: Icons.description_outlined,
-      color: AppColors.greenColor,
-      title: l10n.onboarding2Title,
-      description: l10n.onboarding2Desc,
-    ),
-    _OnboardingData(
-      icon: Icons.people_outline,
-      color: Colors.purple,
-      title: l10n.onboarding3Title,
-      description: l10n.onboarding3Desc,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'OnboardingScreen',
+      screenClass: 'OnboardingScreen',
+    );
+  }
 
   @override
   void dispose() {
@@ -54,176 +40,410 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     await prefs.setBool('onboarding_done', true);
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(
-          context, LoginScreen.route, (r) => false);
+        context,
+        LoginScreen.route,
+        (r) => false,
+      );
     }
   }
+
+  List<_OnboardingSlideData> _getPages(AppLocalizations l10n) => [
+        _OnboardingSlideData(
+          title: l10n.onboarding1Title,
+          description: l10n.onboarding1Desc,
+          accentColor: AppColors.blueColor,
+          tags: [
+            l10n.onboarding1Tag1,
+            l10n.onboarding1Tag2,
+            l10n.onboarding1Tag3,
+          ],
+        ),
+        _OnboardingSlideData(
+          title: l10n.onboarding2Title,
+          description: l10n.onboarding2Desc,
+          accentColor: const Color(0xFF10B981), // Emerald Green
+          tags: [
+            l10n.onboarding2Tag1,
+            l10n.onboarding2Tag2,
+            l10n.onboarding2Tag3,
+          ],
+        ),
+        _OnboardingSlideData(
+          title: l10n.onboarding3Title,
+          description: l10n.onboarding3Desc,
+          accentColor: const Color(0xFF8B5CF6), // Royal Purple
+          tags: [
+            l10n.onboarding3Tag1,
+            l10n.onboarding3Tag2,
+            l10n.onboarding3Tag3,
+          ],
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final pages = _getPages(l10n);
-    final isAr = context.watch<LocaleProvider>().isArabic;
+    final slides = _getPages(l10n);
+    final isArabic = context.watch<LocaleProvider>().isArabic;
+    final activeSlide = slides[_currentPage];
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF4F6FB),
       body: SafeArea(
         child: Column(
           children: [
-            // ━━━ Top Bar ━━━
+            // ━━━ Top Header Bar ━━━
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: AppSizes.spaceLG,
-                vertical: AppSizes.spaceMD,
+                vertical: AppSizes.spaceSM,
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // ← Language Toggle
-                  _LanguageToggleButton(),
+                  // ← Language Toggle Pill
+                  const _LanguageToggleButton(),
 
-                  // ← Skip Button
+                  // ← Skip Text Button
                   TextButton(
                     onPressed: _finishOnboarding,
-                    child: Text(
-                        l10n.skip,
-                        style: TextStyle(
-                          color: Colors.grey,
-                          fontSize: AppSizes.md,
-                        )),
-                  ),
-                ],
-              ),
-            ),
-
-            // ━━━ Pages ━━━
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: (i) =>
-                    setState(() => _currentPage = i),
-                itemCount: pages.length,
-                itemBuilder: (_, i) =>
-                    _buildPage(pages[i]),
-              ),
-            ),
-
-            // ━━━ Bottom ━━━
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSizes.spaceXX,
-                0,
-                AppSizes.spaceXX,
-                AppSizes.spaceXX,
-              ),
-              child: Column(
-                children: [
-                  // Dots
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(pages.length, (i) =>
-                        AnimatedContainer(
-                          duration: Duration(milliseconds: 300),
-                          margin: EdgeInsets.symmetric(
-                              horizontal: AppSizes.spaceXS),
-                          width: _currentPage == i
-                              ? AppSizes.spaceXX : AppSizes.spaceSM,
-                          height: AppSizes.spaceSM,
-                          decoration: BoxDecoration(
-                            color: _currentPage == i
-                                ? pages[_currentPage].color
-                                : Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(
-                                AppSizes.spaceXS),
-                          ),
-                        )),
-                  ),
-
-                  AppSpacing.hXX,
-
-                  // Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: AppSizes.btnLG,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                        pages[_currentPage].color,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                                AppSizes.radiusLG)),
-                        elevation: 0,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.grey.shade700,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSizes.spaceMD,
+                        vertical: AppSizes.spaceXS,
                       ),
-                      onPressed: () {
-                        if (_currentPage < pages.length - 1) {
-                          _pageController.nextPage(
-                            duration: Duration(
-                                milliseconds: 400),
-                            curve: Curves.easeInOut,
-                          );
-                        } else {
-                          _finishOnboarding();
-                        }
-                      },
-                      child: Text(
-                          _currentPage < pages.length - 1
-                              ? l10n.next
-                              : l10n.startNow,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppSizes.lg,
-                            fontWeight: FontWeight.bold,
-                          )),
+                    ),
+                    child: Text(
+                      l10n.skip,
+                      style: TextStyle(
+                        fontSize: AppSizes.md,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade600,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
+
+            // ━━━ Center Framed Card Container ━━━
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSizes.spaceLG,
+                  AppSizes.spaceXS,
+                  AppSizes.spaceLG,
+                  AppSizes.spaceMD,
+                ),
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(
+                        color: const Color(0xFFE2E8F0),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: activeSlide.accentColor.withValues(alpha: 0.08),
+                          blurRadius: 30,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 10),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 15,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(32),
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(height: 16),
+
+                          // ━━━ App Branding Header Inside Card ━━━
+                          _buildBrandHeader(l10n, activeSlide),
+
+                          const SizedBox(height: 16),
+
+                          // ━━━ Slide Content Carousel ━━━
+                          SizedBox(
+                            height: 280,
+                            child: PageView.builder(
+                              controller: _pageController,
+                              onPageChanged: (i) =>
+                                  setState(() => _currentPage = i),
+                              itemCount: slides.length,
+                              itemBuilder: (_, index) {
+                                final slide = slides[index];
+                                return _buildSlideContent(slide);
+                              },
+                            ),
+                          ),
+
+                          const SizedBox(height: 12),
+
+                          // ━━━ Dot Indicator ━━━
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(
+                              slides.length,
+                              (i) => AnimatedContainer(
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                                margin: const EdgeInsets.symmetric(
+                                    horizontal: 4),
+                                width: _currentPage == i ? 28 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _currentPage == i
+                                      ? activeSlide.accentColor
+                                      : Colors.grey.shade300,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          // ━━━ Action Buttons Area ━━━
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24),
+                            child: Column(
+                              children: [
+                                // Primary Button ("التالي" / "ابدأ الآن")
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: activeSlide.accentColor,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      if (_currentPage < slides.length - 1) {
+                                        _pageController.nextPage(
+                                          duration: const Duration(
+                                              milliseconds: 400),
+                                          curve: Curves.easeInOut,
+                                        );
+                                      } else {
+                                        _finishOnboarding();
+                                      }
+                                    },
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          _currentPage < slides.length - 1
+                                              ? l10n.next
+                                              : l10n.startNow,
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          isArabic
+                                              ? Icons.arrow_back_rounded
+                                              : Icons.arrow_forward_rounded,
+                                          size: 20,
+                                          color: Colors.white,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 8),
+
+                                // Secondary Link (Sign In)
+                                TextButton(
+                                  onPressed: _finishOnboarding,
+                                  child: Text(
+                                    l10n.login,
+                                    style: TextStyle(
+                                      color: Colors.grey.shade700,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 12),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            )],
         ),
       ),
     );
   }
 
-  Widget _buildPage(_OnboardingData data) {
+  Widget _buildBrandHeader(AppLocalizations l10n, _OnboardingSlideData activeSlide) {
+    return Column(
+      children: [
+        // App Icon inside elegant framed box
+        Container(
+          width: 80,
+          height: 80,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: activeSlide.accentColor.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: activeSlide.accentColor.withValues(alpha: 0.2),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: activeSlide.accentColor.withValues(alpha: 0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Image.asset(
+            'assets/images/qorb icon.png',
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => Icon(
+              Icons.health_and_safety_rounded,
+              size: 40,
+              color: activeSlide.accentColor,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Brand Name Text
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.appName,
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: AppColors.blackColor,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 6),
+
+        // Tagline Pill Badge
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          decoration: BoxDecoration(
+            color: activeSlide.accentColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: activeSlide.accentColor.withValues(alpha: 0.25),
+              width: 1,
+            ),
+          ),
+          child: Text(
+            l10n.onboardingTagline,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: activeSlide.accentColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSlideContent(_OnboardingSlideData slide) {
     return Padding(
-      padding: EdgeInsets.symmetric(
-          horizontal: AppSizes.spaceXXL),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Icon Circle
-          Container(
-            width: AppSizes.w(55),
-            height: AppSizes.w(55),
-            decoration: BoxDecoration(
-              color: data.color.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              data.icon,
-              size: AppSizes.w(25),
-              color: data.color,
-            ),
-          ),
-
-          AppSpacing.hXXL,
-
+          // Slide Headline
           Text(
-            data.title,
-            style: AppTextStyles.h1.copyWith(
-                color: data.color),
+            slide.title,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1E293B),
+              height: 1.3,
+            ),
             textAlign: TextAlign.center,
           ),
 
-          AppSpacing.hMD,
+          const SizedBox(height: 10),
 
+          // Slide Description
           Text(
-            data.description,
-            style: AppTextStyles.bodyLG.copyWith(
+            slide.description,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w400,
               color: Colors.grey.shade600,
-              height: 1.8,
+              height: 1.6,
             ),
             textAlign: TextAlign.center,
+          ),
+
+          const SizedBox(height: 16),
+
+          // Feature Badges Chips
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: slide.tags.map((tag) {
+              return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: slide.accentColor.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: slide.accentColor.withValues(alpha: 0.15),
+                  ),
+                ),
+                child: Text(
+                  tag,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: slide.accentColor,
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
@@ -231,41 +451,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-// ━━━ Language Toggle Button ━━━
+// ━━━ Language Toggle Button Component ━━━
 class _LanguageToggleButton extends StatelessWidget {
+  const _LanguageToggleButton();
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<LocaleProvider>();
     final isAr = provider.isArabic;
 
-    return GestureDetector(
+    return InkWell(
       onTap: () => provider.toggleLocale(),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSizes.spaceMD,
-          vertical: AppSizes.spaceXS,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: AppColors.blueColor.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(
-              AppSizes.radiusXXL),
-          border: Border.all(
-              color: AppColors.blueColor.withOpacity(0.3)),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-                isAr ? "🇬🇧" : "🇪🇬",
-                style: TextStyle(fontSize: AppSizes.lg)),
-            SizedBox(width: AppSizes.spaceXS),
+              isAr ? "🇬🇧" : "🇪🇬",
+              style: const TextStyle(fontSize: 16),
+            ),
+            const SizedBox(width: 6),
             Text(
-                isAr ? "EN" : "عربي",
-                style: TextStyle(
-                  color: AppColors.blueColor,
-                  fontSize: AppSizes.sm,
-                  fontWeight: FontWeight.bold,
-                )),
+              isAr ? "EN" : "عربي",
+              style: TextStyle(
+                color: AppColors.blueColor,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),
@@ -274,16 +501,16 @@ class _LanguageToggleButton extends StatelessWidget {
 }
 
 // ━━━ Data Model ━━━
-class _OnboardingData {
-  final IconData icon;
-  final Color color;
+class _OnboardingSlideData {
   final String title;
   final String description;
+  final Color accentColor;
+  final List<String> tags;
 
-  _OnboardingData({
-    required this.icon,
-    required this.color,
+  _OnboardingSlideData({
     required this.title,
     required this.description,
+    required this.accentColor,
+    required this.tags,
   });
 }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
@@ -19,6 +20,15 @@ class SharedPrescriptionsScreen extends StatefulWidget {
 
 class _SharedPrescriptionsScreenState
     extends State<SharedPrescriptionsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'SharedPrescriptionsScreen',
+      screenClass: 'SharedPrescriptionsScreen',
+    );
+  }
+
   final String doctorId =
       FirebaseAuth.instance.currentUser!.uid;
   late final Stream<QuerySnapshot> _stream = FirebaseFirestore

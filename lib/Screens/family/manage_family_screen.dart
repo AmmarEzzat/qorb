@@ -1,6 +1,7 @@
 // lib/Screens/family/manage_family_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 
 
@@ -26,6 +27,10 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'ManageFamilyScreen',
+      screenClass: 'ManageFamilyScreen',
+    );
     context.read<FamilyCubit>().getFamilyMembers();
   }
 
@@ -71,6 +76,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
           title: Text("إضافة $title"),
           content: TextField(
             controller: addItemController,
+            keyboardType: TextInputType.text,
             decoration: InputDecoration(
               hintText: "اكتب هنا...",
               border: OutlineInputBorder(
@@ -145,6 +151,7 @@ class _ManageFamilyScreenState extends State<ManageFamilyScreen> {
 
                 TextField(
                   controller: nameController,
+                  keyboardType: TextInputType.name,
                   decoration: InputDecoration(
                     labelText: "الاسم الكامل",
                     prefixIcon: Icon(Icons.person_outline),

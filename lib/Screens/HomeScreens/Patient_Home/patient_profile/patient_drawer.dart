@@ -101,7 +101,7 @@ class _PatientDrawerState extends State<PatientDrawer> {
               Icons.local_hospital_outlined,
               color: AppColors.greenColor,
             ),
-            title: Text(l10n.shafydoctors),
+            title: Text(l10n.qorbdoctors),
             subtitle: Text(
               l10n.browsedoctorsandbookanappointment,
               style: TextStyle(fontSize: AppSizes.xs),

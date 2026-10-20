@@ -5,6 +5,7 @@
 // CompleteProfileScreen الموجودة، دي فعليًا "استكمال بروفايل" لكن
 // لدور المؤسسة بدل دكتور/مريض.
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/organization/organization_home_screen.dart';
@@ -30,6 +31,15 @@ class RegisterOrganizationScreen extends StatefulWidget {
 
 class _RegisterOrganizationScreenState
     extends State<RegisterOrganizationScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'RegisterOrganizationScreen',
+      screenClass: 'RegisterOrganizationScreen',
+    );
+  }
+
   final nameController = TextEditingController();
   bool _isNavigating = false; // ✅ مفتاح أمان لمنع اللودينج المتكرر أثناء الانتقال
 
@@ -105,6 +115,7 @@ class _RegisterOrganizationScreenState
                 CustomTextField(
                   borderColor: AppColors.greyColor,
                   controller: nameController,
+                  keyboardType: TextInputType.name,
                   hintText: "مثال: مستشفى نسائم",
                   labelText: "اسم المؤسسة",
                   prefixIcon: const Icon(Icons.local_hospital_outlined,

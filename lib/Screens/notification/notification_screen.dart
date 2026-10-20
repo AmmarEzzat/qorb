@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/record_state.dart';
@@ -19,6 +20,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'NotificationsScreen',
+      screenClass: 'NotificationsScreen',
+    );
     context.read<RecordsCubit>().getPendingRecords();
   }
 

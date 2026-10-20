@@ -4,6 +4,7 @@
 // تم التحديث لجلب البيانات الحقيقية من بروفايل الدكتور وجدول عمله الموحد.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_details_screen.dart';
 import 'package:shafy/features/organization/model/organization_model.dart';
@@ -13,9 +14,23 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
-class BrowseClinicDoctorsScreen extends StatelessWidget {
+class BrowseClinicDoctorsScreen extends StatefulWidget {
   static const String route = "BrowseClinicDoctorsScreen";
   const BrowseClinicDoctorsScreen({super.key});
+
+  @override
+  State<BrowseClinicDoctorsScreen> createState() => _BrowseClinicDoctorsScreenState();
+}
+
+class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'BrowseClinicDoctorsScreen',
+      screenClass: 'BrowseClinicDoctorsScreen',
+    );
+  }
 
   Future<void> _openDoctor(
     BuildContext context,

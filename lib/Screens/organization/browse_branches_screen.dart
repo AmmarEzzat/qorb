@@ -3,6 +3,7 @@
 // خطوة 2: فروع مؤسسة معينة.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/organization/browse_clinics_screen.dart';
 import 'package:shafy/utils/app_spacing.dart';
@@ -10,9 +11,23 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 
-class BrowseBranchesScreen extends StatelessWidget {
+class BrowseBranchesScreen extends StatefulWidget {
   static const String route = "BrowseBranchesScreen";
   const BrowseBranchesScreen({super.key});
+
+  @override
+  State<BrowseBranchesScreen> createState() => _BrowseBranchesScreenState();
+}
+
+class _BrowseBranchesScreenState extends State<BrowseBranchesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'BrowseBranchesScreen',
+      screenClass: 'BrowseBranchesScreen',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

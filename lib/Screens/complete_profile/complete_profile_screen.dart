@@ -1,3 +1,4 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/l10n/app_localizations.dart';
@@ -34,6 +35,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'CompleteProfileScreen',
+      screenClass: 'CompleteProfileScreen',
+    );
     final user = context.read<AuthCubit>().currentUser;
     if (user != null) {
       specializationController.text = user.specialization ?? '';
@@ -73,7 +78,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final role = ModalRoute.of(context)!.settings.arguments as String;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final role = (args is String && args.isNotEmpty)
+        ? args
+        : (context.read<AuthCubit>().currentUser?.role ?? '');
     bool isDoctor = role == "doctor";
     bool isAssistant = role == "assistant";
 
@@ -91,23 +99,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     }
 
 
-    return
-      BlocListener<AuthCubit, AuthState>(
+    return BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
-          // ← أغلق Loading عند أي state غير Loading
-          if (state is! AuthLoading) {
-            DialogUtils.hideLoading(context);
-          }
-
-          if (state is AuthLoading) {
-            DialogUtils.showLoading(
-              context: context,
-              message: l10n.datasavinginprogress,
-
-            );
-            return;
-          }
-
           if (state is ProfileSaved) {
             // ← Navigation يدوي هنا لأن StreamBuilder مش بيشوف
             // تغيير الـ role في Firestore تلقائياً
@@ -255,7 +248,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     text: "Continue / متابعة",
                     backgroundColor:
                     isDoctor ? AppColors.blueColor : AppColors.greenColor,
-                    onbuttonClicked: () {
+                    onbuttonClicked: () async {
                       if (isDoctor) {
                         if (specializationController.text.isEmpty ||
                             licenseController.text.isEmpty) {
@@ -267,11 +260,23 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           );
                           return;
                         }
-                        context.read<AuthCubit>().saveProfile(
-                          role: role,
-                          specialization: specializationController.text,
-                          licenseNumber: licenseController.text,
+
+                        DialogUtils.showLoading(
+                          context: context,
+                          message: l10n.datasavinginprogress,
                         );
+
+                        try {
+                          await context.read<AuthCubit>().saveProfile(
+                            role: role,
+                            specialization: specializationController.text,
+                            licenseNumber: licenseController.text,
+                          );
+                        } finally {
+                          if (context.mounted) {
+                            DialogUtils.hideLoading(context);
+                          }
+                        }
                       } else {
                         if (usernameController.text.isEmpty ||
                             selectedBirthDate == null) {
@@ -283,11 +288,23 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           );
                           return;
                         }
-                        context.read<AuthCubit>().saveProfile(
-                          role: role,
-                          username: usernameController.text,
-                          birthDate: selectedBirthDate,
+
+                        DialogUtils.showLoading(
+                          context: context,
+                          message: l10n.datasavinginprogress,
                         );
+
+                        try {
+                          await context.read<AuthCubit>().saveProfile(
+                            role: role,
+                            username: usernameController.text,
+                            birthDate: selectedBirthDate,
+                          );
+                        } finally {
+                          if (context.mounted) {
+                            DialogUtils.hideLoading(context);
+                          }
+                        }
                       }
                     },
                   ),

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shafy/Screens/notification/notification_services.dart';
+import 'package:shafy/core/notifications/notification_service.dart';
 
 abstract class ReminderState {}
 class ReminderInitial extends ReminderState {}

@@ -4,6 +4,7 @@
 // دلوقتي بناخد كمان التخصص ورقم النقابة (كانوا ناقصين قبل كده، فكان
 // بروفايل الدكتور المؤسسي بيفضل فاضي منهم على عكس أي دكتور تاني).
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/organization/model/organization_model.dart';
@@ -32,6 +33,10 @@ class _DoctorOrganizationInvitationsScreenState
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'DoctorOrganizationInvitationsScreen',
+      screenClass: 'DoctorOrganizationInvitationsScreen',
+    );
     final knownEmail = context.read<AuthCubit>().currentUser?.email;
     context.read<OrganizationCubit>().getMyPendingInvitations(knownEmail: knownEmail);
   }
@@ -113,6 +118,7 @@ class _DoctorOrganizationInvitationsScreenState
                 AppSpacing.hMD,
                 TextField(
                   controller: licenseController,
+                  keyboardType: TextInputType.text,
                   decoration: const InputDecoration(labelText: "رقم النقابة"),
                 ),
                 AppSpacing.hXL,

@@ -1,12 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/widget/shimer_box.dart';
 import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
 import 'package:shafy/Screens/organization/doctor_organization_invitations_screen.dart';
+import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/l10n/app_localizations.dart';
@@ -31,66 +34,6 @@ class DoctorHomeScreen extends StatefulWidget {
   State<DoctorHomeScreen> createState() => _DoctorHomeScreenState();
 }
 
-/// بلوك رمادي بيلمع (shimmer) بسيط من غير أي package خارجي.
-/// بيتحط مكان أي عنصر لسه بياناته مجاش (اسم، صورة، تخصص...) بدل ما يبان فاضي.
-class _ShimmerBox extends StatefulWidget {
-  final double width;
-  final double height;
-  final BorderRadius? borderRadius;
-
-  const _ShimmerBox({
-    required this.width,
-    required this.height,
-    this.borderRadius,
-  });
-
-  @override
-  State<_ShimmerBox> createState() => _ShimmerBoxState();
-}
-
-class _ShimmerBoxState extends State<_ShimmerBox>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.25, end: 0.55).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-
-
-
-    return AnimatedBuilder(
-      animation: _opacity,
-      builder: (context, child) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(_opacity.value),
-            borderRadius: widget.borderRadius ?? BorderRadius.circular(AppSizes.radiusSM),
-          ),
-        );
-      },
-    );
-  }
-}
 
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   AppLocalizations get l10n => AppLocalizations.of(context)!;
@@ -100,9 +43,13 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'DoctorHomeScreen',
+      screenClass: 'DoctorHomeScreen',
+    );
     context.read<AuthCubit>().getCurrentUser();
-
     context.read<RecordsCubit>().getDoctorRecords();
+    context.read<AppointmentCubit>().getDoctorAppointments();
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
@@ -168,18 +115,18 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                           child: user == null
                               ? Column(
                             children: [
-                              _ShimmerBox(
+                              ShimmerBox(
                                 width: AppSizes.avatarLG * 2,
                                 height: AppSizes.avatarLG * 2,
                                 borderRadius:
                                 BorderRadius.circular(AppSizes.avatarLG),
                               ),
                               SizedBox(height: AppSizes.h(1.5)),
-                              _ShimmerBox(width: 140, height: 18),
+                              ShimmerBox(width: 140, height: 18),
                               SizedBox(height: AppSizes.h(0.5)),
-                              _ShimmerBox(width: 100, height: 14),
+                              ShimmerBox(width: 100, height: 14),
                               SizedBox(height: AppSizes.h(0.8)),
-                              _ShimmerBox(
+                              ShimmerBox(
                                 width: 90,
                                 height: 26,
                                 borderRadius:
@@ -393,15 +340,14 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                                 icon: Icons.description_outlined,
                                 color: AppColors.blueColor,
                               ),
-                              OnceStreamBuilder<QuerySnapshot>(
-                                identity: 'today_apts_${uid}_$_today',
-                                createStream: () => FirebaseFirestore.instance
-                                    .collection('appointments')
-                                    .where('doctorId', isEqualTo: uid)
-                                    .where('date', isEqualTo: _today)
-                                    .snapshots(),
-                                builder: (_, snap) {
-                                  final count = snap.data?.docs.length ?? 0;
+                              BlocBuilder<AppointmentCubit, AppointmentState>(
+                                builder: (context, aptState) {
+                                  int count = 0;
+                                  if (aptState is AppointmentSuccess) {
+                                    count = aptState.appointments
+                                        .where((a) => a.date == _today)
+                                        .length;
+                                  }
                                   return StatCard(
                                     number: count.toString(),
                                     label: l10n.today,

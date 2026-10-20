@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_card.dart';
 import 'package:shafy/features/view_model/user_model.dart';
+import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
@@ -36,6 +38,10 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'DoctorsListScreen',
+      screenClass: 'DoctorsListScreen',
+    );
     _loadDoctors();
   }
 
@@ -51,6 +57,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       var result = await FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: 'doctor')
+          .limit(20)
           .get();
 
       var doctors = result.docs
@@ -117,6 +124,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLocalizations  l10n = AppLocalizations.of(context)!;
     return SafeArea(
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
@@ -147,7 +155,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                         color: Colors.white, size: AppSizes.iconLG),
                   ),
                   AppSpacing.hMD,
-                  Text("أطباء شافي", style: AppStyles.semi20white),
+                  Text(l10n.qorbdoctors, style: AppStyles.semi20white),
                   Text("ابحث عن طبيبك", style: AppStyles.w800white),
                   AppSpacing.hMD,
                   Container(
@@ -157,6 +165,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                     ),
                     child: TextField(
                       controller: searchController,
+                      keyboardType: TextInputType.text,
                       onChanged: (_) => _filter(),
                       decoration: InputDecoration(
                         hintText: "ابحث بالاسم أو التخصص...",

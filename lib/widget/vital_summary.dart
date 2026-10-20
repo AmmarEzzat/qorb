@@ -6,11 +6,14 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_text_styles.dart';
 import 'package:shafy/widget/once_stream_builder.dart';
 
+
+
 class VitalSummary extends StatelessWidget {
   final String patientId;
   final String type;
 
   const VitalSummary({
+    super.key,
     required this.patientId,
     required this.type,
   });
@@ -21,7 +24,8 @@ class VitalSummary extends StatelessWidget {
     'temperature': 'الحرارة',
     'weight': 'الوزن',
     'oxygen': 'الأكسجين',
-  }[type] ?? type;
+  }[type] ??
+      type;
 
   String get _unit => {
     'blood_pressure': 'mmHg',
@@ -29,7 +33,8 @@ class VitalSummary extends StatelessWidget {
     'temperature': '°C',
     'weight': 'kg',
     'oxygen': '%',
-  }[type] ?? '';
+  }[type] ??
+      '';
 
   Color get _color => {
     'blood_pressure': Colors.red,
@@ -37,7 +42,8 @@ class VitalSummary extends StatelessWidget {
     'temperature': Colors.blue,
     'weight': Colors.purple,
     'oxygen': Colors.teal,
-  }[type] ?? Colors.grey;
+  }[type] ??
+      Colors.grey;
 
   IconData get _icon => {
     'blood_pressure': Icons.favorite_outline,
@@ -45,7 +51,8 @@ class VitalSummary extends StatelessWidget {
     'temperature': Icons.thermostat_outlined,
     'weight': Icons.monitor_weight_outlined,
     'oxygen': Icons.air_outlined,
-  }[type] ?? Icons.health_and_safety_outlined;
+  }[type] ??
+      Icons.health_and_safety_outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -59,12 +66,15 @@ class VitalSummary extends StatelessWidget {
           .limit(1)
           .snapshots(),
       builder: (context, snap) {
-        final doc = snap.data?.docs.firstOrNull;
-        final data = doc?.data() as Map<String, dynamic>?;
+        final docs = snap.data?.docs;
+        final doc = docs != null && docs.isNotEmpty ? docs.first : null;
+
+        final rawData = doc?.data();
+        final data = rawData is Map<String, dynamic> ? rawData : null;
         final value = data?['value'];
-        final date = data != null
-            ? (data['date'] as Timestamp).toDate()
-            : null;
+
+        final rawDate = data?['date'];
+        final date = rawDate is Timestamp ? rawDate.toDate() : null;
 
         return Container(
           margin: EdgeInsets.only(bottom: AppSizes.spaceSM),
@@ -73,27 +83,47 @@ class VitalSummary extends StatelessWidget {
             color: _color.withOpacity(0.05),
             borderRadius: BorderRadius.circular(AppSizes.radiusMD),
             border: Border.all(
-                color: _color.withOpacity(0.2)),
+              color: _color.withOpacity(0.2),
+            ),
           ),
           child: Row(
             children: [
-              Icon(_icon, color: _color, size: AppSizes.iconSM),
+              Icon(
+                _icon,
+                color: _color,
+                size: AppSizes.iconSM,
+              ),
               AppSpacing.wMD,
               Expanded(
-                  child: Text(_label,
-                      style: AppTextStyles.bodyMD)),
+                child: Text(
+                  _label,
+                  style: AppTextStyles.bodyMD,
+                ),
+              ),
               if (value != null) ...[
-                Text("$value $_unit",
+                Flexible(
+                  child: Text(
+                    '$value $_unit',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
                     style: AppTextStyles.bodyMD.copyWith(
-                        color: _color,
-                        fontWeight: FontWeight.bold)),
+                      color: _color,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
                 AppSpacing.wXS,
-                Text(
-                    "${date!.day}/${date.month}",
-                    style: AppTextStyles.bodySM),
+                if (date != null)
+                  Text(
+                    '${date.day}/${date.month}',
+                    style: AppTextStyles.bodySM,
+                  ),
               ] else
-                Text("لا يوجد",
-                    style: AppTextStyles.bodySM),
+                Text(
+                  'لا يوجد',
+                  style: AppTextStyles.bodySM,
+                ),
             ],
           ),
         );

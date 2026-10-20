@@ -1,6 +1,7 @@
 // lib/Screens/organization/organization_home_screen.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/organization/organization_appointments_screen.dart';
@@ -39,6 +40,10 @@ class _OrganizationHomeScreenState extends State<OrganizationHomeScreen> {
   @override
   void initState() {
     super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'OrganizationHomeScreen',
+      screenClass: 'OrganizationHomeScreen',
+    );
 
     final organizationCubit = context.read<OrganizationCubit>();
 

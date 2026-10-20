@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shafy/core/storage/cloudinary_service.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
@@ -12,7 +14,6 @@ import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
-import 'package:shafy/utils/cloudinary_service.dart';
 import 'package:shafy/widget/custom_elevated_button.dart';
 
 import 'package:shafy/utils/locale_provider.dart';
@@ -27,6 +28,15 @@ class PatientProfileScreen extends StatefulWidget {
 }
 
 class _PatientProfileScreenState extends State<PatientProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    FirebaseAnalytics.instance.logScreenView(
+      screenName: 'PatientProfileScreen',
+      screenClass: 'PatientProfileScreen',
+    );
+  }
+
   late AppLocalizations l10n=AppLocalizations.of(context)!;
 
   File? _localPhoto;

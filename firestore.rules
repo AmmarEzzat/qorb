@@ -1,88 +1,284 @@
 rules_version = '2';
 
+// ═══════════════════════════════════════════════════════════════
+// Firestore Rules — النسخة النهائية الشاملة (تغطي كل كلاسات وشاشات التطبيق)
+// ⚠️ اختبرها في Rules Playground / Emulator قبل ما تنشرها على الـ production
+// أي collection مش مكتوبة هنا = ممنوعة بالكامل (Default Deny)
+// ═══════════════════════════════════════════════════════════════
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
+    // ───────────── Helpers ─────────────
+    function signedIn() {
       return request.auth != null;
     }
-
-    function userDoc() {
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    // وثيقة المستخدم الحالي (get واحدة بتتحسب قراءة، وبتتكاش جوه نفس الطلب)
+    function me() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-
+    function myRole() {
+      return me().get('role', '');
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
     function isAssistantOf(doctorId) {
-      return isSignedIn()
-        && userDoc().role == 'assistant'
-        && userDoc().linkedDoctorId == doctorId;
+      return signedIn() && myRole() == 'assistant'
+        && me().get('linkedDoctorId', '') == doctorId;
+    }
+    function assistantCan(doctorId, perm) {
+      return isAssistantOf(doctorId)
+        && me().get('permissions', {}).get(perm, false) == true;
+    }
+    function isOrgAdmin(orgId) {
+      return signedIn() && orgId is string && orgId != ''
+        && get(/databases/$(database)/documents/organizations/$(orgId)).data.adminUid == request.auth.uid;
+    }
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update, delete: if isSignedIn() && request.auth.uid == userId;
+    // ───────────── users ─────────────
+    match /users/{uid} {
+      // الدكتور بروفايله عام (البحث والحجز)، والباقي يقرا حسابه بس
+      // الدكتور/المساعد/مدير المؤسسة يقدروا يقروا باقي الحسابات (بحث المرضى بالـ username)
+      allow read: if signedIn() && (
+        request.auth.uid == uid ||
+        resource.data.get('role', '') == 'doctor' ||
+        myRole() in ['doctor', 'assistant', 'organization_admin']
+      );
 
-      match /family_members/{memberId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
-      }
+      allow create: if isSelf(uid)
+        && request.resource.data.get('isVerified', false) == false;
+
+      allow update:
+        // 1) المستخدم يعدّل حسابه — بس مايقدرش يوثّق نفسه أو يغيّر التقييم
+        if (
+          isSelf(uid)
+          && request.resource.data.get('isVerified', false) == resource.data.get('isVerified', false)
+          && !changedKeys().hasAny(['rating', 'ratingCount'])
+        )
+        // 2) تحديث تقييم الدكتور
+        || (
+          signedIn()
+          && resource.data.get('role', '') == 'doctor'
+          && changedKeys().hasOnly(['rating', 'ratingCount'])
+        )
+        // 3) الدكتور يوقف/يعدّل صلاحيات الأسيستنت المرتبط بيه
+        || (
+          signedIn()
+          && resource.data.get('linkedDoctorId', '') == request.auth.uid
+          && changedKeys().hasOnly(['role', 'linkedDoctorId', 'linkedDoctorName', 'permissions'])
+          && request.resource.data.get('role', '') in ['terminated', 'assistant']
+        )
+        // 4) مدير المؤسسة يشيل دكتور من مؤسسته (role → terminated بس)
+        || (
+          isOrgAdmin(resource.data.get('organizationId', ''))
+          && changedKeys().hasOnly(['role'])
+          && request.resource.data.get('role', '') == 'terminated'
+        );
+
+      allow delete: if false;
     }
 
-    match /appointments/{appointmentId} {
-      allow read: if isSignedIn() && (
+    // ───────────── المؤسسات ─────────────
+    match /organizations/{orgId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
+      allow update: if signedIn() && resource.data.adminUid == request.auth.uid
+        && request.resource.data.adminUid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.adminUid == request.auth.uid;
+    }
+
+    match /branches/{id} {
+      allow read: if signedIn();
+      allow create: if isOrgAdmin(request.resource.data.organizationId);
+      allow update: if isOrgAdmin(resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgAdmin(resource.data.organizationId);
+    }
+
+    match /clinics/{id} {
+      allow read: if signedIn();
+      allow create: if isOrgAdmin(request.resource.data.organizationId);
+      allow update: if isOrgAdmin(resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if isOrgAdmin(resource.data.organizationId);
+    }
+
+    // ارتباط الدكتور بعيادة (الجدول والسعر)
+    match /doctorClinicAssignments/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.doctorId == request.auth.uid
+        && request.resource.data.status == 'accepted'
+        && exists(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId));
+      allow update: if isOrgAdmin(resource.data.organizationId)
+        || (
+          signedIn()
+          && resource.data.doctorId == request.auth.uid
+          && changedKeys().hasOnly(['workingDays', 'startTime', 'endTime',
+                                    'appointmentDuration', 'consultationFee', 'followUpFee'])
+        );
+      allow delete: if isOrgAdmin(resource.data.organizationId);
+    }
+
+    // دعوات المؤسسة للدكاترة
+    match /organizationInvitations/{id} {
+      allow create: if isOrgAdmin(request.resource.data.organizationId);
+      allow read: if isOrgAdmin(resource.data.organizationId)
+        || (signedIn() && resource.data.targetEmail == myEmail());
+      allow update: if isOrgAdmin(resource.data.organizationId)
+        || (
+          signedIn()
+          && resource.data.targetEmail == myEmail()
+          && changedKeys().hasOnly(['status', 'targetUid'])
+          && request.resource.data.status in ['accepted', 'declined']
+        );
+      allow delete: if isOrgAdmin(resource.data.organizationId);
+    }
+
+    // ───────────── دعوات الأسيستنت ─────────────
+    match /invitations/{id} {
+      allow create: if signedIn() && request.resource.data.doctorId == request.auth.uid;
+      allow read: if signedIn() && (
         resource.data.doctorId == request.auth.uid ||
-        resource.data.patientId == request.auth.uid ||
-        isAssistantOf(resource.data.doctorId)
+        resource.data.get('assistantEmail', '') == myEmail()
       );
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && (
+      allow update: if signedIn() && (
         resource.data.doctorId == request.auth.uid ||
-        resource.data.patientId == request.auth.uid ||
-        isAssistantOf(resource.data.doctorId)
+        (
+          resource.data.get('assistantEmail', '') == myEmail()
+          && changedKeys().hasOnly(['status', 'assistantUid'])
+        )
+      );
+      allow delete: if signedIn() && resource.data.doctorId == request.auth.uid;
+    }
+
+    // ───────────── الروشتات والسجلات الطبية ─────────────
+    match /records/{id} {
+      allow read, update, delete: if signedIn() && (
+        resource.data.get('patientId', '') == request.auth.uid ||
+        resource.data.get('doctorId', '') == request.auth.uid
+      );
+      allow create: if signedIn() && (
+        request.resource.data.get('doctorId', '') == request.auth.uid ||
+        request.resource.data.get('patientId', '') == request.auth.uid
       );
     }
 
-    match /queue/{queueId} {
-      allow read: if isSignedIn() && (
-        resource.data.doctorId == request.auth.uid ||
-        isAssistantOf(resource.data.doctorId)
+    match /shared_prescriptions/{id} {
+      allow read, update: if signedIn() && (
+        resource.data.get('toDoctorId', '') == request.auth.uid ||
+        resource.data.get('patientId', '') == request.auth.uid ||
+        resource.data.get('fromPatientId', '') == request.auth.uid
       );
-      allow create: if isSignedIn() && (
-        request.resource.data.doctorId == request.auth.uid ||
-        isAssistantOf(request.resource.data.doctorId)
-      );
-      allow update, delete: if isSignedIn() && (
-        resource.data.doctorId == request.auth.uid ||
-        isAssistantOf(resource.data.doctorId)
+      allow create: if signedIn();
+      allow delete: if signedIn() && (
+        resource.data.get('patientId', '') == request.auth.uid ||
+        resource.data.get('fromPatientId', '') == request.auth.uid
       );
     }
 
-    match /invitations/{invitationId} {
-      allow read, write: if isSignedIn();
+    match /reminders/{id} {
+      allow read, update, delete: if signedIn()
+        && resource.data.get('patientId', '') == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.get('patientId', '') == request.auth.uid;
     }
 
-    match /doctors/{doctorId}/{document=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && request.auth.uid == doctorId;
+    // ───────────── المواعيد وقائمة الانتظار ─────────────
+    match /appointments/{id} {
+      allow read: if signedIn();
+
+      allow create: if signedIn() && (
+        request.resource.data.get('patientId', '') == request.auth.uid ||
+        request.resource.data.get('doctorId', '') == request.auth.uid ||
+        assistantCan(request.resource.data.get('doctorId', ''), 'manageAppointments') ||
+        assistantCan(request.resource.data.get('doctorId', ''), 'manageWaitingList')
+      );
+
+      allow update, delete: if signedIn() && (
+        resource.data.get('patientId', '') == request.auth.uid ||
+        resource.data.get('doctorId', '') == request.auth.uid ||
+        assistantCan(resource.data.get('doctorId', ''), 'manageAppointments')
+      );
     }
 
-    match /records/{recordId} {
-      allow read, write: if isSignedIn();
+    match /queue/{id} {
+      allow read: if signedIn() && (
+        resource.data.get('doctorId', '') == request.auth.uid ||
+        isAssistantOf(resource.data.get('doctorId', ''))
+      );
+
+      allow create: if signedIn() && (
+        request.resource.data.get('doctorId', '') == request.auth.uid ||
+        assistantCan(request.resource.data.get('doctorId', ''), 'manageWaitingList') ||
+        (
+          request.resource.data.get('appointmentId', null) != null &&
+          exists(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)) &&
+          get(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.get('patientId', '') == request.auth.uid
+        )
+      );
+
+      allow update, delete: if signedIn() && (
+        resource.data.get('doctorId', '') == request.auth.uid ||
+        assistantCan(resource.data.get('doctorId', ''), 'manageWaitingList')
+      );
     }
 
-    match /reminders/{reminderId} {
-      allow read, write: if isSignedIn();
+    // جدول الدكتور المستقل
+    match /doctors/{doctorId}/schedule/{day} {
+      allow read: if signedIn();
+      allow write: if isSelf(doctorId);
     }
 
-    match /medication_adherence/{docId} {
-      allow read, write: if isSignedIn();
+    // ───────────── المجموعات الإضافية (التقييمات، السجلات، المؤشرات) ─────────────
+
+    // التقييمات (Ratings)
+    match /ratings/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.get('patientId', '') == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.get('patientId', '') == request.auth.uid;
     }
 
-    match /ratings/{ratingId} {
-      allow read, write: if isSignedIn();
+    // ملاحظات الزيارة (Visit Notes)
+    match /visit_notes/{id} {
+      allow read, create, update, delete: if signedIn() && (
+        resource.data.get('patientId', '') == request.auth.uid ||
+        resource.data.get('doctorId', '') == request.auth.uid ||
+        isAssistantOf(resource.data.get('doctorId', ''))
+      );
     }
 
-    match /medical_profiles/{profileId} {
-      allow read, write: if isSignedIn();
+    // مخططات مرضى السكر (Diabetic Charts)
+    match /diabetic_charts/{id} {
+      allow read, update, delete: if signedIn() && resource.data.get('patientId', '') == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.get('patientId', '') == request.auth.uid;
+    }
+
+    // العلامات الحيوية (Vital Signs)
+    match /vital_signs/{id} {
+      allow read, update, delete: if signedIn() && resource.data.get('patientId', '') == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.get('patientId', '') == request.auth.uid;
+    }
+
+    // الالتزام بالأدوية (Medication Adherence)
+    match /medication_adherence/{id} {
+      allow read, update, delete: if signedIn() && (
+        resource.data.get('patientId', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid
+      );
+      allow create: if signedIn();
+    }
+
+    // إحصاءات العيادة اليومية (Clinic Daily Stats)
+    match /clinicDailyStats/{id} {
+      allow read, write: if signedIn();
     }
   }
 }
