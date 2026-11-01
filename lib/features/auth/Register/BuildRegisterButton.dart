@@ -37,11 +37,10 @@ class BuildRegisterButton extends StatelessWidget {
           }
         }
         if (state is AuthError) {
-          DialogUtils.showMessage(
+          DialogUtils.showErrorDialog(
             context: context,
-            message: state.message,
-            title: l10n.error,
-            posActionName: l10n.ok,
+            error: state.message,
+            title: l10n.alert,
           );
         }
       },
@@ -53,24 +52,22 @@ class BuildRegisterButton extends StatelessWidget {
           color: AppColors.whiteColor,
         ),
         onbuttonClicked: () async {
-          if (nameController.text.isEmpty ||
-              emailController.text.isEmpty ||
-              passwordController.text.isEmpty) {
-            DialogUtils.showMessage(
+          if (nameController.text.trim().isEmpty ||
+              emailController.text.trim().isEmpty ||
+              passwordController.text.trim().isEmpty) {
+            DialogUtils.showErrorDialog(
               context: context,
-              message: l10n.pleaseenterallthedata,
-              title: l10n.error,
-              posActionName: l10n.ok,
+              error: "من فضلك قم بملء جميع البيانات المطلوبة لإنشاء الحساب. 📝",
+              title: l10n.alert,
             );
             return;
           }
           if (passwordController.text !=
               confirmPasswordController.text) {
-            DialogUtils.showMessage(
+            DialogUtils.showErrorDialog(
               context: context,
-              message: l10n.passwordMismatch,
-              title: l10n.error,
-              posActionName: l10n.ok,
+              error: "كلمتا المرور غير متطابقتين، يرجى التأكد منهما. 🔒",
+              title: l10n.alert,
             );
             return;
           }

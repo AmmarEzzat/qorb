@@ -10,6 +10,7 @@ import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
+import 'package:shafy/widget/empty_state_widget.dart';
 
 class BrowseOrganizationsScreen extends StatefulWidget {
   static const String route = "BrowseOrganizationsScreen";
@@ -41,16 +42,24 @@ class _BrowseOrganizationsScreenState extends State<BrowseOrganizationsScreen> {
           title: Text("المؤسسات الطبية", style: AppStyles.semi20white),
         ),
         body: StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('organizations').snapshots(),
+          stream: FirebaseFirestore.instance.collection('organizations').limit(25).snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+            if (snapshot.hasError) {
+              return const EmptyStateWidget(
+                icon: Icons.error_outline,
+                title: "تعذر التحميل",
+                message: "حدث خطأ أثناء تحميل المؤسسات الطبية، يرجى إعادة المحاولة.",
+              );
+            }
             final docs = snapshot.data?.docs ?? [];
             if (docs.isEmpty) {
-              return Center(
-                child: Text("لا توجد مؤسسات طبية مسجلة حاليًا",
-                    style: TextStyle(color: Colors.grey.shade500)),
+              return const EmptyStateWidget(
+                icon: Icons.business_outlined,
+                title: "لا توجد مؤسسات طبية",
+                message: "لا توجد أية مؤسسات طبية مسجلة بالنظام حالياً.",
               );
             }
 

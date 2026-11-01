@@ -244,39 +244,60 @@ class _OrganizationDoctorsScreenState extends State<OrganizationDoctorsScreen> {
                                     ],
                                   ),
                                 ),
-                              Row(
-                                children: [
-                                  const Icon(Icons.calendar_today_outlined,
-                                      size: 14, color: Colors.grey),
-                                  AppSpacing.wXS,
-                                  Expanded(
-                                      child: Text(daysLabel.isEmpty ? "لم يحدد أيام بعد" : daysLabel,
+                              if (daysLabel.isNotEmpty) ...[
+                                Row(
+                                  children: [
+                                    const Icon(Icons.calendar_today_outlined,
+                                        size: 14, color: Colors.grey),
+                                    AppSpacing.wXS,
+                                    Expanded(
+                                        child: Text(daysLabel,
+                                            style: TextStyle(
+                                                color: Colors.grey.shade700, fontSize: 13))),
+                                  ],
+                                ),
+                                AppSpacing.hXS,
+                                Row(
+                                  children: [
+                                    const Icon(Icons.access_time, size: 14, color: Colors.grey),
+                                    AppSpacing.wXS,
+                                    Text("${d['startTime'] ?? ''} - ${d['endTime'] ?? ''}",
+                                        style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+                                    const Spacer(),
+                                    Container(
+                                      padding:
+                                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: Colors.green.shade50,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                          "${(((d['consultationFee'] ?? 0) as num).toDouble() > 0 ? ((d['consultationFee'] ?? 0) as num).toDouble() : ((userData?['consultationPrice'] ?? 150) as num).toDouble()).toStringAsFixed(0)} ج",
                                           style: TextStyle(
-                                              color: Colors.grey.shade700, fontSize: 13))),
-                                ],
-                              ),
-                              AppSpacing.hXS,
-                              Row(
-                                children: [
-                                  const Icon(Icons.access_time, size: 14, color: Colors.grey),
-                                  AppSpacing.wXS,
-                                  Text("${d['startTime'] ?? ''} - ${d['endTime'] ?? ''}",
-                                      style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
-                                  const Spacer(),
-                                  Container(
-                                    padding:
-                                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.green.shade50,
-                                      borderRadius: BorderRadius.circular(6),
+                                              color: Colors.green.shade700, fontSize: 12, fontWeight: FontWeight.bold)),
                                     ),
-                                    child: Text(
-                                        "${((d['consultationFee'] ?? 0) as num).toStringAsFixed(0)} ج",
-                                        style: TextStyle(
-                                            color: Colors.green.shade700, fontSize: 12)),
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                              ] else ...[
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(child: _DoctorScheduleRow(doctorId: d['doctorId'])),
+                                    Container(
+                                      padding:
+                                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: Colors.green.shade50,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                          "${(((d['consultationFee'] ?? 0) as num).toDouble() > 0 ? ((d['consultationFee'] ?? 0) as num).toDouble() : ((userData?['consultationPrice'] ?? 150) as num).toDouble()).toStringAsFixed(0)} ج",
+                                          style: TextStyle(
+                                              color: Colors.green.shade700, fontSize: 12, fontWeight: FontWeight.bold)),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         );
@@ -288,6 +309,65 @@ class _OrganizationDoctorsScreenState extends State<OrganizationDoctorsScreen> {
             ),
           ),
         ));
+      },
+    );
+  }
+}
+
+class _DoctorScheduleRow extends StatelessWidget {
+  final String doctorId;
+  const _DoctorScheduleRow({required this.doctorId});
+
+  static const Map<String, String> _dayAr = {
+    'Saturday': 'السبت',
+    'Sunday': 'الأحد',
+    'Monday': 'الاثنين',
+    'Tuesday': 'الثلاثاء',
+    'Wednesday': 'الأربعاء',
+    'Thursday': 'الخميس',
+    'Friday': 'الجمعة',
+    'sat': 'السبت',
+    'sun': 'الأحد',
+    'mon': 'الاثنين',
+    'tue': 'الثلاثاء',
+    'wed': 'الأربعاء',
+    'thu': 'الخميس',
+    'fri': 'الجمعة',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('doctors')
+          .doc(doctorId)
+          .collection('schedule')
+          .where('isWorking', isEqualTo: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const Text("جدول العمل غير محدد بعد",
+              style: TextStyle(fontSize: 12, color: Colors.grey));
+        }
+
+        final docs = snapshot.data!.docs;
+        final days = docs
+            .map((doc) => _dayAr[doc.id] ?? _dayAr[doc.id.toLowerCase()] ?? doc.id)
+            .join('، ');
+
+        return Row(
+          children: [
+            const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.teal),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                days,
+                style: const TextStyle(fontSize: 12, color: Colors.teal, fontWeight: FontWeight.bold),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        );
       },
     );
   }

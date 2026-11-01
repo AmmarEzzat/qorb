@@ -8,6 +8,7 @@ import '../../utils/Colors.dart';
 import '../../utils/app_sizes.dart';
 import '../../utils/app_text_styles.dart';
 import '../../utils/app_spacing.dart';
+import 'package:shafy/widget/empty_state_widget.dart';
 
 class SharedPrescriptionsScreen extends StatefulWidget {
   static const String route = "SharedPrescriptionsScreen";
@@ -36,6 +37,7 @@ class _SharedPrescriptionsScreenState
       .collection('shared_prescriptions')
       .where('toDoctorId', isEqualTo: doctorId)
       .orderBy('sharedAt', descending: true)
+      .limit(30)
       .snapshots();
 
   @override
@@ -66,23 +68,10 @@ class _SharedPrescriptionsScreenState
           final docs = snapshot.data?.docs ?? [];
 
           if (docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.share_outlined,
-                      size: AppSizes.iconXL,
-                      color: Colors.grey.shade300),
-                  AppSpacing.hMD,
-                  Text("لا توجد روشتات مشاركة",
-                      style: AppTextStyles.bodyGrey),
-                  AppSpacing.hSM,
-                  Text(
-                      "لما مريض يشارك روشتة معك\nهتظهر هنا",
-                      style: AppTextStyles.bodySM,
-                      textAlign: TextAlign.center),
-                ],
-              ),
+            return const EmptyStateWidget(
+              icon: Icons.share_outlined,
+              title: "لا توجد روشتات مشاركة حالياً",
+              message: "عندما يقوم أي مريض بمشاركة روشتته معك، ستظهر تفاصيلها هنا تلقائياً.",
             );
           }
 

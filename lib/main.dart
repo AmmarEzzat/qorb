@@ -40,6 +40,7 @@ import 'features/auth/login/login_screen.dart';
 import 'features/view_model/auth_cubit.dart';
 import 'features/view_model/record_state.dart';
 import 'features/view_model/search_cupit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shafy/core/services/deep_link_service.dart';
 
@@ -48,6 +49,10 @@ final Completer<void> _firebaseReady = Completer<void>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
+    // اخفاء زراير وسريط النظام السفلي (System Navigation Bar) على الموبايل فقط
+    if (!kIsWeb) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
 
     await FirebaseStartup.initialize();
 

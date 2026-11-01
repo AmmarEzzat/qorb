@@ -585,10 +585,12 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       final result = await _db
           .collection('appointments')
           .where('organizationId', isEqualTo: organizationId)
+          .limit(20)
           .get();
 
       final appointments = result.docs
           .map((d) => AppointmentModel.fromJson(d.data(), d.id))
+          .where((a) => !a.hiddenFromOrg && a.status != 'cancelled')
           .toList();
 
       // ترتيب محلي حسب وقت الإنشاء (الأحدث أولاً)

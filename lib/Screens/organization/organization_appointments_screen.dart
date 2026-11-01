@@ -13,6 +13,7 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/empty_state_widget.dart';
 
 class OrganizationAppointmentsScreen extends StatefulWidget {
   static const String route = "OrganizationAppointmentsScreen";
@@ -50,49 +51,43 @@ class _OrganizationAppointmentsScreenState extends State<OrganizationAppointment
               title:   Text("كل مواعيد المؤسسة", style: AppStyles.semi20white),
             ),
             body: orgId == null
-                ? const Center(child: Text("لا توجد مؤسسة مرتبطة"))
+                ? const EmptyStateWidget(
+                    icon: Icons.domain_disabled_outlined,
+                    title: "غير مرتبط بمؤسسة",
+                    message: "حسابك غير مرتبط بمؤسسة طبية حالياً.",
+                  )
                 : StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('appointments')
                   .where('organizationId', isEqualTo: orgId)
+                  .limit(30)
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(child: Text("خطأ: ${snapshot.error}"));
-                }
-
-                final docs = snapshot.data?.docs ?? [];
-                if (docs.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.event_busy_outlined, size: 80, color: Colors.grey.shade300),
-                        const SizedBox(height: 16),
-                        Text("لا توجد حجوزات للمؤسسة بعد",
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 16, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 40),
-                          child: Text(
-                            "عندما يقوم المرضى بالحجز في عيادات فروعك، ستظهر جميع تفاصيل المواعيد هنا.",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey, fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
+                  return const EmptyStateWidget(
+                    icon: Icons.error_outline,
+                    title: "تعذر تحميل المواعيد",
+                    message: "حدث خطأ أثناء الاتصال بالمخدم، يرجى إعادة المحاولة.",
                   );
                 }
 
+                final docs = snapshot.data?.docs ?? [];
                 var appointments = docs
                     .map((d) => AppointmentModel.fromJson(
                     d.data() as Map<String, dynamic>, d.id))
-                    .where((a) => !a.hiddenFromOrg) // ← فلترة المواعيد المخفية عن المؤسسة
+                    .where((a) => !a.hiddenFromOrg && a.status != 'cancelled') // ← فلترة المواعيد المخفية والملغاة
                     .toList();
+
+                if (appointments.isEmpty) {
+                  return const EmptyStateWidget(
+                    icon: Icons.event_busy_outlined,
+                    title: "لا توجد حجوزات للمؤسسة حالياً",
+                    message: "عندما يقوم المرضى بالحجز في عيادات فروعك، ستظهر جميع المواعيد هنا تلقائياً.",
+                  );
+                }
 
                 // ترتيب محلي حسب التاريخ والوقت لضمان العمل بدون index معقد
                 appointments.sort((a, b) {

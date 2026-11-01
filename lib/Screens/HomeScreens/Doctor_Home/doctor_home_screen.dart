@@ -3,6 +3,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/clinic_financial_dashboard_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
@@ -239,27 +240,64 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                           ),
 
                         SizedBox(height: AppSizes.h(1.5)),
-                        // Search Bar
+                        // ━━━ بانر لوحة أرباح وتقارير العيادة ━━━
                         GestureDetector(
                           onTap: () {
-                            Navigator.pushNamed(context, SearchPatientScreen.route);
+                            Navigator.pushNamed(
+                                context, ClinicFinancialDashboardScreen.route);
                           },
-                          child: AbsorbPointer(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: AppColors.whiteColor,
-                                borderRadius: BorderRadius.circular(AppSizes.radiusXL),
-                              ),
-                              child: TextField(
-                                enabled: false,
-                                decoration: InputDecoration(
-                                  hintText: l10n.searchPatientsbyUserName,
-                                  prefixIcon: Icon(Icons.search, color: Colors.grey),
-                                  border: InputBorder.none,
-                                  contentPadding:
-                                  EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
+                          child: Container(
+                            padding: EdgeInsets.all(AppSizes.spaceMD),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius:
+                                  BorderRadius.circular(AppSizes.radiusXL),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.08),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
                                 ),
-                              ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.teal.shade50,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.analytics_outlined,
+                                      color: Colors.teal, size: 24),
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "لوحة أرباح وتقارير العيادة 📊",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          color: AppColors.blueColor,
+                                        ),
+                                      ),
+                                      Text(
+                                        "متابعة دخل الكشوفات وأعداد المرضى بالرسوم البيانية",
+                                        style: TextStyle(
+                                          color: Colors.grey,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.arrow_forward_ios,
+                                    color: Colors.teal, size: 16),
+                              ],
                             ),
                           ),
                         ),

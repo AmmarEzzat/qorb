@@ -597,6 +597,12 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                 GestureDetector(
                                   onTap: () {
 
+                                    final effectiveFee = (_selectedAssignment != null && _selectedAssignment!.consultationFee > 0)
+                                        ? _selectedAssignment!.consultationFee
+                                        : (doctor.consultationPrice != null && doctor.consultationPrice! > 0
+                                            ? doctor.consultationPrice!
+                                            : 150.0);
+
                                     Navigator.pushNamed(
                                       context,
                                       BookAppointmentScreen.route,
@@ -604,9 +610,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                         'doctor': doctor,
                                         'date': _formatDate(selectedDate),
                                         'time': slot,
-                                        // ← بيانات إضافية للحجز المؤسسي بس —
-                                        // شاشة الحجز القديمة هتتجاهلها لو
-                                        // مش شايفة الـ keys دي، فمفيش أي كسر.
+                                        'consultationFee': effectiveFee,
                                         if (_selectedAssignment != null) ...{
                                           'organizationId': _selectedAssignment!.organizationId,
                                           'branchId': _selectedAssignment!.branchId,
@@ -614,7 +618,6 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                                           'clinicId': _selectedAssignment!.clinicId,
                                           'clinicName': _selectedAssignment!.clinicName,
                                           'assignmentId': _selectedAssignment!.id,
-                                          'consultationFee': _selectedAssignment!.consultationFee,
                                         },
                                       },
                                     );

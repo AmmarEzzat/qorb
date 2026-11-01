@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/core/notifications/notification_service.dart';
+import 'package:shafy/utils/dialog_utils.dart';
 import '../model/appointment_model.dart';
 import '../model/pre_exam_summary_model.dart';
 
@@ -73,7 +74,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         'appointmentDuration': duration,
       });
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -132,8 +133,10 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           .get();
 
       final bookedTimes = bookedSnap.docs
-          .where((d) =>
-          ['pending', 'confirmed'].contains(d.data()['status']))
+          .where((d) {
+            final st = (d.data()['status'] ?? '').toString();
+            return st != 'cancelled' && st != 'declined' && st != 'absent' && st != 'rejected';
+          })
           .map((d) => d.data()['time'] as String)
           .toSet();
 
@@ -143,7 +146,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
       emit(ScheduleLoaded(schedule, slots));
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -189,8 +192,10 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           .get();
 
       final bookedTimes = bookedSnap.docs
-          .where((d) =>
-          ['pending', 'confirmed'].contains(d.data()['status']))
+          .where((d) {
+            final st = (d.data()['status'] ?? '').toString();
+            return st != 'cancelled' && st != 'declined' && st != 'absent' && st != 'rejected';
+          })
           .map((d) => d.data()['time'] as String)
           .toSet();
 
@@ -204,7 +209,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         'appointmentDuration': duration,
       }, slots));
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -247,35 +252,78 @@ class AppointmentCubit extends Cubit<AppointmentState> {
               : defaultPatientName;
       final patientPhotoUrl = userDoc.data()?['photoUrl'];
 
-      // حفظ الـ Appointment
-      final aptDoc = await _db.collection('appointments').add({
-        'doctorId': doctorId,
-        'doctorName': doctorName,
-        'doctorSpecialization': doctorSpecialization,
-        'patientId': uid,
-        'patientName': effectivePatientName,
-        'patientPhotoUrl': patientPhotoUrl,
-        'patientPhone': patientPhone,
-        'date': date,
-        'time': time,
-        'status': 'pending',
-        'isForSelf': isForSelf,
-        'notes': notes ?? '',
-        'createdAt': Timestamp.now(),
-        if (organizationId != null) 'organizationId': organizationId,
-        if (branchId != null) 'branchId': branchId,
-        if (branchName != null) 'branchName': branchName,
-        if (clinicId != null) 'clinicId': clinicId,
-        if (clinicName != null) 'clinicName': clinicName,
-        if (assignmentId != null) 'assignmentId': assignmentId,
-        if (consultationFee != null) 'consultationFee': consultationFee,
+      // التحقق الأول: فحص كولكشن appointments الحالية لمنع الحجز المزدوج
+      final existingCheck = await _db
+          .collection('appointments')
+          .where('doctorId', isEqualTo: doctorId)
+          .where('date', isEqualTo: date)
+          .where('time', isEqualTo: time)
+          .get();
+
+      final activeApts = existingCheck.docs.where((doc) {
+        final st = (doc.data()['status'] ?? '').toString();
+        return st != 'cancelled' && st != 'declined' && st != 'absent' && st != 'rejected';
+      }).toList();
+
+      if (activeApts.isNotEmpty) {
+        emit(AppointmentError("عذراً، هذا الموعد تم حجزه للتو من مريض آخر. يرجى اختيار موعد آخر."));
+        return;
+      }
+
+      // مفتاح القفل الذري للسلوت لمنع الحجز المزدوج (Atomic Slot Lock)
+      final slotLockId = '${date}_${time.replaceAll(':', '-')}';
+      final slotRef = _db
+          .collection('doctors')
+          .doc(doctorId)
+          .collection('booked_slots')
+          .doc(slotLockId);
+
+      DocumentReference? createdAptRef;
+
+      // حجز الموعد بـ Transaction ذرية لمنع التعارض والحجز المزدوج في نفس الوقت
+      await _db.runTransaction((transaction) async {
+        // قفل/استحواذ السلوت المتاح المعتمد
+        transaction.set(slotRef, {
+          'patientId': uid,
+          'status': 'booked',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        // حفظ الـ Appointment
+        createdAptRef = _db.collection('appointments').doc();
+        transaction.set(createdAptRef!, {
+          'doctorId': doctorId,
+          'doctorName': doctorName,
+          'doctorSpecialization': doctorSpecialization,
+          'patientId': uid,
+          'patientName': effectivePatientName,
+          'patientPhotoUrl': patientPhotoUrl,
+          'patientPhone': patientPhone,
+          'date': date,
+          'time': time,
+          'status': 'pending',
+          'isForSelf': isForSelf,
+          'notes': notes ?? '',
+          'createdAt': Timestamp.now(),
+          if (organizationId != null) 'organizationId': organizationId,
+          if (branchId != null) 'branchId': branchId,
+          if (branchName != null) 'branchName': branchName,
+          if (clinicId != null) 'clinicId': clinicId,
+          if (clinicName != null) 'clinicName': clinicName,
+          if (assignmentId != null) 'assignmentId': assignmentId,
+          'consultationFee': ((consultationFee ?? 0) > 0)
+              ? consultationFee
+              : 150.0,
+        });
       });
 
+      final aptDocId = createdAptRef?.id ?? '';
+
       // ← لو الموعد النهارده يتحط في الـ Queue تلقائي
-      if (date == _today) {
+      if (date == _today && aptDocId.isNotEmpty) {
         await _syncAppointmentToQueue(
           doctorId: doctorId,
-          appointmentId: aptDoc.id,
+          appointmentId: aptDocId,
           patientName: effectivePatientName,
           patientPhone: patientPhone,
           date: date,
@@ -321,7 +369,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       _cancelSubscription();
       emit(AppointmentBooked());
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -375,6 +423,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: uid)
+          .limit(30)
           .snapshots()
           .listen((snapshot) {
         final appointments = snapshot.docs
@@ -390,10 +439,10 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
         emit(AppointmentSuccess(appointments));
       }, onError: (e) {
-        emit(AppointmentError(e.toString()));
+        emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
       });
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -408,6 +457,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       _appointmentSubscription = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: doctorId)
+          .limit(30)
           .snapshots()
           .listen((snapshot) {
         final appointments = snapshot.docs
@@ -416,10 +466,10 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         appointments.sort((a, b) => b.date.compareTo(a.date));
         emit(AppointmentSuccess(appointments));
       }, onError: (e) {
-        emit(AppointmentError(e.toString()));
+        emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
       });
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -447,10 +497,10 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
         emit(AppointmentSuccess(appointments));
       }, onError: (e) {
-        emit(AppointmentError(e.toString()));
+        emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
       });
     } catch (e) {
-      emit(AppointmentError(e.toString()));
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -495,8 +545,37 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     }
   }
 
+  Future<void> _cleanupAppointmentEffects(String appointmentId) async {
+    try {
+      final doc = await _db.collection('appointments').doc(appointmentId).get();
+      if (!doc.exists) return;
+      final data = doc.data() ?? {};
+      final date = data['date'] as String? ?? '';
+      final time = data['time'] as String? ?? '';
+      final doctorId = data['doctorId'] as String? ?? '';
+
+      // 1. إلغاء الإشعار المجدول المحظور لمنع إرسال تذكير الموعد الملغى
+      if (date.isNotEmpty && time.isNotEmpty) {
+        final notificationId = date.hashCode + time.hashCode;
+        await NotificationService.cancelNotification(notificationId);
+      }
+
+      // 2. إزالة قفل السلوت لإتاحته لمريض آخر
+      if (doctorId.isNotEmpty && date.isNotEmpty && time.isNotEmpty) {
+        final slotLockId = '${date}_${time.replaceAll(':', '-')}';
+        await _db
+            .collection('doctors')
+            .doc(doctorId)
+            .collection('booked_slots')
+            .doc(slotLockId)
+            .delete();
+      }
+    } catch (_) {}
+  }
+
   Future<void> cancelAppointment(String id) async {
     try {
+      await _cleanupAppointmentEffects(id);
       await _db.collection('appointments')
           .doc(id).update({'status': 'cancelled'});
     } catch (e) {
@@ -521,6 +600,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
   Future<void> deleteAppointment(String appointmentId) async {
     try {
+      await _cleanupAppointmentEffects(appointmentId);
       await _db.collection('appointments')
           .doc(appointmentId).delete();
     } catch (e) {

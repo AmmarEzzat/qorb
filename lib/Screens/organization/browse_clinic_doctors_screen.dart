@@ -145,17 +145,16 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
                                       ],
                                     ),
                                   ),
-                                  if (doctor.consultationPrice != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.green.shade50,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                          "${doctor.consultationPrice!.toStringAsFixed(0)} ج",
-                                          style: TextStyle(color: Colors.green.shade700, fontSize: 13, fontWeight: FontWeight.bold)),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.green.shade50,
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
+                                    child: Text(
+                                        "${(((d['consultationFee'] ?? 0) as num).toDouble() > 0 ? ((d['consultationFee'] ?? 0) as num).toDouble() : (doctor.consultationPrice ?? 150.0)).toStringAsFixed(0)} ج",
+                                        style: TextStyle(color: Colors.green.shade700, fontSize: 13, fontWeight: FontWeight.bold)),
+                                  ),
                                 ],
                               ),
                               AppSpacing.hMD,
@@ -272,6 +271,23 @@ class _DoctorScheduleSummary extends StatelessWidget {
     } catch (_) { return t; }
   }
 
+  static const Map<String, String> _dayAr = {
+    'Saturday': 'السبت',
+    'Sunday': 'الأحد',
+    'Monday': 'الاثنين',
+    'Tuesday': 'الثلاثاء',
+    'Wednesday': 'الأربعاء',
+    'Thursday': 'الخميس',
+    'Friday': 'الجمعة',
+    'sat': 'السبت',
+    'sun': 'الأحد',
+    'mon': 'الاثنين',
+    'tue': 'الثلاثاء',
+    'wed': 'الأربعاء',
+    'thu': 'الخميس',
+    'fri': 'الجمعة',
+  };
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
@@ -292,20 +308,42 @@ class _DoctorScheduleSummary extends StatelessWidget {
           );
         }
 
-        // جيب ميعاد أول يوم متاح كمثال
-        final firstDay = snapshot.data!.docs.first.data() as Map<String, dynamic>;
+        final docs = snapshot.data!.docs;
+        final workingDaysNames = docs
+            .map((doc) => _dayAr[doc.id] ?? _dayAr[doc.id.toLowerCase()] ?? doc.id)
+            .join('، ');
+
+        final firstDay = docs.first.data() as Map<String, dynamic>;
         final start = firstDay['startTime'] ?? '';
         final end = firstDay['endTime'] ?? '';
 
-        return Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.access_time, size: 14, color: Colors.grey),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                "متاح أغلب الأيام من ${_formatTime(start)} إلى ${_formatTime(end)}",
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-              ),
+            Row(
+              children: [
+                const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.teal),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    "أيام العمل: $workingDaysNames",
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.access_time, size: 14, color: Colors.grey),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    "المواعيد: من ${_formatTime(start)} إلى ${_formatTime(end)}",
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -313,3 +351,4 @@ class _DoctorScheduleSummary extends StatelessWidget {
     );
   }
 }
+

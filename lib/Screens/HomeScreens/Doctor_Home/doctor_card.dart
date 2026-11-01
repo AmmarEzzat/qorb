@@ -24,6 +24,21 @@ class DoctorCard extends StatelessWidget {
     this.onSelect,
   });
 
+  // كاش للـ Futures الخاصة بالمؤسسات لمنع إعادة الاستعلامات أثناء التمرير (Scroll)
+  static final Map<String, Future<QuerySnapshot>> _assignmentFutures = {};
+
+  Future<QuerySnapshot> _getAssignmentFuture(String doctorUid) {
+    return _assignmentFutures.putIfAbsent(
+      doctorUid,
+      () => FirebaseFirestore.instance
+          .collection('doctorClinicAssignments')
+          .where('doctorId', isEqualTo: doctorUid)
+          .where('status', isEqualTo: 'accepted')
+          .limit(2)
+          .get(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -122,11 +137,7 @@ class DoctorCard extends StatelessWidget {
                           if (doctor.organizationId != null) ...[
                             const SizedBox(width: 6),
                             FutureBuilder<QuerySnapshot>(
-                              future: FirebaseFirestore.instance
-                                  .collection('doctorClinicAssignments')
-                                  .where('doctorId', isEqualTo: doctor.uid)
-                                  .where('status', isEqualTo: 'accepted')
-                                  .get(),
+                              future: _getAssignmentFuture(doctor.uid),
                               builder: (context, snap) {
                                 final docs = snap.data?.docs ?? [];
                                 if (docs.isEmpty) return const SizedBox();

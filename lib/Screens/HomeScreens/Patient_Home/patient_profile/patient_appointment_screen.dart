@@ -97,13 +97,7 @@ class _PatientAppointmentsScreenState
                 itemCount: state.appointments.length,
                 itemBuilder: (context, index) {
                   final apt = state.appointments[index];
-                  final canDelete =
-                      apt.status == 'completed' ||
-                          apt.status == 'cancelled';
-
                   final card = _buildAppointmentCard(apt);
-
-                  if (!canDelete) return card;
 
                   // ← قابل للحذف لو مكتمل أو ملغي
                   return Dismissible(

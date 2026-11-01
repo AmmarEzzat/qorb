@@ -97,18 +97,18 @@ class DiabeticChartCard extends StatelessWidget {
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            "EH-NUR-FRM-005 • $formattedDate",
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 11,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          // Text(
+                          //   "EH-NUR-FRM-005 • $formattedDate",
+                          //   style: TextStyle(
+                          //     color: Colors.grey.shade600,
+                          //     fontSize: 11,
+                          //   ),
+                          //   overflow: TextOverflow.ellipsis,
+                          // ),
                         ],
                       ),
                     ),
-                    if (isDoctorView && onDelete != null)
+                    if (!isDoctorView && onDelete != null)
                       IconButton(
                         icon: const Icon(Icons.delete_outline,
                             color: Colors.red, size: 20),

@@ -73,7 +73,9 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       clinicId = args['clinicId'] as String?;
       clinicName = args['clinicName'] as String?;
       assignmentId = args['assignmentId'] as String?;
-      consultationFee = (args['consultationFee'] as num?)?.toDouble();
+      consultationFee = ((args['consultationFee'] as num?)?.toDouble() ?? 0) > 0
+          ? (args['consultationFee'] as num).toDouble()
+          : ((doctor.consultationPrice ?? 0) > 0 ? doctor.consultationPrice : 150.0);
 
       // Pre-fill phone لو موجود
       final user = context.read<AuthCubit>().currentUser;

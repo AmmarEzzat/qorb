@@ -5,6 +5,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/organization/organization_appointments_screen.dart';
+import 'package:shafy/Screens/organization/organization_financial_dashboard_screen.dart';
 import 'package:shafy/features/organization/model/organization_model.dart';
 import 'package:shafy/features/organization/view_model/organization_cupit.dart';
 import 'package:shafy/features/organization/view_model/organization_state.dart';
@@ -201,6 +202,68 @@ class _OrganizationHomeScreenState extends State<OrganizationHomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // ━━━ بانر لوحة أرباح وتقارير المؤسسة ━━━
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pushNamed(
+                            context, OrganizationFinancialDashboardScreen.route);
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                          border: Border.all(color: Colors.teal.shade200),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.teal.withOpacity(0.06),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.teal.shade50,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.analytics_outlined,
+                                  color: Colors.teal, size: 24),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "لوحة أرباح وتقارير المؤسسة 📊",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      color: AppColors.blueColor,
+                                    ),
+                                  ),
+                                  Text(
+                                    "متابعة دخل الفروع والعيادات الكلية بالرسوم البيانية",
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.arrow_forward_ios,
+                                color: Colors.teal, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+
                     // ━━━ إحصائيات سريعة ━━━
                     GridView.count(
                       crossAxisCount: 2,

@@ -233,16 +233,11 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                       itemCount: state.queue.length,
                       itemBuilder: (_, i) {
                         final patient = state.queue[i];
-                        final canDelete =
-                            patient.status == 'done' ||
-                                patient.status == 'absent';
 
                         final card = _QueueCard(
                           patient: patient,
                           doctorId: doctorId,
                         );
-
-                        if (!canDelete) return card;
 
                         // ← Dismissible للمحذوفين
                         return Dismissible(

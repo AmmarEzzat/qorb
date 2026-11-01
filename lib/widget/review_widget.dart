@@ -175,49 +175,51 @@ class _ReviewWidgetState extends State<ReviewWidget> {
         builder: (context, setState) => AlertDialog(
           title: Text("شاركنا تجربتك",
               textAlign: TextAlign.center),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Stars
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (i) =>
-                    GestureDetector(
-                        onTap: () =>
-                            setState(() => rating = i + 1.0),
-                        child: Padding(
-                            padding: EdgeInsets.all(4),
-                            child: Icon(
-                                i < rating
-                                    ? Icons.star : Icons.star_border,
-                                color: Colors.amber,
-                                size: 36)))),
-              ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Stars
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (i) =>
+                      GestureDetector(
+                          onTap: () =>
+                              setState(() => rating = i + 1.0),
+                          child: Padding(
+                              padding: EdgeInsets.all(4),
+                              child: Icon(
+                                  i < rating
+                                      ? Icons.star : Icons.star_border,
+                                  color: Colors.amber,
+                                  size: 36)))),
+                ),
 
-              Text(
-                  rating == 1 ? "سيء جداً 😞"
-                      : rating == 2 ? "سيء 😕"
-                      : rating == 3 ? "متوسط 😐"
-                      : rating == 4 ? "جيد 😊"
-                      : "ممتاز 🌟",
-                  style: TextStyle(
-                      color: Colors.amber,
-                      fontWeight: FontWeight.bold)),
+                Text(
+                    rating == 1 ? "سيء جداً 😞"
+                        : rating == 2 ? "سيء 😕"
+                        : rating == 3 ? "متوسط 😐"
+                        : rating == 4 ? "جيد 😊"
+                        : "ممتاز 🌟",
+                    style: TextStyle(
+                        color: Colors.amber,
+                        fontWeight: FontWeight.bold)),
 
-              AppSpacing.hLG,
+                AppSpacing.hLG,
 
-              TextField(
-                controller: reviewController,
-                maxLines: 4,
-                maxLength: 300,
-                decoration: InputDecoration(
-                    hintText:
-                    "اكتب تجربتك مع الدكتور...",
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(
-                            AppSizes.radiusMD))),
-              ),
-            ],
+                TextField(
+                  controller: reviewController,
+                  maxLines: 4,
+                  maxLength: 300,
+                  decoration: InputDecoration(
+                      hintText:
+                      "اكتب تجربتك مع الدكتور...",
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                              AppSizes.radiusMD))),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(

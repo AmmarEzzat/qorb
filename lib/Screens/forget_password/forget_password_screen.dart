@@ -90,14 +90,6 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(
         email: email,
-        actionCodeSettings: ActionCodeSettings(
-          url: 'https://shafy-7ed42.firebaseapp.com',
-          handleCodeInApp: true,
-          androidPackageName: 'com.example.shafy',
-          androidInstallApp: true,
-          androidMinimumVersion: '1',
-          iOSBundleId: 'com.example.shafy',
-        ),
       );
 
       _startCooldownTimer();

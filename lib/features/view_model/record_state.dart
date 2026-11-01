@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/helper_function.dart';
+import 'package:shafy/utils/dialog_utils.dart';
 
 abstract class RecordsState {}
 class PrescriptionSuccess extends RecordsState {}
@@ -111,10 +112,23 @@ class RecordsCubit extends Cubit<RecordsState> {
         ).catchError((_) {});
       }
 
-      _cancelSubscription();
+      // 1. إرجاع حالة النجاح لإغلاق الـ Loading Dialog بنجاح
       emit(PrescriptionSuccess());
+
+      // 2. إعادة تحديث واستمرار الـ Stream في الخلفية لضمان بقاء الروشتات القائمة وإضافة الجديدة تلقائياً
+      final currentUid = _auth.currentUser?.uid;
+      _listenKey = null; // إعادة ضبط المفتاح لإجبار التحديث
+      if (currentUid != null) {
+        if (currentUid == doctorId) {
+          getDoctorRecords(silent: true);
+        } else if (currentUid == patientId) {
+          getPatientRecords(silent: true);
+        } else {
+          getDoctorRecords(silent: true);
+        }
+      }
     } catch (e) {
-      emit(RecordsError(e.toString()));
+      emit(RecordsError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 
@@ -161,6 +175,7 @@ class RecordsCubit extends Cubit<RecordsState> {
           .collection('records')
           .where('patientId', isEqualTo: uid)
           .where('status', isEqualTo: 'pending')
+          .limit(25)
           .snapshots()
           .listen((snapshot) {
         final records = snapshot.docs
@@ -204,6 +219,7 @@ class RecordsCubit extends Cubit<RecordsState> {
           .collection('records')
           .where('doctorId', isEqualTo: uid)
           .orderBy('date', descending: true)
+          .limit(25)
           .snapshots()
           .listen((snapshot) {
         final records = snapshot.docs

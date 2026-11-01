@@ -24,11 +24,10 @@ class BuildLoginButton extends StatelessWidget {
     return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is AuthError) {
-          DialogUtils.showMessage(
+          DialogUtils.showErrorDialog(
             context: context,
-            message: state.message,
-            title: l10n.error,
-            posActionName: l10n.ok,
+            error: state.message,
+            title: l10n.alert,
           );
         }
       },
@@ -36,12 +35,11 @@ class BuildLoginButton extends StatelessWidget {
         text: l10n.login,
         colorborder: AppColors.whiteColor,
         onbuttonClicked: () async {
-          if (emailController.text.isEmpty || passwordController.text.isEmpty) {
-            DialogUtils.showMessage(
+          if (emailController.text.trim().isEmpty || passwordController.text.trim().isEmpty) {
+            DialogUtils.showErrorDialog(
               context: context,
-              message: l10n.fillAllFields,
-              title: l10n.error,
-              posActionName: l10n.error,
+              error: "من فضلك ادخل البريد الإلكتروني وكلمة المرور لإتمام الدخول. 🔑",
+              title: l10n.alert,
             );
             return;
           }

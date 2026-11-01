@@ -10,6 +10,7 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/empty_state_widget.dart';
 
 class BrowseClinicsScreen extends StatefulWidget {
   static const String route = "BrowseClinicsScreen";
@@ -48,16 +49,25 @@ class _BrowseClinicsScreenState extends State<BrowseClinicsScreen> {
           stream: FirebaseFirestore.instance
               .collection('clinics')
               .where('branchId', isEqualTo: branchId)
+              .limit(25)
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+            if (snapshot.hasError) {
+              return const EmptyStateWidget(
+                icon: Icons.error_outline,
+                title: "تعذر التحميل",
+                message: "حدث خطأ أثناء تحميل العيادات، يرجى إعادة المحاولة.",
+              );
+            }
             final docs = snapshot.data?.docs ?? [];
             if (docs.isEmpty) {
-              return Center(
-                child: Text("لا توجد عيادات في هذا الفرع بعد",
-                    style: TextStyle(color: Colors.grey.shade500)),
+              return const EmptyStateWidget(
+                icon: Icons.local_hospital_outlined,
+                title: "لا توجد عيادات مسجلة",
+                message: "لم يتم إضافة أية عيادات لهذا الفرع بعد.",
               );
             }
 

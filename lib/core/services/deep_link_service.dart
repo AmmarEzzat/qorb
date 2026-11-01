@@ -69,9 +69,10 @@ class DeepLinkService {
 
     if (oobCode == null || oobCode.isEmpty) return;
 
-    if (mode == 'resetPassword') {
-      _handleResetPassword(oobCode);
-    }
+    // Disabled in-app reset to allow Firebase Auth standard web reset flow
+    // if (mode == 'resetPassword') {
+    //   _handleResetPassword(oobCode);
+    // }
   }
 
   /// Handles resetting password using the oobCode

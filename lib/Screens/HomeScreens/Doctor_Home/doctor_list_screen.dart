@@ -20,10 +20,14 @@ class DoctorsListScreen extends StatefulWidget {
 
 class _DoctorsListScreenState extends State<DoctorsListScreen> {
   final searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  DocumentSnapshot? _lastDocument;
   List<UserModel> allDoctors = [];
   List<UserModel> filteredDoctors = [];
   String selectedSpec = "الكل";
   bool isLoading = true;
+  bool isMoreLoading = false;
+  bool hasMore = true;
   bool selectMode = false;
 
   @override
@@ -42,47 +46,68 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       screenName: 'DoctorsListScreen',
       screenClass: 'DoctorsListScreen',
     );
+    _scrollController.addListener(_onScroll);
     _loadDoctors();
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     searchController.dispose();
     super.dispose();
   }
 
+  void _onScroll() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
+        !isMoreLoading &&
+        hasMore &&
+        !isLoading &&
+        searchController.text.trim().isEmpty) {
+      _loadMoreDoctors();
+    }
+  }
+
+  String _normalizeText(String text) {
+    return text
+        .toLowerCase()
+        .trim()
+        .replaceAll(RegExp(r'[أإآ]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي')
+        .replaceAll(RegExp(r'[\u064B-\u0652]'), '');
+  }
+
   Future<void> _loadDoctors() async {
-    setState(() => isLoading = true);
+    setState(() {
+      isLoading = true;
+      hasMore = true;
+      _lastDocument = null;
+    });
     try {
-      var result = await FirebaseFirestore.instance
+      var query = FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: 'doctor')
-          .limit(20)
-          .get();
+          .limit(15);
+
+      var result = await query.get();
+
+      if (result.docs.isEmpty) {
+        query = FirebaseFirestore.instance
+            .collection('users')
+            .where('role', isEqualTo: 'Doctor')
+            .limit(15);
+        result = await query.get();
+      }
 
       var doctors = result.docs
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
           .where((d) => d.listedInDoctorSearch != false && d.organizationId == null)
           .toList();
 
-      if (doctors.isEmpty) {
-        final allUsers = await FirebaseFirestore.instance
-            .collection('users')
-            .get();
-
-        doctors = allUsers.docs
-            .where((doc) {
-              final role =
-                  (doc.data()['role'] ?? '').toString().trim().toLowerCase();
-              if (role != 'doctor') return false;
-              // استبعاد دكاترة المؤسسة فقط من قائمة البحث المستقلة
-              final isOrgDoctor = doc.data()['listedInDoctorSearch'] == false ||
-                  doc.data()['organizationId'] != null;
-              return !isOrgDoctor;
-            })
-            .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-            .toList();
+      if (result.docs.isNotEmpty) {
+        _lastDocument = result.docs.last;
       }
+      hasMore = result.docs.length >= 15;
 
       setState(() {
         allDoctors = doctors;
@@ -102,13 +127,57 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
     }
   }
 
+  Future<void> _loadMoreDoctors() async {
+    if (isMoreLoading || !hasMore || _lastDocument == null) return;
+    setState(() => isMoreLoading = true);
+
+    try {
+      var query = FirebaseFirestore.instance
+          .collection('users')
+          .where('role', isEqualTo: 'doctor')
+          .startAfterDocument(_lastDocument!)
+          .limit(15);
+
+      var result = await query.get();
+
+      if (result.docs.isEmpty) {
+        query = FirebaseFirestore.instance
+            .collection('users')
+            .where('role', isEqualTo: 'Doctor')
+            .startAfterDocument(_lastDocument!)
+            .limit(15);
+        result = await query.get();
+      }
+
+      var newDoctors = result.docs
+          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
+          .where((d) => d.listedInDoctorSearch != false && d.organizationId == null)
+          .toList();
+
+      if (result.docs.isNotEmpty) {
+        _lastDocument = result.docs.last;
+      }
+      hasMore = result.docs.length >= 15;
+
+      setState(() {
+        allDoctors.addAll(newDoctors);
+        isMoreLoading = false;
+      });
+
+      _filter();
+    } catch (_) {
+      setState(() => isMoreLoading = false);
+    }
+  }
+
   void _filter() {
-    final query = searchController.text.toLowerCase().trim();
+    final query = _normalizeText(searchController.text);
     setState(() {
       filteredDoctors = allDoctors.where((d) {
         final matchSearch = query.isEmpty ||
-            (d.name ?? '').toLowerCase().contains(query) ||
-            (d.specialization ?? '').toLowerCase().contains(query);
+            _normalizeText(d.name ?? '').contains(query) ||
+            _normalizeText(d.specialization ?? '').contains(query) ||
+            (d.phone ?? '').contains(query);
 
         bool matchSpec = selectedSpec == "الكل";
         if (!matchSpec) {
@@ -281,10 +350,19 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                   : RefreshIndicator(
                 onRefresh: _loadDoctors,
                 child: ListView.builder(
+                  controller: _scrollController,
                   padding: EdgeInsets.symmetric(
                       horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
-                  itemCount: filteredDoctors.length,
+                  itemCount: filteredDoctors.length + (isMoreLoading ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (index == filteredDoctors.length) {
+                      return Padding(
+                        padding: EdgeInsets.all(AppSizes.spaceMD),
+                        child: const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      );
+                    }
                     final doctor = filteredDoctors[index];
                     return DoctorCard(
                       doctor: doctor,

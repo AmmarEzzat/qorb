@@ -174,12 +174,7 @@ class _DoctorAppointmentsScreenState
       itemCount: appointments.length,
       itemBuilder: (context, index) {
         final apt = appointments[index];
-        final canDelete = apt.status == 'completed' ||
-            apt.status == 'cancelled';
-
         final card = _buildAppointmentCard(apt);
-
-        if (!canDelete) return card;
 
         return Dismissible(
           key: Key(apt.id),
@@ -439,7 +434,7 @@ class _DoctorAppointmentsScreenState
               ],
             ),
 
-          if (apt.status == 'confirmed' && _canManage)
+          if ((apt.status == 'confirmed' || apt.status == 'in_consultation' || apt.status == 'waiting' || apt.status == 'in_queue') && _canManage)
             Row(
               children: [
                 Expanded(
@@ -456,7 +451,26 @@ class _DoctorAppointmentsScreenState
                         style: TextStyle(color: Colors.white)),
                   ),
                 ),
-                if (_doctorId == null) ...[
+                AppSpacing.wSM,
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: Colors.red),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                    ),
+                    onPressed: () => context
+                        .read<AppointmentCubit>()
+                        .cancelAppointment(apt.id),
+                    child: Text("إلغاء الموعد ❌",
+                        style: TextStyle(color: Colors.red)),
+                  ),
+                ),
+                // زار الروشتة الإلكترونية يظهر فقط للمرضى المباشرين المسجلين على التطبيق (وليس مرضى العيادة walk-in)
+                if (_doctorId == null &&
+                    apt.patientId.isNotEmpty &&
+                    !apt.patientId.startsWith('walk-in') &&
+                    apt.patientId.length >= 20) ...[
                   AppSpacing.wSM,
                   Expanded(
                     child: OutlinedButton.icon(

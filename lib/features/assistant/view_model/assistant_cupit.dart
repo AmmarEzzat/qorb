@@ -538,6 +538,27 @@ class AssistantCubit extends Cubit<AssistantState> {
           await _db.collection('appointments').doc(aptId).update({
             'status': aptStatus,
           });
+
+          // تحرير قفل الموعد فوراً عند الغياب أو الإلغاء لإتاحته لمريض آخر
+          if (aptStatus == 'cancelled') {
+            final aptDoc = await _db.collection('appointments').doc(aptId).get();
+            if (aptDoc.exists) {
+              final data = aptDoc.data() ?? {};
+              final date = data['date'] as String? ?? '';
+              final time = data['time'] as String? ?? '';
+              final docId = data['doctorId'] as String? ?? doctorId;
+
+              if (date.isNotEmpty && time.isNotEmpty && docId.isNotEmpty) {
+                final slotLockId = '${date}_${time.replaceAll(':', '-')}';
+                await _db
+                    .collection('doctors')
+                    .doc(docId)
+                    .collection('booked_slots')
+                    .doc(slotLockId)
+                    .delete();
+              }
+            }
+          }
         }
       }
 

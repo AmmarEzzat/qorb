@@ -55,15 +55,15 @@ class AuthCubit extends Cubit<AuthState> {
         } else if (errCode == 'invalid-credential' || errMessage.contains('INVALID-CREDENTIAL') || errMessage.contains('INVALID_LOGIN_CREDENTIALS')) {
           emit(AuthError('البريد أو كلمة المرور غلط'));
         } else if (errCode.contains('request') || errMessage.contains('REQUEST') || errMessage.contains('BLOCKED')) {
-          emit(AuthError('خطأ في الاتصال: يرجى التحقق من قيود الـ API Key أو إضافة مانع الإعلانات.'));
+          emit(AuthError('يرجى التحقق من اتصال الإنترنت أو إغلاق تطبيقات منع الإعلانات. 📶'));
         } else {
-          emit(AuthError('البريد أو كلمة المرور غلط'));
+          emit(AuthError('البريد الإلكتروني أو كلمة المرور غير صحيحة. 🔑'));
         }
       }
     } on FirebaseException catch (e) {
-      if (!isClosed) emit(AuthError('خطأ في قاعدة البيانات: ${e.code}'));
+      if (!isClosed) emit(AuthError(DialogUtils.getFriendlyErrorMessage(e)));
     } catch (e) {
-      if (!isClosed) emit(AuthError('خطأ غير متوقع: ${e.toString()}'));
+      if (!isClosed) emit(AuthError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 

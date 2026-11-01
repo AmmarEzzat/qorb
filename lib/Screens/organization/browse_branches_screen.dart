@@ -10,6 +10,7 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/empty_state_widget.dart';
 
 class BrowseBranchesScreen extends StatefulWidget {
   static const String route = "BrowseBranchesScreen";
@@ -48,16 +49,25 @@ class _BrowseBranchesScreenState extends State<BrowseBranchesScreen> {
           stream: FirebaseFirestore.instance
               .collection('branches')
               .where('organizationId', isEqualTo: organizationId)
+              .limit(25)
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+            if (snapshot.hasError) {
+              return const EmptyStateWidget(
+                icon: Icons.error_outline,
+                title: "تعذر التحميل",
+                message: "حدث خطأ أثناء تحميل الفروع، يرجى الفحص وإعادة المحاولة.",
+              );
+            }
             final docs = snapshot.data?.docs ?? [];
             if (docs.isEmpty) {
-              return Center(
-                child: Text("لا توجد فروع بعد",
-                    style: TextStyle(color: Colors.grey.shade500)),
+              return const EmptyStateWidget(
+                icon: Icons.store_outlined,
+                title: "لا توجد فروع مسجلة",
+                message: "لم يتم إضافة أية فروع لهذه المؤسسة الطبية بعد.",
               );
             }
 

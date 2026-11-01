@@ -140,37 +140,35 @@ class _DiabeticChartsScreenState extends State<DiabeticChartsScreen> {
                 return DiabeticChartCard(
                   chart: chart,
                   isDoctorView: isDoctorView,
-                  onDelete: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text("تأكيد الحذف"),
-                        content: Text(
-                          isDoctorView
-                              ? "هل تريد حذف هذا المخطط من سجلك كطبيب؟"
-                              : "هل تريد حذف هذا التقرير من سجلك الشخصي؟",
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text("إلغاء"),
-                          ),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              if (isDoctorView) {
-                                context.read<DiabeticChartCubit>().deleteDoctorChart(chart.id);
-                              } else {
-                                context.read<DiabeticChartCubit>().deletePatientChart(chart.id);
-                              }
-                            },
-                            child: const Text("حذف", style: TextStyle(color: Colors.white)),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                  onDelete: !isDoctorView
+                      ? () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text("تأكيد الحذف"),
+                              content: const Text("هل تريد حذف هذا التقرير من سجلك الشخصي؟"),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text("إلغاء"),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.red),
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    context
+                                        .read<DiabeticChartCubit>()
+                                        .deletePatientChart(chart.id);
+                                  },
+                                  child: const Text("حذف",
+                                      style: TextStyle(color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      : null,
                 );
               },
             );

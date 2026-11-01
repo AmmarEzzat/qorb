@@ -8,38 +8,57 @@ class SearchCubit extends Cubit<SearchState> {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Future<void> searchPatient(String query) async {
-    if (query.trim().isEmpty) {
-      emit(SearchInitial());
-      return;
-    }
+  String _normalizeText(String text) {
+    return text
+        .toLowerCase()
+        .trim()
+        .replaceAll(RegExp(r'[أإآ]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي')
+        .replaceAll(RegExp(r'[\u064B-\u0652]'), '');
+  }
 
-    if (query.trim().length < 2) {
+  Future<void> searchPatient(String query) async {
+    final cleanQuery = _normalizeText(query);
+    if (cleanQuery.isEmpty) {
+      emit(SearchInitial());
       return;
     }
 
     emit(SearchLoading());
 
     try {
-      final result = await _firestore
+      // جلب المرضى بحجم أوسع حتى لا يتم استبعاد مرضى لمجرد ترتيب إنشائهم
+      final resultLower = await _firestore
           .collection('users')
           .where('role', isEqualTo: 'patient')
+          .limit(100)
           .get();
 
-      final searchQuery = query.trim().toLowerCase();
+      var docs = resultLower.docs;
 
-      final List<UserModel> patients = result.docs
-          .map(
-            (doc) => UserModel.fromJson(
-          doc.data(),
-          doc.id,
-        ),
-      )
-          .where(
-            (user) =>
-        (user.username ?? '').toLowerCase().contains(searchQuery) ||
-            (user.name ?? '').toLowerCase().contains(searchQuery),
-      )
+      if (docs.isEmpty) {
+        final resultUpper = await _firestore
+            .collection('users')
+            .where('role', isEqualTo: 'Patient')
+            .limit(100)
+            .get();
+        docs = resultUpper.docs;
+      }
+
+      final List<UserModel> patients = docs
+          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
+          .where((user) {
+            final name = _normalizeText(user.name ?? '');
+            final username = _normalizeText(user.username ?? '');
+            final phone = (user.phone ?? '').trim();
+            final email = (user.email ?? '').toLowerCase().trim();
+
+            return name.contains(cleanQuery) ||
+                username.contains(cleanQuery) ||
+                phone.contains(cleanQuery) ||
+                email.contains(cleanQuery);
+          })
           .toList();
 
       if (patients.isEmpty) {
@@ -53,7 +72,8 @@ class SearchCubit extends Cubit<SearchState> {
   }
 
   Future<void> searchDoctor(String query) async {
-    if (query.trim().isEmpty) {
+    final cleanQuery = _normalizeText(query);
+    if (cleanQuery.isEmpty) {
       emit(SearchInitial());
       return;
     }
@@ -61,28 +81,38 @@ class SearchCubit extends Cubit<SearchState> {
     emit(SearchLoading());
 
     try {
-      final result = await _firestore
+      final resultLower = await _firestore
           .collection('users')
           .where('role', isEqualTo: 'doctor')
+          .limit(100)
           .get();
 
-      final searchQuery = query.trim().toLowerCase();
+      var docs = resultLower.docs;
 
-      final List<UserModel> doctors = result.docs
-          .map(
-            (doc) => UserModel.fromJson(
-          doc.data(),
-          doc.id,
-        ),
-      )
+      if (docs.isEmpty) {
+        final resultUpper = await _firestore
+            .collection('users')
+            .where('role', isEqualTo: 'Doctor')
+            .limit(100)
+            .get();
+        docs = resultUpper.docs;
+      }
+
+      final List<UserModel> doctors = docs
+          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
           .where((user) {
-        // دكاترة المؤسسة فقط (listedInDoctorSearch == false أو عنده organizationId) مش في البحث العادي
-        if (user.listedInDoctorSearch == false || user.organizationId != null) {
-          return false;
-        }
-        return (user.name ?? '').toLowerCase().contains(searchQuery) ||
-            (user.specialization ?? '').toLowerCase().contains(searchQuery);
-      }).toList();
+            if (user.listedInDoctorSearch == false || user.organizationId != null) {
+              return false;
+            }
+            final name = _normalizeText(user.name ?? '');
+            final spec = _normalizeText(user.specialization ?? '');
+            final phone = (user.phone ?? '').trim();
+
+            return name.contains(cleanQuery) ||
+                spec.contains(cleanQuery) ||
+                phone.contains(cleanQuery);
+          })
+          .toList();
 
       if (doctors.isEmpty) {
         emit(SearchEmpty());

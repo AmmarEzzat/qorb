@@ -374,14 +374,14 @@ class _DiabeticChartScreenState extends State<DiabeticChartScreen> {
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
-              const Text(
-                "EH-NUR-FRM-005",
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black54,
-                ),
-              ),
+              // const Text(
+              //   "EH-NUR-FRM-005",
+              //   style: TextStyle(
+              //     fontSize: 11,
+              //     fontWeight: FontWeight.w600,
+              //     color: Colors.black54,
+              //   ),
+              // ),
             ],
           ),
         ),
@@ -454,20 +454,20 @@ class _DiabeticChartScreenState extends State<DiabeticChartScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _mrnController,
-                  keyboardType: TextInputType.text,
-                  decoration: InputDecoration(
-                    labelText: _isEnglish ? "MRN" : "الرقم الطبي (MRN)",
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
+              // const SizedBox(width: 12),
+              // Expanded(
+              //   child: TextField(
+              //     controller: _mrnController,
+              //     keyboardType: TextInputType.text,
+              //     decoration: InputDecoration(
+              //       labelText: _isEnglish ? "MRN" : "الرقم الطبي (MRN)",
+              //       isDense: true,
+              //       filled: true,
+              //       fillColor: Colors.white,
+              //       border: const OutlineInputBorder(),
+              //     ),
+              //   ),
+              // ),
             ],
           ),
         ],
@@ -811,15 +811,7 @@ class _DiabeticChartScreenState extends State<DiabeticChartScreen> {
   Widget _buildFooter() {
     return Column(
       children: [
-        const Divider(),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: const [
-            Text("EH-NUR-FRM-005 / Diabetic Chart", style: TextStyle(fontSize: 10, color: Colors.grey)),
-            Text("Page 1 of 1", style: TextStyle(fontSize: 10, color: Colors.grey)),
-          ],
-        ),
-        const SizedBox(height: 10),
+
         Text(
           _isEnglish
               ? "Diabetic Chart Form - Certified System Version"
