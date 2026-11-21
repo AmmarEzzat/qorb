@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shafy/core/server/collections.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 
 abstract class AuthRepository {
@@ -27,7 +28,8 @@ class FirebaseAuthRepository implements AuthRepository {
     final user = _auth.currentUser;
     if (user == null) return null;
 
-    final doc = await _firestore.collection('users').doc(user.uid).get();
+    final doc =
+        await _firestore.collection(AppCollections.users).doc(user.uid).get();
     if (!doc.exists || doc.data() == null) return null;
 
     return UserModel.fromJson(doc.data()!, doc.id);

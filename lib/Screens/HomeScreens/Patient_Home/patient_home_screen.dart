@@ -32,6 +32,7 @@ import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/utils/medicine_adherence.dart';
 
 import '../../../core/notifications/notification_service.dart';
+import '../Doctor_Home/widget/shimer_box.dart';
 
 class PatientHomeScreen extends StatefulWidget {
   static String route = "PatientHomeScreen";
@@ -42,63 +43,7 @@ class PatientHomeScreen extends StatefulWidget {
       _PatientHomeScreenState();
 }
 
-/// بلوك رمادي بيلمع (shimmer) بسيط من غير أي package خارجي.
-/// نفس اللي في شاشة الدكتور - بيتحط مكان أي عنصر لسه بياناته مجاش.
-class _ShimmerBox extends StatefulWidget {
-  final double width;
-  final double height;
-  final BorderRadius? borderRadius;
 
-  const _ShimmerBox({
-    required this.width,
-    required this.height,
-    this.borderRadius,
-  });
-
-  @override
-  State<_ShimmerBox> createState() => _ShimmerBoxState();
-}
-
-class _ShimmerBoxState extends State<_ShimmerBox>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.25, end: 0.55).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _opacity,
-      builder: (context, child) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: _opacity.value),
-            borderRadius: widget.borderRadius ?? BorderRadius.circular(AppSizes.radiusSM),
-          ),
-        );
-      },
-    );
-  }
-}
 
 class _PatientHomeScreenState extends State<PatientHomeScreen> {
   AppLocalizations get l10n => AppLocalizations.of(context)!;
@@ -663,16 +608,16 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                       child: user == null
                           ? Column(
                         children: [
-                          _ShimmerBox(
+                          ShimmerBox(
                             width: AppSizes.avatarLG * 2,
                             height: AppSizes.avatarLG * 2,
                             borderRadius:
                             BorderRadius.circular(AppSizes.avatarLG),
                           ),
                           SizedBox(height: AppSizes.h(2)),
-                          _ShimmerBox(width: 130, height: 18),
+                          ShimmerBox(width: 130, height: 18),
                           SizedBox(height: AppSizes.h(1)),
-                          _ShimmerBox(
+                          ShimmerBox(
                             width: 150,
                             height: 26,
                             borderRadius: BorderRadius.circular(AppSizes.radiusXL),
@@ -717,7 +662,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                               BorderRadius.circular(AppSizes.radiusXL),
                             ),
                             child: Text(
-                              "@${user.username}  •  age: ${user.age}",
+                              "${user.username} "
+                                  // " •  age: ${user.age}"
+                                  "",
                               style: AppStyles.w800white
                                   .copyWith(fontSize: AppSizes.md),
                               textAlign: TextAlign.center,

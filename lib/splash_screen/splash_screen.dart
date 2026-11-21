@@ -1,5 +1,7 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shafy/app/home_decider.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'dart:async';
 
@@ -99,7 +101,21 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           _showNewImage = true;
         });
 
-
+        // التوجيه الفوري والحي للشاشة المناسبة بعد اكتمال الأنيميشن
+        Timer(const Duration(milliseconds: 1200), () {
+          if (!mounted) return;
+          final user = FirebaseAuth.instance.currentUser;
+          if (user != null) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => HomeDecider(uid: user.uid),
+              ),
+            );
+          } else {
+            Navigator.pushReplacementNamed(context, LoginScreen.route);
+          }
+        });
       }
     });
   }

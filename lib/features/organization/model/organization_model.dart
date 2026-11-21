@@ -12,11 +12,36 @@ class OrganizationModel {
   final String adminUid;
   final DateTime? createdAt;
 
+  final bool? isApproved;
+  final bool? isActive;
+  final bool? subscriptionActive;
+  final DateTime? subscriptionEndDate;
+  final String? applicationStatus; // 'pending' | 'approved' | 'rejected' | 'suspended'
+  final String? rejectionReason;
+  final String? orgType;
+  final String? phone;
+  final String? address;
+  final String? responsiblePerson;
+  final int? estimatedDoctorsCount;
+  final String? verificationDocUrl;
+
   OrganizationModel({
     required this.id,
     required this.name,
     required this.adminUid,
     this.createdAt,
+    this.isApproved,
+    this.isActive,
+    this.subscriptionActive,
+    this.subscriptionEndDate,
+    this.applicationStatus,
+    this.rejectionReason,
+    this.orgType,
+    this.phone,
+    this.address,
+    this.responsiblePerson,
+    this.estimatedDoctorsCount,
+    this.verificationDocUrl,
   });
 
   factory OrganizationModel.fromJson(Map<String, dynamic> json, String id) {
@@ -25,6 +50,20 @@ class OrganizationModel {
       name: json['name'] ?? '',
       adminUid: json['adminUid'] ?? '',
       createdAt: (json['createdAt'] as Timestamp?)?.toDate(),
+      isApproved: json['isApproved'],
+      isActive: json['isActive'],
+      subscriptionActive: json['subscriptionActive'],
+      subscriptionEndDate: json['subscriptionEndDate'] != null
+          ? (json['subscriptionEndDate'] as Timestamp).toDate()
+          : null,
+      applicationStatus: json['applicationStatus'],
+      rejectionReason: json['rejectionReason'],
+      orgType: json['orgType'],
+      phone: json['phone'],
+      address: json['address'],
+      responsiblePerson: json['responsiblePerson'],
+      estimatedDoctorsCount: json['estimatedDoctorsCount'],
+      verificationDocUrl: json['verificationDocUrl'],
     );
   }
 
@@ -35,6 +74,20 @@ class OrganizationModel {
       'createdAt': createdAt != null
           ? Timestamp.fromDate(createdAt!)
           : Timestamp.now(),
+      'isApproved': isApproved,
+      'isActive': isActive,
+      'subscriptionActive': subscriptionActive,
+      'subscriptionEndDate': subscriptionEndDate != null
+          ? Timestamp.fromDate(subscriptionEndDate!)
+          : null,
+      'applicationStatus': applicationStatus,
+      'rejectionReason': rejectionReason,
+      'orgType': orgType,
+      'phone': phone,
+      'address': address,
+      'responsiblePerson': responsiblePerson,
+      'estimatedDoctorsCount': estimatedDoctorsCount,
+      'verificationDocUrl': verificationDocUrl,
     };
   }
 }

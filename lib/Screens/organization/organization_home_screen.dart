@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/auth/application_review_screen.dart';
 import 'package:shafy/Screens/organization/organization_appointments_screen.dart';
 import 'package:shafy/Screens/organization/organization_financial_dashboard_screen.dart';
 import 'package:shafy/features/organization/model/organization_model.dart';
@@ -263,6 +264,94 @@ class _OrganizationHomeScreenState extends State<OrganizationHomeScreen> {
                         ),
                       ),
                     ),
+
+                    // ━━━ بانر حالة الاشتراك والتجديد المبكر للمؤسسة ━━━
+                    // يظهر فقط عند وجود تاريخ اشتراك حقيقي (بدون +30 يوم وهمي).
+                    if (_organization != null)
+                      StreamBuilder<DocumentSnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('organizations')
+                            .doc(_organization!.id)
+                            .snapshots(),
+                        builder: (context, orgSnap) {
+                          final orgData = orgSnap.data?.data() as Map<String, dynamic>? ?? {};
+                          final planName = orgData['selectedPlanName'];
+                          final subEndDate =
+                              (orgData['subscriptionEndDate'] as Timestamp?)?.toDate();
+                          final subActive = orgData['subscriptionActive'] == true;
+
+                          if (subEndDate == null) {
+                            return const SizedBox.shrink();
+                          }
+
+                          final displayPlan = (planName == null ||
+                                  planName.toString().isEmpty)
+                              ? 'باقة المؤسسات'
+                              : planName.toString();
+                          final diffDays = subEndDate.difference(DateTime.now()).inDays;
+                          final remainingDays = diffDays > 0 ? diffDays : 0;
+                          final ended = !subActive || remainingDays == 0;
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.teal.shade50,
+                              borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                              border: Border.all(color: Colors.teal.shade200),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.star_outline, color: Colors.teal, size: 24),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            "الباقة: $displayPlan",
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.teal),
+                                          ),
+                                          Text(
+                                            ended
+                                                ? "انتهى الاشتراك — يرجى التجديد ⚠️"
+                                                : "باقي $remainingDays يوماً على نهاية الاشتراك ⏳",
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: ended
+                                                  ? Colors.red.shade800
+                                                  : Colors.teal.shade900,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.blueColor,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                    ),
+                                    onPressed: () {
+                                      Navigator.pushNamed(context, ApplicationReviewScreen.route);
+                                    },
+                                    icon: const Icon(Icons.refresh, color: Colors.white, size: 16),
+                                    label: const Text("تجديد الاشتراك / اختيار باقة جديدة ⚡",
+                                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
 
                     // ━━━ إحصائيات سريعة ━━━
                     GridView.count(

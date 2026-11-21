@@ -100,8 +100,14 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       }
 
       var doctors = result.docs
+          .where((doc) => doc.data()['isDeleted'] != true)
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-          .where((d) => d.listedInDoctorSearch != false && d.organizationId == null)
+          .where((d) =>
+              d.listedInDoctorSearch != false &&
+              d.organizationId == null &&
+              d.isApproved == true &&
+              d.isActive != false &&
+              d.subscriptionActive != false)
           .toList();
 
       if (result.docs.isNotEmpty) {
@@ -150,8 +156,14 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       }
 
       var newDoctors = result.docs
+          .where((doc) => doc.data()['isDeleted'] != true)
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-          .where((d) => d.listedInDoctorSearch != false && d.organizationId == null)
+          .where((d) =>
+              d.listedInDoctorSearch != false &&
+              d.organizationId == null &&
+              d.isApproved == true &&
+              d.isActive != false &&
+              d.subscriptionActive != false)
           .toList();
 
       if (result.docs.isNotEmpty) {

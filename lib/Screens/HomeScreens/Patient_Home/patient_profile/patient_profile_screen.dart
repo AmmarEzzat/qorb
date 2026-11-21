@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shafy/core/storage/cloudinary_service.dart';
+import 'package:shafy/features/auth/Register/register_screen.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
@@ -229,15 +230,15 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                           label: l10n.email,
                           value: user?.email ?? '',
                         ),
-                        _buildInfoCard(
-                          icon: Icons.phone_outlined,
-                          label: l10n.assistantPhone,
-                          value: user?.phone ?? '',
-                        ),
+                        // _buildInfoCard(
+                        //   icon: Icons.phone_outlined,
+                        //   label: l10n.assistantPhone,
+                        //   value: user?.phone ?? '',
+                        // ),
                         _buildInfoCard(
                           icon: Icons.cake_outlined,
                           label: l10n.appointmentDate,
-                          value: user?.age ?? '',
+                          value: "${user?.age ?? 0} ",
                         ),
                         _buildInfoCard(
                           icon: Icons.alternate_email,
@@ -268,6 +269,50 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                       (route) => false);
                             }
                           },
+                        ),
+
+                        SizedBox(height: AppSizes.h(1.5)),
+
+                        TextButton(
+                          onPressed: () async {
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('حذف الحساب'),
+                                content: const Text(
+                                  'سيتم أرشفة حسابك مع سبب الحذف، وحذف تسجيل الدخول حتى تتمكن من إنشاء حساب جديد بنفس البريد إن رغبت.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: Text(l10n.cancel),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: Text(
+                                      l10n.delete,
+                                      style: const TextStyle(color: Colors.red),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm != true || !context.mounted) return;
+
+                            await context.read<AuthCubit>().deleteOwnAccount(
+                                  reason: 'حذف الحساب بطلب من المستخدم',
+                                );
+                            if (!context.mounted) return;
+                            Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              RegisterScreen.route,
+                              (route) => false,
+                            );
+                          },
+                          child: const Text(
+                            'حذف الحساب نهائياً',
+                            style: TextStyle(color: Colors.red),
+                          ),
                         ),
                       ],
                     ),

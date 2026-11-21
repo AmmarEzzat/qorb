@@ -63,7 +63,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
           'uid': patient.uid,
           'name': patient.name ?? '',
           'username': patient.username ?? '',
-          'age': patient.age,
+          'age': patient.age.toString(),
         });
         if (recentSearches.length > 5) recentSearches.removeLast();
       });
@@ -222,7 +222,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                               return SearchPatientCard(
                                 name: patient.name ?? '',
                                 username: patient.username ?? '',
-                                age: patient.age,
+                                age: patient.age.toString(),
                                 photoUrl: patient.photoUrl,
                                 onSelect: () {
                                   Navigator.pushNamed(

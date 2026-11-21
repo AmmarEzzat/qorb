@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -126,18 +127,19 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       final endTime = schedule['endTime'] as String;
 
       // جيب المحجوزة
+      // الأوقات المحجوزة من booked_slots (من غير أي بيانات مرضى).
+      // id كل وثيقة = <date>_<HH-mm> وبتتمسح أول ما الموعد يتلغي.
+      final prefix = '${date}_';
       final bookedSnap = await _db
-          .collection('appointments')
-          .where('doctorId', isEqualTo: doctorId)
-          .where('date', isEqualTo: date)
+          .collection('doctors')
+          .doc(doctorId)
+          .collection('booked_slots')
+          .where(FieldPath.documentId, isGreaterThanOrEqualTo: prefix)
+          .where(FieldPath.documentId, isLessThan: '$prefix\uf8ff')
           .get();
 
       final bookedTimes = bookedSnap.docs
-          .where((d) {
-            final st = (d.data()['status'] ?? '').toString();
-            return st != 'cancelled' && st != 'declined' && st != 'absent' && st != 'rejected';
-          })
-          .map((d) => d.data()['time'] as String)
+          .map((d) => d.id.substring(prefix.length).replaceFirst('-', ':'))
           .toSet();
 
       final slots = _generateSlots(startTime, endTime, duration, date)
@@ -185,18 +187,19 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       final sTime = schedule['startTime'] as String;
       final eTime = schedule['endTime'] as String;
 
+      // الأوقات المحجوزة من booked_slots (من غير أي بيانات مرضى).
+      // id كل وثيقة = <date>_<HH-mm> وبتتمسح أول ما الموعد يتلغي.
+      final prefix = '${date}_';
       final bookedSnap = await _db
-          .collection('appointments')
-          .where('doctorId', isEqualTo: doctorId)
-          .where('date', isEqualTo: date)
+          .collection('doctors')
+          .doc(doctorId)
+          .collection('booked_slots')
+          .where(FieldPath.documentId, isGreaterThanOrEqualTo: prefix)
+          .where(FieldPath.documentId, isLessThan: '$prefix\uf8ff')
           .get();
 
       final bookedTimes = bookedSnap.docs
-          .where((d) {
-            final st = (d.data()['status'] ?? '').toString();
-            return st != 'cancelled' && st != 'declined' && st != 'absent' && st != 'rejected';
-          })
-          .map((d) => d.data()['time'] as String)
+          .map((d) => d.id.substring(prefix.length).replaceFirst('-', ':'))
           .toSet();
 
       final slots = _generateSlots(sTime, eTime, duration, date)
@@ -247,28 +250,12 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       final userDoc = await _db.collection('users').doc(uid).get();
       final defaultPatientName = userDoc.data()?['name'] ?? '';
       final effectivePatientName =
-          (patientName != null && patientName.trim().isNotEmpty)
-              ? patientName.trim()
-              : defaultPatientName;
+      (patientName != null && patientName.trim().isNotEmpty)
+          ? patientName.trim()
+          : defaultPatientName;
       final patientPhotoUrl = userDoc.data()?['photoUrl'];
 
-      // التحقق الأول: فحص كولكشن appointments الحالية لمنع الحجز المزدوج
-      final existingCheck = await _db
-          .collection('appointments')
-          .where('doctorId', isEqualTo: doctorId)
-          .where('date', isEqualTo: date)
-          .where('time', isEqualTo: time)
-          .get();
-
-      final activeApts = existingCheck.docs.where((doc) {
-        final st = (doc.data()['status'] ?? '').toString();
-        return st != 'cancelled' && st != 'declined' && st != 'absent' && st != 'rejected';
-      }).toList();
-
-      if (activeApts.isNotEmpty) {
-        emit(AppointmentError("عذراً، هذا الموعد تم حجزه للتو من مريض آخر. يرجى اختيار موعد آخر."));
-        return;
-      }
+      // (اتشال فحص appointments: القفل الذري تحت + الـ rules بيمنعوا الحجز المزدوج)
 
       // مفتاح القفل الذري للسلوت لمنع الحجز المزدوج (Atomic Slot Lock)
       final slotLockId = '${date}_${time.replaceAll(':', '-')}';
@@ -317,40 +304,9 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         });
       });
 
-      final aptDocId = createdAptRef?.id ?? '';
 
-      // ← لو الموعد النهارده يتحط في الـ Queue تلقائي
-      if (date == _today && aptDocId.isNotEmpty) {
-        await _syncAppointmentToQueue(
-          doctorId: doctorId,
-          appointmentId: aptDocId,
-          patientName: effectivePatientName,
-          patientPhone: patientPhone,
-          date: date,
-          time: time,
-          clinicId: clinicId,
-          branchId: branchId,
-          organizationId: organizationId,
-        );
-        if (clinicId != null) {
-          await _bumpClinicDailyStats(
-            clinicId: clinicId,
-            branchId: branchId,
-            organizationId: organizationId,
-            date: date,
-            appointmentsDelta: 1,
-            waitingDelta: 1,
-          );
-        }
-      } else if (clinicId != null) {
-        await _bumpClinicDailyStats(
-          clinicId: clinicId,
-          branchId: branchId,
-          organizationId: organizationId,
-          date: date,
-          appointmentsDelta: 1,
-        );
-      }
+      // ملحوظة: المريض مابقاش يكتب في queue ولا clinicDailyStats (الـ rules بتمنع).
+      // الـ queue بتتملي من الدكتور/المساعد (syncTodayAppointmentsToQueue و confirmAppointment).
 
       // ← Schedule تذكير قبل الموعد بساعة
       await _scheduleAppointmentReminder(
@@ -697,7 +653,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           if (organizationId != null) 'organizationId': organizationId,
           'date': date,
           'appointmentsCount':
-              (data['appointmentsCount'] as num? ?? 0) + appointmentsDelta,
+          (data['appointmentsCount'] as num? ?? 0) + appointmentsDelta,
           'waitingCount': (data['waitingCount'] as num? ?? 0) + waitingDelta,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));

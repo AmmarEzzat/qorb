@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shafy/core/server/collections.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 
 abstract class DoctorRepository {
@@ -25,7 +26,7 @@ class FirebaseDoctorRepository implements DoctorRepository {
   @override
   Future<List<UserModel>> fetchDoctors({int limit = 100}) async {
     final snap = await _firestore
-        .collection('users')
+        .collection(AppCollections.users)
         .where('role', isEqualTo: 'doctor')
         .limit(limit)
         .get();
@@ -33,7 +34,7 @@ class FirebaseDoctorRepository implements DoctorRepository {
     var docs = snap.docs;
     if (docs.isEmpty) {
       final snapUpper = await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .where('role', isEqualTo: 'Doctor')
           .limit(limit)
           .get();
@@ -41,8 +42,16 @@ class FirebaseDoctorRepository implements DoctorRepository {
     }
 
     return docs
-        .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-        .where((d) => d.listedInDoctorSearch != false && d.organizationId == null)
+        .map((doc) {
+          final data = doc.data();
+          if (data['isDeleted'] == true) return null;
+          return UserModel.fromJson(data, doc.id);
+        })
+        .whereType<UserModel>()
+        .where((d) =>
+            d.listedInDoctorSearch != false &&
+            d.organizationId == null &&
+            d.isApproved == true)
         .toList();
   }
 
@@ -52,7 +61,7 @@ class FirebaseDoctorRepository implements DoctorRepository {
     if (q.isEmpty) return [];
 
     final snap = await _firestore
-        .collection('users')
+        .collection(AppCollections.users)
         .where('role', isEqualTo: 'patient')
         .limit(limit)
         .get();
@@ -60,7 +69,7 @@ class FirebaseDoctorRepository implements DoctorRepository {
     var docs = snap.docs;
     if (docs.isEmpty) {
       final snapUpper = await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .where('role', isEqualTo: 'Patient')
           .limit(limit)
           .get();

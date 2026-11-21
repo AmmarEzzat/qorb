@@ -1,7 +1,10 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shafy/core/storage/cloudinary_service.dart';
 import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/splash_screen/splash_screen.dart';
 import 'package:shafy/widget/speialization_picker.dart';
 import '../../features/view_model/auth_cubit.dart';
 import '../../features/view_model/auth_state.dart';
@@ -28,6 +31,13 @@ class CompleteProfileScreen extends StatefulWidget {
 class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final specializationController = TextEditingController();
   final licenseController = TextEditingController();
+  final phoneController = TextEditingController();
+  final governorateController = TextEditingController();
+  final areaController = TextEditingController();
+  final clinicNameController = TextEditingController();
+  String? _docUrl;
+  bool _isUploadingDoc = false;
+
   AppLocalizations get l10n => AppLocalizations.of(context)!;
   final usernameController = TextEditingController();
   DateTime? selectedBirthDate;
@@ -47,11 +57,33 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       selectedBirthDate = user.birthDate;
     }
   }
+  @override
   void dispose() {
     specializationController.dispose();
     licenseController.dispose();
     usernameController.dispose();
+    phoneController.dispose();
+    governorateController.dispose();
+    areaController.dispose();
+    clinicNameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadSyndicateCard() async {
+    try {
+      final picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+      if (image != null) {
+        setState(() => _isUploadingDoc = true);
+        final url = await CloudinaryService.uploadImage(image);
+        setState(() {
+          _docUrl = url;
+          _isUploadingDoc = false;
+        });
+      }
+    } catch (_) {
+      setState(() => _isUploadingDoc = false);
+    }
   }
 
   Future<void> pickBirthDate(BuildContext context) async {
@@ -102,20 +134,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     return BlocListener<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is ProfileSaved) {
-            // ← Navigation يدوي هنا لأن StreamBuilder مش بيشوف
-            // تغيير الـ role في Firestore تلقائياً
             if (!context.mounted) return;
-            if (state.role == 'doctor') {
-              Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  DoctorHomeScreen.route,
-                      (r) => false);
-            } else {
-              Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  PatientHomeScreen.route,
-                      (r) => false);
-            }
+            // التوجيه لـ SplashScreen/HomeDecider ليقوم بالتقييم التلقائي وإظهار شاشة المراجعة
+            Navigator.pushNamedAndRemoveUntil(
+                context,
+                SplashScreen.route,
+                (r) => false);
           }
 
           if (state is AuthError) {
@@ -195,12 +219,103 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     AppSpacing.hMD,
                     CustomTextField(
                       borderColor: AppColors.greyColor,
+                      controller: phoneController,
+                      hintText: "01xxxxxxxxx",
+                      labelText: "رقم الموبايل للتواصل (إجباري) 📞",
+                      prefixIcon: const Icon(Icons.phone_outlined,
+                          color: AppColors.greyColor),
+                      labelStyle: const TextStyle(color: AppColors.greyColor),
+                    ),
+                    AppSpacing.hMD,
+                    CustomTextField(
+                      borderColor: AppColors.greyColor,
                       controller: licenseController,
                       hintText: "e.g. 123456",
                       labelText: l10n.licenseNumber,
-                      prefixIcon: Icon(Icons.badge_outlined,
+                      prefixIcon: const Icon(Icons.badge_outlined,
                           color: AppColors.greyColor),
-                      labelStyle: TextStyle(color: AppColors.greyColor),
+                      labelStyle: const TextStyle(color: AppColors.greyColor),
+                    ),
+                    AppSpacing.hMD,
+                    CustomTextField(
+                      borderColor: AppColors.greyColor,
+                      controller: clinicNameController,
+                      hintText: "اسم عيادتك الفردية إن وجدت",
+                      labelText: "اسم العيادة",
+                      prefixIcon: const Icon(Icons.store_outlined,
+                          color: AppColors.greyColor),
+                      labelStyle: const TextStyle(color: AppColors.greyColor),
+                    ),
+                    AppSpacing.hMD,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CustomTextField(
+                            borderColor: AppColors.greyColor,
+                            controller: governorateController,
+                            hintText: "القاهرة / الجيزة ...",
+                            labelText: "المحافظة",
+                            prefixIcon: const Icon(Icons.location_city,
+                                color: AppColors.greyColor),
+                            labelStyle: const TextStyle(color: AppColors.greyColor),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: CustomTextField(
+                            borderColor: AppColors.greyColor,
+                            controller: areaController,
+                            hintText: "المنطقة / الحي",
+                            labelText: "المنطقة",
+                            prefixIcon: const Icon(Icons.map_outlined,
+                                color: AppColors.greyColor),
+                            labelStyle: const TextStyle(color: AppColors.greyColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                    AppSpacing.hMD,
+                    // Upload Syndicate Card Button
+                    GestureDetector(
+                      onTap: _pickAndUploadSyndicateCard,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: _docUrl != null ? Colors.teal.shade50 : Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _docUrl != null ? Colors.teal : AppColors.blueColor),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(_docUrl != null ? Icons.check_circle : Icons.upload_file,
+                                color: _docUrl != null ? Colors.teal : AppColors.blueColor),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _docUrl != null
+                                        ? "تم رفع صورة كارنيه مزاولة المهنة ✅"
+                                        : "رفع صورة كارنيه النقابة / ترخيص المزاولة (إجباري) 📄",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: _docUrl != null ? Colors.teal.shade900 : AppColors.blueColor,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  if (_isUploadingDoc)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 4),
+                                      child: Text("جاري رفع الصورة ...",
+                                          style: TextStyle(fontSize: 11, color: Colors.blue)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
 
@@ -211,9 +326,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                       controller: usernameController,
                       hintText: l10n.username,
                       labelText: l10n.username,
-                      prefixIcon: Icon(Icons.alternate_email,
+                      prefixIcon: const Icon(Icons.alternate_email,
                           color: AppColors.greyColor),
-                      labelStyle: TextStyle(color: AppColors.greyColor),
+                      labelStyle: const TextStyle(color: AppColors.greyColor),
                     ),
                     AppSpacing.hMD,
                     GestureDetector(
@@ -250,13 +365,27 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     isDoctor ? AppColors.blueColor : AppColors.greenColor,
                     onbuttonClicked: () async {
                       if (isDoctor) {
-                        if (specializationController.text.isEmpty ||
-                            licenseController.text.isEmpty) {
+                        final phoneText = phoneController.text.trim();
+                        final egPhoneRegExp = RegExp(r'^01[0125][0-9]{8}$');
+
+                        if (phoneText.isEmpty || !egPhoneRegExp.hasMatch(phoneText)) {
                           DialogUtils.showMessage(
                             context: context,
-                            message: l10n.pleaseenterallthedata,
-                            title: l10n.error,
-                            posActionName: l10n.ok,
+                            message: "من فضلك ادخل رقم هاتف مصري صحيح يتكون من 11 رقم (مثال: 01012345678) 📞",
+                            title: "تنبيه",
+                            posActionName: "حسناً",
+                          );
+                          return;
+                        }
+
+                        if (specializationController.text.trim().isEmpty ||
+                            licenseController.text.trim().isEmpty ||
+                            _docUrl == null) {
+                          DialogUtils.showMessage(
+                            context: context,
+                            message: "من فضلك ادخل التخصص، ورقم المزاولة وارفع صورة كارنيه النقابة لإكمال طلب الانضمام. 📝",
+                            title: "تنبيه",
+                            posActionName: "حسناً",
                           );
                           return;
                         }
@@ -269,8 +398,13 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                         try {
                           await context.read<AuthCubit>().saveProfile(
                             role: role,
-                            specialization: specializationController.text,
-                            licenseNumber: licenseController.text,
+                            specialization: specializationController.text.trim(),
+                            licenseNumber: licenseController.text.trim(),
+                            phone: phoneController.text.trim(),
+                            governorate: governorateController.text.trim(),
+                            area: areaController.text.trim(),
+                            clinicName: clinicNameController.text.trim(),
+                            verificationDocUrl: _docUrl,
                           );
                         } finally {
                           if (context.mounted) {

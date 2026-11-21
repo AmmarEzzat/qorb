@@ -8,6 +8,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/core/server/collections.dart';
 import 'package:shafy/features/organization/model/organization_model.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'organization_state.dart';
@@ -30,25 +31,56 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
   // بتتنادى بعد ما مدير المؤسسة يعمل حساب (email/password) ويختار
   // role = 'organization_admin'. بتنشئ وثيقة المؤسسة وتربطها بحسابه.
-  Future<void> createOrganization({required String name}) async {
+  Future<void> createOrganization({
+    required String name,
+    String? orgType,
+    String? phone,
+    String? address,
+    String? responsiblePerson,
+    int? estimatedDoctorsCount,
+    String? verificationDocUrl,
+  }) async {
     emit(OrganizationLoading());
     try {
       final uid = _auth.currentUser!.uid;
 
-      final orgRef = _db.collection('organizations').doc();
+      final orgRef = _db.collection(AppCollections.organizations).doc();
       final org = OrganizationModel(
         id: orgRef.id,
         name: name,
         adminUid: uid,
         createdAt: DateTime.now(),
+        isApproved: false,
+        isActive: true,
+        subscriptionActive: false,
+        applicationStatus: 'pending',
+        orgType: orgType,
+        phone: phone,
+        address: address,
+        responsiblePerson: responsiblePerson,
+        estimatedDoctorsCount: estimatedDoctorsCount,
+        verificationDocUrl: verificationDocUrl,
       );
-      await orgRef.set(org.toJson());
+      await orgRef.set({
+        ...org.toJson(),
+        'subscriptionActive': false,
+        'subscriptionEndDate': null,
+        'isDeleted': false,
+      });
 
       // نربط حساب اليوزر بالمؤسسة اللي هو أنشأها + نأكد اكتمال بروفايله
-      await _db.collection('users').doc(uid).set({
+      // الاشتراك يبقى غير مفعّل حتى تعتمد الإدارة الباقة من الداشبورد.
+      await _db.collection(AppCollections.users).doc(uid).set({
         'role': 'organization_admin',
         'organizationId': orgRef.id,
+        'phone': phone,
+        'isApproved': false,
+        'isActive': true,
+        'subscriptionActive': false,
+        'subscriptionEndDate': null,
+        'applicationStatus': 'pending',
         'profileCompleted': true,
+        'isDeleted': false,
       }, SetOptions(merge: true));
 
       myOrganization = org;
@@ -242,6 +274,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       final activeInvite = await _db
           .collection('organizationInvitations')
           .where('targetEmail', isEqualTo: email)
+          .where('organizationId', isEqualTo: organizationId)
           .where('status', isEqualTo: 'pending')
           .get();
 
@@ -250,32 +283,8 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         return;
       }
 
-      // 2. التحقق من وجود المستخدم ودوره الحالي
-      final userQuery = await _db
-          .collection('users')
-          .where('email', isEqualTo: email)
-          .get();
-
-      if (userQuery.docs.isNotEmpty) {
-        final userData = userQuery.docs.first.data();
-        final role = userData['role'] ?? '';
-
-        // لو دكتور حالي (سواء مستقل أو في مؤسسة) نرفض
-        if (role == 'doctor') {
-          emit(OrganizationError(
-              'هذا البريد مرتبط بالفعل بحساب طبيب نشط.'));
-          return;
-        }
-
-        // لو مطرود (terminated) مسموح ندعوه تاني
-        if (role == 'terminated') {
-          // مسموح - هنكمل عادي
-        } else if (role != '') {
-          // أي دور تاني (مريض، أسيستنت، الخ) نرفض
-          emit(OrganizationError('هذا البريد مرتبط بحساب $role. لا يمكن دعوته كطبيب.'));
-          return;
-        }
-      }
+      // (اتشال البحث في users بالإيميل: الـ rules بتمنعه. الفحص بقى وقت قبول الدعوة:
+      //  الحساب لازم يكون بدون دور أو terminated)
 
       // 3. إرسال الدعوة لو الشروط تحققت
       final invitedBy = _auth.currentUser!.uid;
@@ -377,7 +386,10 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         isActive: true,
         createdAt: DateTime.now(),
       );
-      await assignmentRef.set(assignment.toJson());
+      await assignmentRef.set({
+        ...assignment.toJson(),
+        'orgInvitationId': invitationId,
+      });
 
       await _db.collection('organizationInvitations').doc(invitationId).update({
         'status': 'accepted',
@@ -390,6 +402,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         'specialization': specialization,
         'licenseNumber': licenseNumber,
         'organizationId': inv['organizationId'],
+        'orgInvitationId': invitationId,
         'listedInDoctorSearch': false,
       }, SetOptions(merge: true));
 

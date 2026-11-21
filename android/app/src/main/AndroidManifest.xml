@@ -28,15 +28,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
-            <!-- App Links for Firebase Hosting Domain -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="shafy-7ed42.firebaseapp.com" />
-                <data android:host="shafy-7ed42.web.app" />
-            </intent-filter>
+            <!--
+                Do not claim the Firebase Hosting domains here. Firebase Auth uses
+                https://<project>.firebaseapp.com/__/auth/action for password-reset
+                emails; claiming the whole host sends that URL back into the app
+                instead of displaying Firebase's reset-password page in the browser.
+
+                If Shafy needs app links later, use a separate, app-owned domain and
+                restrict its intent filter to the exact app-link path.
+            -->
         </activity>
 
 

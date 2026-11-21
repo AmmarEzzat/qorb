@@ -109,6 +109,7 @@ class _ClinicsManagementScreenState extends State<ClinicsManagementScreen> {
         StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('organizationInvitations')
+              .where('organizationId', isEqualTo: args['organizationId'])
               .where('clinicId', isEqualTo: clinicId)
               .where('status', isEqualTo: 'pending')
               .snapshots(),

@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/core/repositories/account_repository.dart';
+import 'package:shafy/core/server/collections.dart';
 import 'package:shafy/core/storage/cloudinary_service.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/dialog_utils.dart';
@@ -28,13 +30,20 @@ class AuthCubit extends Cubit<AuthState> {
       );
 
       final doc = await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(credential.user!.uid)
           .get();
 
       final data = doc.data();
       if (data == null) {
         if (!isClosed) emit(AuthError('لم يتم العثور على بيانات المستخدم في قاعدة البيانات.'));
+        return;
+      }
+
+      if (data['isDeleted'] == true) {
+        // Keep session so HomeDecider can show deletion reason + re-register CTA.
+        currentUser = UserModel.fromJson(data, credential.user!.uid);
+        if (!isClosed) emit(AuthSuccess(data['role'] ?? ''));
         return;
       }
 
@@ -77,7 +86,7 @@ class AuthCubit extends Cubit<AuthState> {
       );
 
       await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(credential.user!.uid)
           .set({
         'name': name,
@@ -85,6 +94,11 @@ class AuthCubit extends Cubit<AuthState> {
         'role': '',
         'profileCompleted': false,
         'createdAt': Timestamp.now(),
+        'isDeleted': false,
+        'isApproved': false,
+        'isActive': true,
+        'subscriptionActive': false,
+        'applicationStatus': 'pending',
       }, SetOptions(merge: true));
 
       if (!isClosed) emit(AuthSuccess(''));
@@ -119,7 +133,7 @@ class AuthCubit extends Cubit<AuthState> {
     try {
       final uid = _auth.currentUser!.uid;
       await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(uid)
           .set({'role': role}, SetOptions(merge: true));
       if (!isClosed) emit(AuthSuccess(role));
@@ -134,6 +148,11 @@ class AuthCubit extends Cubit<AuthState> {
     String? licenseNumber,
     String? username,
     DateTime? birthDate,
+    String? phone,
+    String? governorate,
+    String? area,
+    String? clinicName,
+    String? verificationDocUrl,
   }) async {
     emit(AuthLoading());
     try {
@@ -145,21 +164,34 @@ class AuthCubit extends Cubit<AuthState> {
           'role': 'doctor',
           'specialization': specialization,
           'licenseNumber': licenseNumber,
+          'phone': phone,
+          'governorate': governorate,
+          'area': area,
+          'clinicName': clinicName,
+          'verificationDocUrl': verificationDocUrl,
           'isVerified': false,
+          'isApproved': false,
+          'isActive': true,
+          'subscriptionActive': false,
+          'subscriptionEndDate': null,
+          'applicationStatus': 'pending',
           'profileCompleted': true,
-          'listedInDoctorSearch': true,
+          'listedInDoctorSearch': false,
+          'isDeleted': false,
         };
       } else {
         data = {
           'role': 'patient',
           'username': username,
-          'birthDate': Timestamp.fromDate(birthDate!),
+          'phone': phone,
+          'birthDate': birthDate != null ? Timestamp.fromDate(birthDate) : null,
           'profileCompleted': true,
+          'isDeleted': false,
         };
       }
 
       await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(uid)
           .set(data, SetOptions(merge: true));
 
@@ -173,7 +205,7 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> getCurrentUser() async {
     try {
       final uid = _auth.currentUser!.uid;
-      final doc = await _firestore.collection('users').doc(uid).get();
+      final doc = await _firestore.collection(AppCollections.users).doc(uid).get();
       final data = doc.data()!;
 
       final alreadyComplete = data['profileCompleted'] == true ||
@@ -185,7 +217,7 @@ class AuthCubit extends Cubit<AuthState> {
               data['birthDate'] != null);
 
       if (alreadyComplete && data['profileCompleted'] != true) {
-        await _firestore.collection('users').doc(uid)
+        await _firestore.collection(AppCollections.users).doc(uid)
             .set({'profileCompleted': true}, SetOptions(merge: true));
         data['profileCompleted'] = true;
       }
@@ -209,7 +241,7 @@ class AuthCubit extends Cubit<AuthState> {
       }
 
       await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(uid)
           .update({'photoUrl': url});
 
@@ -226,7 +258,7 @@ class AuthCubit extends Cubit<AuthState> {
       final uid = _auth.currentUser!.uid;
 
       await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(uid)
           .update({'photoUrl': url});
 
@@ -241,7 +273,7 @@ class AuthCubit extends Cubit<AuthState> {
     try {
       final uid = _auth.currentUser!.uid;
       await _firestore
-          .collection('users')
+          .collection(AppCollections.users)
           .doc(uid)
           .update({'summary': summary});
 
@@ -258,7 +290,7 @@ class AuthCubit extends Cubit<AuthState> {
   }) async {
     try {
       final uid = _auth.currentUser!.uid;
-      await _firestore.collection('users').doc(uid).update({
+      await _firestore.collection(AppCollections.users).doc(uid).update({
         'clinicAddress': address,
         'consultationPrice': price,
       });
@@ -271,6 +303,31 @@ class AuthCubit extends Cubit<AuthState> {
       if (!isClosed) emit(AuthSuccess(currentUser!.role));
     } catch (e) {
       if (!isClosed) emit(AuthError(e.toString()));
+    }
+  }
+
+  /// Soft-deletes the account (archives reason) then removes Firebase Auth user
+  /// so the same email can register again.
+  Future<void> deleteOwnAccount({
+    String reason = 'حذف الحساب بطلب من المستخدم',
+  }) async {
+    emit(AuthLoading());
+    try {
+      await AccountRepository().deleteOwnAccount(reason: reason);
+      currentUser = null;
+      if (!isClosed) emit(AuthInitial());
+    } on FirebaseAuthException catch (e) {
+      if (!isClosed) {
+        if (e.code == 'requires-recent-login') {
+          emit(AuthError(
+            'لأمان حسابك، سجّل الدخول مرة أخرى ثم أعد محاولة حذف الحساب.',
+          ));
+        } else {
+          emit(AuthError(e.message ?? 'تعذر حذف الحساب'));
+        }
+      }
+    } catch (e) {
+      if (!isClosed) emit(AuthError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
 }

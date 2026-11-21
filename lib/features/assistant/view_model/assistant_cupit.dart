@@ -60,17 +60,8 @@ class AssistantCubit extends Cubit<AssistantState> {
       final normalizedEmail = email.trim().toLowerCase();
       final doctorUid = _auth.currentUser!.uid;
 
-      // 1. التحقق من وجود دعوة "مقبولة" بالفعل لهذا الإيميل
-      final activeInvite = await _db
-          .collection('invitations')
-          .where('assistantEmail', isEqualTo: normalizedEmail)
-          .where('status', isEqualTo: 'accepted')
-          .get();
-
-      if (activeInvite.docs.isNotEmpty) {
-        emit(AssistantError('هذا البريد الإلكتروني مرتبط بالفعل بطبيب آخر.'));
-        return;
-      }
+      // (اتشال فحص دعوات الدكاترة التانيين: الـ rules بتمنعه. الأسيستنت المرتبط بدكتور تاني
+      //  مش هيقدر يقبل الدعوة أصلاً لأن دوره 'assistant')
 
       // التحقق من وجود دعوة "معلقة" من نفس الدكتور (منع التكرار من نفس الشخص)
       final sameDoctorInvite = await _db
@@ -85,34 +76,7 @@ class AssistantCubit extends Cubit<AssistantState> {
         return;
       }
 
-      // 2. التحقق من وجود المستخدم ودوره
-      final userQuery = await _db
-          .collection('users')
-          .where('email', isEqualTo: normalizedEmail)
-          .get();
-
-      if (userQuery.docs.isNotEmpty) {
-        final userData = userQuery.docs.first.data();
-        final role = userData['role'] ?? '';
-        final linkedDoctorId = userData['linkedDoctorId'];
-
-        // منع دعوة أسيستنت مرتبط بدكتور تاني
-        if (role == 'assistant' && linkedDoctorId != null) {
-          emit(AssistantError('هذا الأسيستنت مرتبط بالفعل بطبيب آخر.'));
-          return;
-        }
-
-        // منع دعوة حساب دكتور أو مؤسسة ليعمل كأسيستنت
-        if (role == 'doctor' || role == 'organization_admin') {
-          emit(AssistantError('هذا البريد الإلكتروني مسجل كـ ${role == 'doctor' ? 'طبيب' : 'مدير مؤسسة'}. لا يمكن استخدامه كأسيستنت.'));
-          return;
-        }
-
-        if (role == 'patient') {
-          emit(AssistantError('هذا البريد مرتبط بحساب مريض. يرجى استخدام بريد جديد للأسيستنت.'));
-          return;
-        }
-      }
+      // (اتشال البحث في users بالإيميل: الـ rules بتمنعه)
 
       final doctorDoc = await _db
           .collection('users').doc(doctorUid).get();

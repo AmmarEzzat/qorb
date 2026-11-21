@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shafy/Screens/auth/application_review_screen.dart';
 import 'package:shafy/core/storage/cloudinary_service.dart';
+import 'package:shafy/features/auth/Register/register_screen.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
@@ -260,6 +263,94 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           padding: AppSpacing.screenPadding,
                           child: Column(
                             children: [
+                              // Subscription Status & Renewal Banner (Realtime Stream)
+                              // Only when a real subscription end date exists (no fake +30 days).
+                              if (user != null && (user.role.toLowerCase() == 'doctor') && (user.organizationId == null || user.organizationId!.isEmpty)) ...[
+                                StreamBuilder<DocumentSnapshot>(
+                                  stream: FirebaseFirestore.instance
+                                      .collection('users')
+                                      .doc(user.uid)
+                                      .snapshots(),
+                                  builder: (context, userSnap) {
+                                    final uData = userSnap.data?.data() as Map<String, dynamic>? ?? {};
+                                    final planName = uData['selectedPlanName'] ?? user.selectedPlanName;
+                                    final subEndDate = (uData['subscriptionEndDate'] as Timestamp?)?.toDate() ?? user.subscriptionEndDate;
+
+                                    // No fake +30-day fallback: banner only with a real end date.
+                                    if (subEndDate == null) {
+                                      return const SizedBox.shrink();
+                                    }
+
+                                    final displayPlan = (planName == null || planName.toString().isEmpty)
+                                        ? 'الباقة الأساسية'
+                                        : planName.toString();
+                                    final diffDays = subEndDate.difference(DateTime.now()).inDays;
+                                    final remainingDays = diffDays > 0 ? diffDays : 0;
+
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 16),
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: Colors.teal.shade50,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: Colors.teal.shade200),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.star_outline, color: Colors.teal, size: 24),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      "الباقة: $displayPlan",
+                                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.teal),
+                                                    ),
+                                                    Text(
+                                                      remainingDays > 0
+                                                          ? "باقي $remainingDays يوماً على نهاية الاشتراك ⏳"
+                                                          : "انتهى الاشتراك — يرجى التجديد ⚠️",
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: remainingDays > 0
+                                                            ? Colors.teal.shade900
+                                                            : Colors.red.shade800,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          SizedBox(
+                                            width: double.infinity,
+                                            child: ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: AppColors.blueColor,
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                              ),
+                                              onPressed: () async {
+                                                await Navigator.pushNamed(context, ApplicationReviewScreen.route);
+                                                if (context.mounted) {
+                                                  context.read<AuthCubit>().getCurrentUser();
+                                                }
+                                              },
+                                              icon: const Icon(Icons.refresh, color: Colors.white, size: 16),
+                                              label: const Text("تجديد الاشتراك / اختيار باقة جديدة ⚡",
+                                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                               // Info Cards
                               _infoCard(
                                 icon: Icons.email_outlined,
@@ -475,6 +566,58 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             }
                           },
                         ),
+
+                              SizedBox(height: AppSizes.h(1.5)),
+
+                              TextButton(
+                                onPressed: () async {
+                                  final confirm = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text('حذف الحساب'),
+                                      content: const Text(
+                                        'سيتم أرشفة حسابك مع سبب الحذف، وحذف تسجيل الدخول حتى تتمكن من إنشاء حساب جديد بنفس البريد إن رغبت.',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, false),
+                                          child: Text(l10n.cancel),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, true),
+                                          child: Text(
+                                            l10n.delete,
+                                            style: const TextStyle(
+                                                color: Colors.red),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirm != true || !context.mounted) {
+                                    return;
+                                  }
+
+                                  await context
+                                      .read<AuthCubit>()
+                                      .deleteOwnAccount(
+                                        reason:
+                                            'حذف الحساب بطلب من المستخدم',
+                                      );
+                                  if (!context.mounted) return;
+                                  Navigator.pushNamedAndRemoveUntil(
+                                    context,
+                                    RegisterScreen.route,
+                                    (route) => false,
+                                  );
+                                },
+                                child: const Text(
+                                  'حذف الحساب نهائياً',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ),
                             ],
                           ),
                         ),

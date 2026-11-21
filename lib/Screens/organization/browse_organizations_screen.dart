@@ -54,12 +54,18 @@ class _BrowseOrganizationsScreenState extends State<BrowseOrganizationsScreen> {
                 message: "حدث خطأ أثناء تحميل المؤسسات الطبية، يرجى إعادة المحاولة.",
               );
             }
-            final docs = snapshot.data?.docs ?? [];
+            final docs = (snapshot.data?.docs ?? [])
+                .where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return data['isApproved'] == true && data['isActive'] != false;
+                })
+                .toList();
+
             if (docs.isEmpty) {
               return const EmptyStateWidget(
                 icon: Icons.business_outlined,
-                title: "لا توجد مؤسسات طبية",
-                message: "لا توجد أية مؤسسات طبية مسجلة بالنظام حالياً.",
+                title: "لا توجد مؤسسات طبية معتمدة حالياً",
+                message: "ستظهر جميع المستشفيات والمراكز الطبية المعتمدة هنا فور قبولها.",
               );
             }
 
