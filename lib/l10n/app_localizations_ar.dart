@@ -562,7 +562,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get passwordMismatch => 'كلمة المرور غير متطابقة';
 
   @override
-  String get emailNotFound => 'الإيميل غير مسجل في شافي';
+  String get emailNotFound => 'الإيميل غير مسجل في قُرب';
 
   @override
   String get invalidEmail => 'الإيميل غير صحيح';

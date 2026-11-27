@@ -1,9 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchDoctorClinics, fetchMyClinicScope;
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/utils/app_spacing.dart';
@@ -55,62 +57,86 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
         .padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
-  void _showAddPatientDialog() {
+  Future<void> _showAddPatientDialog() async {
+    final scope = await fetchMyClinicScope();
+    var clinics = await fetchDoctorClinics(doctorId);
+    if (scope.isNotEmpty) {
+      clinics = clinics.where((c) => scope.contains(c.id)).toList();
+    }
+    if (!mounted) return;
+
     final nameController = TextEditingController();
     final phoneController = TextEditingController();
+    DoctorClinicModel? selected = clinics.isNotEmpty ? clinics.first : null;
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text("إضافة مريض يدوياً",
-            textAlign: TextAlign.right),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              keyboardType: TextInputType.name,
-              textAlign: TextAlign.right,
-              decoration: InputDecoration(
-                labelText: "اسم المريض",
-                prefixIcon: Icon(Icons.person_outline),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text("إضافة مريض يدوياً", textAlign: TextAlign.right),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (clinics.length > 1) ...[
+                DropdownButtonFormField<DoctorClinicModel>(
+                  value: selected,
+                  decoration: InputDecoration(
+                    labelText: "العيادة",
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                  ),
+                  items: clinics
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c.name)))
+                      .toList(),
+                  onChanged: (v) => setD(() => selected = v),
+                ),
+                AppSpacing.hMD,
+              ],
+              TextField(
+                controller: nameController,
+                keyboardType: TextInputType.name,
+                textAlign: TextAlign.right,
+                decoration: InputDecoration(
+                  labelText: "اسم المريض",
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                ),
               ),
-            ),
-            AppSpacing.hMD,
-            TextField(
-              controller: phoneController,
-              keyboardType: TextInputType.phone,
-              textAlign: TextAlign.right,
-              decoration: InputDecoration(
-                labelText: "رقم المحمول",
-                prefixIcon: Icon(Icons.phone_outlined),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+              AppSpacing.hMD,
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                textAlign: TextAlign.right,
+                decoration: InputDecoration(
+                  labelText: "رقم المحمول",
+                  prefixIcon: Icon(Icons.phone_outlined),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text("إلغاء")),
-          ElevatedButton(
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: Text("إلغاء")),
+            ElevatedButton(
               style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.blueColor),
               onPressed: () {
                 if (nameController.text.isEmpty) return;
                 context.read<AssistantCubit>().addToQueue(
-                  doctorId: doctorId,
-                  patientName: nameController.text.trim(),
-                  patientPhone: phoneController.text.trim(),
-                );
-                Navigator.pop(context);
+                      doctorId: doctorId,
+                      patientName: nameController.text.trim(),
+                      patientPhone: phoneController.text.trim(),
+                      clinic: selected,
+                    );
+                Navigator.pop(ctx);
               },
-              child: Text("إضافة",
-                  style: TextStyle(color: Colors.white))),
-        ],
+              child: Text("إضافة", style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -372,6 +398,10 @@ class _QueueCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                   ),
+                if (patient.clinicName != null && patient.clinicName!.isNotEmpty)
+                  Text(patient.clinicName!,
+                      style: TextStyle(
+                          color: Colors.grey.shade600, fontSize: AppSizes.xs)),
                 Row(
                   children: [
                     Icon(patient.statusIcon,

@@ -6,6 +6,7 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.
 import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
 import 'package:shafy/Screens/assistant/assistant_management_screen.dart';
 import 'package:shafy/Screens/assistant/today_queue_screen.dart';
+import 'package:shafy/Screens/clinics/manage_clinics_screen.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
@@ -97,14 +98,17 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
             },
           ),
           Divider(),
-          ListTile(
-            leading: Icon(Icons.calendar_month, color: AppColors.blueColor),
-            title: Text(l10n.scheduleTitle),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushNamed(context, DoctorScheduleScreen.route);
-            },
-          ),
+          // دكتور مستقل: عياداته
+          if (user?.organizationId == null || user!.organizationId!.isEmpty)
+            ListTile(
+              leading: Icon(Icons.local_hospital_outlined,
+                  color: AppColors.blueColor),
+              title: const Text('عياداتي'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, ManageClinicsScreen.route);
+              },
+            ),
           ListTile(
             leading: Icon(Icons.people_outline, color: AppColors.blueColor),
             title: Text(l10n.myAssistants),
@@ -134,17 +138,17 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
               Navigator.pushNamed(context, DoctorAppointmentsScreen.route);
             },
           ),
-          ListTile(
-            leading: Icon(
-              Icons.medical_services_outlined,
-              color: AppColors.blueColor,
-            ),
-            title: Text("Shared Prescription"),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushNamed(context, SharedPrescriptionsScreen.route);
-            },
-          ),
+          // ListTile(
+          //   leading: Icon(
+          //     Icons.medical_services_outlined,
+          //     color: AppColors.blueColor,
+          //   ),
+          //   title: Text("Shared Prescription"),
+          //   onTap: () {
+          //     Navigator.pop(context);
+          //     Navigator.pushNamed(context, SharedPrescriptionsScreen.route);
+          //   },
+          // ),
 
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),

@@ -7,6 +7,8 @@ import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/rating/rating_cupit.dart';
 import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/appoinment_format.dart';
+import 'package:shafy/widget/home_action_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_drawer.dart';
@@ -30,6 +32,8 @@ import 'package:shafy/Screens/prescriptions/prescriptionsscreen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/medical_record_details/medical_record_details_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/utils/medicine_adherence.dart';
+import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
+
 
 import '../../../core/notifications/notification_service.dart';
 import '../Doctor_Home/widget/shimer_box.dart';
@@ -121,9 +125,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
     if (_isRatingDialogShowing) return;
     final unrated = appointments
         .where((a) =>
-            a.status == 'completed' &&
-            !a.isRated &&
-            !_dismissedRatingAptIds.contains(a.id))
+    a.status == 'completed' &&
+        !a.isRated &&
+        !_dismissedRatingAptIds.contains(a.id))
         .toList();
     if (unrated.isEmpty) return;
 
@@ -159,7 +163,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(
                     5,
-                    (i) => GestureDetector(
+                        (i) => GestureDetector(
                       onTap: () => setDialogState(() => selectedRating = i + 1.0),
                       child: Padding(
                         padding: const EdgeInsets.all(4),
@@ -177,12 +181,12 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   selectedRating == 1
                       ? "سيء جداً 😞"
                       : selectedRating == 2
-                          ? "سيء 😕"
-                          : selectedRating == 3
-                              ? "متوسط 😐"
-                              : selectedRating == 4
-                                  ? "جيد 😊"
-                                  : "ممتاز 🌟",
+                      ? "سيء 😕"
+                      : selectedRating == 3
+                      ? "متوسط 😐"
+                      : selectedRating == 4
+                      ? "جيد 😊"
+                      : "ممتاز 🌟",
                   style: const TextStyle(
                     color: Colors.amber,
                     fontSize: 15,
@@ -220,10 +224,10 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                   final appointmentCubit = context.read<AppointmentCubit>();
                   Navigator.pop(dialogCtx);
                   await context.read<RatingCubit>().rateDoctor(
-                        doctorId: apt.doctorId,
-                        rating: selectedRating,
-                        appointmentId: apt.id,
-                      );
+                    doctorId: apt.doctorId,
+                    rating: selectedRating,
+                    appointmentId: apt.id,
+                  );
                   _isRatingDialogShowing = false;
                   if (mounted) {
                     messenger.showSnackBar(
@@ -248,6 +252,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   Future<void> _loadWaterCups() async {
     final prefs = await SharedPreferences.getInstance();
     final key = 'water_cups_$_today';
+    if (!mounted) return;
     setState(() {
       _waterCups = prefs.getInt(key) ?? 0;
     });
@@ -259,6 +264,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
     final key = 'water_cups_$_today';
     final newCount = _waterCups + 1;
     await prefs.setInt(key, newCount);
+    if (!mounted) return;
     setState(() => _waterCups = newCount);
 
     if (newCount >= _targetCups && mounted) {
@@ -663,7 +669,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             ),
                             child: Text(
                               "${user.username} "
-                                  // " •  age: ${user.age}"
+                              // " •  age: ${user.age}"
                                   "",
                               style: AppStyles.w800white
                                   .copyWith(fontSize: AppSizes.md),
@@ -753,53 +759,178 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
                           if (upcoming.isEmpty) return const SizedBox();
 
-                          // ترتيب حسب أقرب موعد
-                          upcoming.sort((a, b) => a.date.compareTo(b.date));
+                          // ترتيب حسب أقرب موعد (التاريخ ثم الوقت)
+                          upcoming.sort((a, b) {
+                            final c = a.date.compareTo(b.date);
+                            return c != 0 ? c : a.time.compareTo(b.time);
+                          });
                           final next = upcoming.first;
+                          final clinic = (next.clinicName ?? '').trim();
 
-                          return Container(
-                            margin: AppSpacing.cardMarginBottom,
-                            padding: EdgeInsets.all(AppSizes.md),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                  colors: [
-                                    AppColors.blueColor,
-                                    AppColors.blueColor
-                                        .withValues(alpha: 0.7),
-                                  ]),
-                              borderRadius:
-                              BorderRadius.circular(AppSizes.radiusLG),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.event_available,
-                                    color: Colors.white, size: AppSizes.iconLG),
-                                AppSpacing.wMD,
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                    children: [
-                                      Text(l10n.nextAppointment,
-                                          style: TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: AppSizes.sm)),
-                                      Text(
-                                          "د. ${next.doctorName}"
-                                              " • ${next.date}"
-                                              " ${next.time}",
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: AppSizes.md,
-                                          )),
-                                    ],
+                          return GestureDetector(
+                            onTap: () => Navigator.pushNamed(
+                                context, PatientAppointmentsScreen.route),
+                            child: Container(
+                              margin: AppSpacing.cardMarginBottom,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(colors: [
+                                  AppColors.blueColor,
+                                  AppColors.blueColor.withValues(alpha: 0.75),
+                                ]),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: const Icon(Icons.event_available,
+                                        color: Colors.white, size: 26),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                      children: [
+                                        Text(l10n.nextAppointment,
+                                            style: const TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 12.5)),
+                                        const SizedBox(height: 2),
+                                        Text('د. ${next.doctorName}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 16,
+                                            )),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                            '${formatDateAr(next.date)} • ${formatTimeAr(next.time)}',
+                                            style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 13)),
+                                        if (clinic.isNotEmpty)
+                                          Padding(
+                                            padding:
+                                            const EdgeInsets.only(top: 2),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                    Icons.local_hospital_outlined,
+                                                    color: Colors.white70,
+                                                    size: 14),
+                                                const SizedBox(width: 4),
+                                                Flexible(
+                                                  child: Text(clinic,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                      TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                          color: Colors.white70,
+                                                          fontSize: 12.5)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward_ios,
+                                      color: Colors.white70, size: 16),
+                                ],
+                              ),
                             ),
                           );
                         },
+                      ),
+
+                      // ━━━ Book Doctor Button ━━━
+                      GestureDetector(
+                        onTap: () => Navigator.pushNamed(
+                            context, DoctorsListScreen.route),
+                        child: Container(
+                          margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                          padding: EdgeInsets.all(AppSizes.md),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                                colors: [
+                                  AppColors.greenColor,
+                                  AppColors.greenColor
+                                      .withValues(alpha: 0.7),
+                                ]),
+                            borderRadius:
+                            BorderRadius.circular(AppSizes.radiusLG),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.local_hospital_outlined,
+                                  color: Colors.white, size: AppSizes.iconLG),
+                              AppSpacing.wMD,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    Text(l10n.searchDoctor,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: AppSizes.lg,
+                                        )),
+                                    Text(
+                                        l10n.browseqorbdoctorsandbookanappointment,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: AppSizes.sm,
+                                        )),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.arrow_forward_ios,
+                                  color: Colors.white, size: AppSizes.iconSM),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // ━━━ اختصارات: مواعيدي / الروشتات / التذكيرات / المؤسسات ━━━
+                      Padding(
+                        padding: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                        child: HomeActionGrid(actions: [
+                          HomeAction(
+                            icon: Icons.event_note,
+                            label: l10n.myAppointments,
+                            color: AppColors.blueColor,
+                            onTap: () => Navigator.pushNamed(
+                                context, PatientAppointmentsScreen.route),
+                          ),
+                          HomeAction(
+                            icon: Icons.description_outlined,
+                            label: l10n.prescriptions,
+                            color: AppColors.greenColor,
+                            onTap: () => Navigator.pushNamed(
+                                context, PrescriptionsScreen.route),
+                          ),
+                          HomeAction(
+                            icon: Icons.alarm,
+                            label: l10n.allreminders,
+                            color: Colors.orange,
+                            onTap: () => Navigator.pushNamed(
+                                context, MedicineReminderScreen.route),
+                          ),
+                          HomeAction(
+                            icon: Icons.apartment_outlined,
+                            label: 'مؤسسات طبية',
+                            color: Colors.teal,
+                            onTap: () => Navigator.pushNamed(
+                                context, BrowseOrganizationsScreen.route),
+                          ),
+                        ]),
                       ),
 
                       // ━━━ Health Tip ━━━
@@ -923,101 +1054,6 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                         ),
                       ),
 
-                      // ━━━ Book Doctor Button ━━━
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(
-                            context, DoctorsListScreen.route),
-                        child: Container(
-                          margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
-                          padding: EdgeInsets.all(AppSizes.md),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                                colors: [
-                                  AppColors.greenColor,
-                                  AppColors.greenColor
-                                      .withValues(alpha: 0.7),
-                                ]),
-                            borderRadius:
-                            BorderRadius.circular(AppSizes.radiusLG),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.local_hospital_outlined,
-                                  color: Colors.white, size: AppSizes.iconLG),
-                              AppSpacing.wMD,
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                                  children: [
-                                    Text(l10n.searchDoctor,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: AppSizes.lg,
-                                        )),
-                                    Text(
-                                        l10n.browseqorbdoctorsandbookanappointment,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: AppSizes.sm,
-                                        )),
-                                  ],
-                                ),
-                              ),
-                              Icon(Icons.arrow_forward_ios,
-                                  color: Colors.white, size: AppSizes.iconSM),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // ━━━ مستشفيات / مؤسسات طبية ━━━
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(
-                            context, BrowseOrganizationsScreen.route),
-                        child: Container(
-                          margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
-                          padding: EdgeInsets.all(AppSizes.md),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: [
-                              Colors.teal.shade600,
-                              Colors.teal.shade400,
-                            ]),
-                            borderRadius:
-                                BorderRadius.circular(AppSizes.radiusLG),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.apartment_outlined,
-                                  color: Colors.white, size: AppSizes.iconLG),
-                              AppSpacing.wMD,
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text("مستشفيات ومؤسسات طبية",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: AppSizes.lg,
-                                        )),
-                                    Text(
-                                        "اختر الفرع والعيادة والأسعار والمواعيد",
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: AppSizes.sm,
-                                        )),
-                                  ],
-                                ),
-                              ),
-                              Icon(Icons.arrow_forward_ios,
-                                  color: Colors.white, size: AppSizes.iconSM),
-                            ],
-                          ),
-                        ),
-                      ),
                       BlocBuilder<DiabeticChartCubit, DiabeticChartState>(
                         builder: (context, chartState) {
                           final count = (chartState is DiabeticChartsLoaded)
@@ -1253,11 +1289,6 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                           return SizedBox();
                         },
                       ),
-
-                      AppSpacing.hLG,
-
-                      // Diabetic Reports Section
-
 
                       AppSpacing.hXL,
                     ],

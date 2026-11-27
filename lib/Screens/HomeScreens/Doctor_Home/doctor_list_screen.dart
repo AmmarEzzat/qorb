@@ -1,3 +1,5 @@
+// lib/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
@@ -5,10 +7,10 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_card.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/Colors.dart';
-import 'package:shafy/utils/app_spacing.dart';
-import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/specializations.dart';
+
+enum DoctorSort { topRated, lowestPrice, highestPrice }
 
 class DoctorsListScreen extends StatefulWidget {
   static const String route = "DoctorsListScreen";
@@ -19,23 +21,41 @@ class DoctorsListScreen extends StatefulWidget {
 }
 
 class _DoctorsListScreenState extends State<DoctorsListScreen> {
-  final searchController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
-  DocumentSnapshot? _lastDocument;
-  List<UserModel> allDoctors = [];
-  List<UserModel> filteredDoctors = [];
-  String selectedSpec = "الكل";
-  bool isLoading = true;
-  bool isMoreLoading = false;
-  bool hasMore = true;
-  bool selectMode = false;
+  // بنحمّل دفعة واحدة ونرتّب/نفلتر على الجهاز، عشان الترتيب بالسعر والتقييم
+  // يشتغل على كل الدكاترة مش على أول صفحة بس.
+  static const int _fetchLimit = 100;
+
+  // كاش على مستوى التطبيق: من غيره كل فتحة للشاشة = لحد 100 قراءة Firestore.
+  // الـ refresh (سحب لتحت / زرار) بيتخطاه.
+  static List<UserModel>? _cache;
+  static DateTime? _cacheAt;
+  static const Duration _cacheTtl = Duration(minutes: 5);
+
+  final _searchController = TextEditingController();
+
+  List<UserModel> _all = [];
+  List<UserModel> _visible = [];
+  bool _loading = true;
+  bool _selectMode = false;
+
+  String _selectedSpec = 'الكل';
+  DoctorSort _sort = DoctorSort.topRated;
+  RangeValues? _priceRange; // null = من غير فلتر سعر
+  double _minRating = 0;
+  bool _verifiedOnly = false;
+  double _priceCeiling = 500;
+
+  int get _activeFilterCount =>
+      (_priceRange != null ? 1 : 0) +
+          (_minRating > 0 ? 1 : 0) +
+          (_verifiedOnly ? 1 : 0);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is Map && args['selectMode'] == true) {
-      selectMode = true;
+      _selectMode = true;
     }
   }
 
@@ -46,25 +66,13 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       screenName: 'DoctorsListScreen',
       screenClass: 'DoctorsListScreen',
     );
-    _scrollController.addListener(_onScroll);
     _loadDoctors();
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
-    searchController.dispose();
+    _searchController.dispose();
     super.dispose();
-  }
-
-  void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
-        !isMoreLoading &&
-        hasMore &&
-        !isLoading &&
-        searchController.text.trim().isEmpty) {
-      _loadMoreDoctors();
-    }
   }
 
   String _normalizeText(String text) {
@@ -77,319 +85,723 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
         .replaceAll(RegExp(r'[\u064B-\u0652]'), '');
   }
 
-  Future<void> _loadDoctors() async {
+  // ───────────────────────── Data ─────────────────────────
+  void _setDoctors(List<UserModel> doctors) {
+    // أعلى سعر موجود، مقرّب لأقرب 50، يبقى سقف السلايدر
+    var maxFee = 0.0;
+    for (final d in doctors) {
+      final f = d.displayFee;
+      if (f != null && f > maxFee) maxFee = f;
+    }
+    final ceiling =
+    maxFee <= 0 ? 500.0 : ((maxFee / 50).ceil() * 50).toDouble();
+
+    if (!mounted) return;
     setState(() {
-      isLoading = true;
-      hasMore = true;
-      _lastDocument = null;
+      _all = doctors;
+      _priceCeiling = ceiling < 100 ? 100 : ceiling;
+      if (_priceRange != null && _priceRange!.end > _priceCeiling) {
+        _priceRange = RangeValues(_priceRange!.start, _priceCeiling);
+      }
+      _loading = false;
     });
+    _applyFilters();
+  }
+
+  Future<void> _loadDoctors({bool force = false}) async {
+    final cached = _cache;
+    final at = _cacheAt;
+    if (!force &&
+        cached != null &&
+        at != null &&
+        DateTime.now().difference(at) < _cacheTtl) {
+      _setDoctors(cached);
+      return;
+    }
+
+    setState(() => _loading = true);
     try {
-      var query = FirebaseFirestore.instance
-          .collection('users')
-          .where('role', isEqualTo: 'doctor')
-          .limit(15);
+      final col = FirebaseFirestore.instance.collection('users');
 
-      var result = await query.get();
-
+      var result =
+      await col.where('role', isEqualTo: 'doctor').limit(_fetchLimit).get();
       if (result.docs.isEmpty) {
-        query = FirebaseFirestore.instance
-            .collection('users')
+        result = await col
             .where('role', isEqualTo: 'Doctor')
-            .limit(15);
-        result = await query.get();
+            .limit(_fetchLimit)
+            .get();
       }
 
-      var doctors = result.docs
+      final doctors = result.docs
           .where((doc) => doc.data()['isDeleted'] != true)
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
           .where((d) =>
-              d.listedInDoctorSearch != false &&
-              d.organizationId == null &&
-              d.isApproved == true &&
-              d.isActive != false &&
-              d.subscriptionActive != false)
+      d.listedInDoctorSearch != false &&
+          d.organizationId == null &&
+          d.isApproved == true &&
+          d.isActive != false &&
+          d.subscriptionActive != false)
           .toList();
 
-      if (result.docs.isNotEmpty) {
-        _lastDocument = result.docs.last;
-      }
-      hasMore = result.docs.length >= 15;
-
-      setState(() {
-        allDoctors = doctors;
-        isLoading = false;
-      });
-
-      _filter();
+      _cache = doctors;
+      _cacheAt = DateTime.now();
+      _setDoctors(doctors);
     } catch (e) {
       if (!mounted) return;
-      setState(() => isLoading = false);
+      setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("تعذر تحميل الأطباء: $e"),
+          content: Text('تعذر تحميل الأطباء: $e'),
           backgroundColor: Colors.red,
         ),
       );
     }
   }
 
-  Future<void> _loadMoreDoctors() async {
-    if (isMoreLoading || !hasMore || _lastDocument == null) return;
-    setState(() => isMoreLoading = true);
+  // ───────────────────────── Filter + Sort ─────────────────────────
+  int _byRating(UserModel a, UserModel b) {
+    final c = b.rating.compareTo(a.rating);
+    return c != 0 ? c : b.ratingCount.compareTo(a.ratingCount);
+  }
 
-    try {
-      var query = FirebaseFirestore.instance
-          .collection('users')
-          .where('role', isEqualTo: 'doctor')
-          .startAfterDocument(_lastDocument!)
-          .limit(15);
+  int _byFee(UserModel a, UserModel b, {required bool ascending}) {
+    final fa = a.displayFee;
+    final fb = b.displayFee;
+    if (fa == null && fb == null) return 0;
+    if (fa == null) return 1; // اللي من غير سعر في الآخر دايمًا
+    if (fb == null) return -1;
+    return ascending ? fa.compareTo(fb) : fb.compareTo(fa);
+  }
 
-      var result = await query.get();
+  void _applyFilters() {
+    final query = _normalizeText(_searchController.text);
+    final specs = _selectedSpec == 'الكل'
+        ? null
+        : (AppSpecializations.byCategory[_selectedSpec] ?? []);
 
-      if (result.docs.isEmpty) {
-        query = FirebaseFirestore.instance
-            .collection('users')
-            .where('role', isEqualTo: 'Doctor')
-            .startAfterDocument(_lastDocument!)
-            .limit(15);
-        result = await query.get();
+    final result = _all.where((d) {
+      if (query.isNotEmpty) {
+        final hit = _normalizeText(d.name ?? '').contains(query) ||
+            _normalizeText(d.specialization ?? '').contains(query) ||
+            (d.phone ?? '').contains(query);
+        if (!hit) return false;
       }
+      if (specs != null && !specs.contains(d.specialization)) return false;
+      if (_minRating > 0 && d.rating < _minRating) return false;
+      if (_verifiedOnly && d.isVerified != true) return false;
 
-      var newDoctors = result.docs
-          .where((doc) => doc.data()['isDeleted'] != true)
-          .map((doc) => UserModel.fromJson(doc.data(), doc.id))
-          .where((d) =>
-              d.listedInDoctorSearch != false &&
-              d.organizationId == null &&
-              d.isApproved == true &&
-              d.isActive != false &&
-              d.subscriptionActive != false)
-          .toList();
-
-      if (result.docs.isNotEmpty) {
-        _lastDocument = result.docs.last;
+      final range = _priceRange;
+      if (range != null) {
+        final fee = d.displayFee;
+        if (fee == null || fee < range.start || fee > range.end) return false;
       }
-      hasMore = result.docs.length >= 15;
+      return true;
+    }).toList();
 
-      setState(() {
-        allDoctors.addAll(newDoctors);
-        isMoreLoading = false;
-      });
+    result.sort((a, b) {
+      if (_sort == DoctorSort.lowestPrice) {
+        final c = _byFee(a, b, ascending: true);
+        return c != 0 ? c : _byRating(a, b);
+      }
+      if (_sort == DoctorSort.highestPrice) {
+        final c = _byFee(a, b, ascending: false);
+        return c != 0 ? c : _byRating(a, b);
+      }
+      return _byRating(a, b);
+    });
 
-      _filter();
-    } catch (_) {
-      setState(() => isMoreLoading = false);
+    setState(() => _visible = result);
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _selectedSpec = 'الكل';
+      _sort = DoctorSort.topRated;
+      _priceRange = null;
+      _minRating = 0;
+      _verifiedOnly = false;
+      _searchController.clear();
+    });
+    _applyFilters();
+  }
+
+  String _sortLabel(DoctorSort s) {
+    switch (s) {
+      case DoctorSort.topRated:
+        return 'الأعلى تقييمًا';
+      case DoctorSort.lowestPrice:
+        return 'الأقل سعرًا';
+      case DoctorSort.highestPrice:
+        return 'الأعلى سعرًا';
     }
   }
 
-  void _filter() {
-    final query = _normalizeText(searchController.text);
-    setState(() {
-      filteredDoctors = allDoctors.where((d) {
-        final matchSearch = query.isEmpty ||
-            _normalizeText(d.name ?? '').contains(query) ||
-            _normalizeText(d.specialization ?? '').contains(query) ||
-            (d.phone ?? '').contains(query);
+  // ───────────────────────── Build ─────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
 
-        bool matchSpec = selectedSpec == "الكل";
-        if (!matchSpec) {
-          final catSpecs =
-              AppSpecializations.byCategory[selectedSpec] ?? [];
-          matchSpec = catSpecs.contains(d.specialization);
-        }
-
-        return matchSearch && matchSpec;
-      }).toList();
-    });
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F8),
+      body: Column(
+        children: [
+          _buildHeader(l10n),
+          _buildSpecChips(),
+          _buildToolbar(),
+          if (_activeFilterCount > 0) _buildActiveFilters(),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
   }
+
+  Widget _buildHeader(AppLocalizations l10n) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+          16, MediaQuery.of(context).padding.top + 8, 16, 18),
+      decoration: BoxDecoration(
+        color: AppColors.greenColor,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              InkWell(
+                onTap: () => Navigator.pop(context),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.arrow_back,
+                      color: Colors.white, size: 20),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.qorbdoctors, style: AppStyles.semi20white),
+                    Text('ابحث عن طبيبك', style: AppStyles.w800white),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (_) => _applyFilters(),
+              decoration: InputDecoration(
+                hintText: 'ابحث بالاسم أو التخصص...',
+                hintStyle: TextStyle(color: Colors.grey.shade500),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: AppColors.greenColor),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                  icon: const Icon(Icons.close_rounded,
+                      color: Colors.grey, size: 20),
+                  onPressed: () {
+                    _searchController.clear();
+                    _applyFilters();
+                  },
+                )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 15),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSpecChips() {
+    final keys = AppSpecializations.byCategory.keys.toList();
+    return SizedBox(
+      height: 52,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        itemCount: keys.length + 1,
+        itemBuilder: (context, index) {
+          final spec = index == 0 ? 'الكل' : keys[index - 1];
+          final selected = _selectedSpec == spec;
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _selectedSpec = spec);
+                _applyFilters();
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.greenColor : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: selected
+                        ? AppColors.greenColor
+                        : Colors.grey.shade300,
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    spec,
+                    style: TextStyle(
+                      color: selected ? Colors.white : Colors.grey.shade700,
+                      fontSize: 13,
+                      fontWeight:
+                      selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildToolbar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: Row(
+        children: [
+          Text(
+            '${_visible.length} طبيب',
+            style: TextStyle(
+              color: Colors.grey.shade700,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          const Spacer(),
+          _toolbarButton(
+            icon: Icons.swap_vert_rounded,
+            label: _sortLabel(_sort),
+            onTap: _openFilterSheet,
+          ),
+          const SizedBox(width: 8),
+          _toolbarButton(
+            icon: Icons.tune_rounded,
+            label: 'تصفية',
+            badge: _activeFilterCount,
+            onTap: _openFilterSheet,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _toolbarButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    int badge = 0,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: AppColors.blueColor),
+            const SizedBox(width: 5),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w600)),
+            if (badge > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                width: 18,
+                height: 18,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.greenColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Text('$badge',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveFilters() {
+    final chips = <Widget>[];
+
+    Widget chip(String label, VoidCallback onRemove) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: InputChip(
+        label: Text(label, style: const TextStyle(fontSize: 12)),
+        onDeleted: onRemove,
+        deleteIconColor: Colors.grey.shade600,
+        backgroundColor: Colors.white,
+        side: BorderSide(color: Colors.grey.shade300),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+
+    if (_priceRange != null) {
+      chips.add(chip(
+        'السعر ${_priceRange!.start.round()} - ${_priceRange!.end.round()}',
+            () {
+          setState(() => _priceRange = null);
+          _applyFilters();
+        },
+      ));
+    }
+    if (_minRating > 0) {
+      chips.add(chip('تقييم $_minRating+', () {
+        setState(() => _minRating = 0);
+        _applyFilters();
+      }));
+    }
+    if (_verifiedOnly) {
+      chips.add(chip('موثّقون فقط', () {
+        setState(() => _verifiedOnly = false);
+        _applyFilters();
+      }));
+    }
+
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: chips,
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) {
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        itemCount: 4,
+        itemBuilder: (_, __) => const _SkeletonCard(),
+      );
+    }
+
+    if (_visible.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.search_off_rounded,
+                  size: 64, color: Colors.grey.shade300),
+              const SizedBox(height: 12),
+              const Text('مفيش أطباء مطابقين',
+                  style:
+                  TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 6),
+              Text(
+                'جرّب تغيّر البحث أو تشيل بعض الفلاتر.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: _resetFilters,
+                child: const Text('مسح كل الفلاتر'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _loadDoctors(force: true),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: _visible.length,
+        itemBuilder: (context, index) {
+          return DoctorCard(
+            doctor: _visible[index],
+            index: index,
+            selectMode: _selectMode,
+            onSelect: (selected) => Navigator.pop(context, selected),
+          );
+        },
+      ),
+    );
+  }
+
+  // ───────────────────────── Filter sheet ─────────────────────────
+  Future<void> _openFilterSheet() async {
+    var tempSort = _sort;
+    var tempRange = _priceRange ?? RangeValues(0, _priceCeiling);
+    var tempRating = _minRating;
+    var tempVerified = _verifiedOnly;
+
+    final applied = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModal) {
+            Widget sectionTitle(String t) => Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 8),
+              child: Text(t,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 14.5)),
+            );
+
+            return Container(
+              padding: EdgeInsets.fromLTRB(
+                  20, 12, 20, MediaQuery.of(ctx).viewPadding.bottom + 16),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius:
+                BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('ترتيب وتصفية',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 18)),
+
+                    // الترتيب
+                    sectionTitle('ترتيب حسب'),
+                    Wrap(
+                      spacing: 8,
+                      children: DoctorSort.values.map((s) {
+                        return ChoiceChip(
+                          label: Text(_sortLabel(s)),
+                          selected: tempSort == s,
+                          selectedColor:
+                          AppColors.greenColor.withValues(alpha: 0.18),
+                          onSelected: (_) => setModal(() => tempSort = s),
+                        );
+                      }).toList(),
+                    ),
+
+                    // السعر
+                    sectionTitle('سعر الكشف'),
+                    Text(
+                      'من ${tempRange.start.round()} إلى ${tempRange.end.round()} جنيه',
+                      style: TextStyle(
+                          color: AppColors.greenColor,
+                          fontWeight: FontWeight.w700),
+                    ),
+                    RangeSlider(
+                      values: tempRange,
+                      min: 0,
+                      max: _priceCeiling,
+                      divisions: (_priceCeiling / 50).round(),
+                      activeColor: AppColors.greenColor,
+                      labels: RangeLabels(
+                        '${tempRange.start.round()}',
+                        '${tempRange.end.round()}',
+                      ),
+                      onChanged: (v) => setModal(() => tempRange = v),
+                    ),
+
+                    // التقييم
+                    sectionTitle('أقل تقييم'),
+                    Wrap(
+                      spacing: 8,
+                      children: [0.0, 3.0, 4.0, 4.5].map((r) {
+                        return ChoiceChip(
+                          label: Text(r == 0 ? 'الكل' : '$r+'),
+                          avatar: r == 0
+                              ? null
+                              : const Icon(Icons.star_rounded,
+                              size: 16, color: Color(0xFFF5A623)),
+                          selected: tempRating == r,
+                          selectedColor:
+                          AppColors.greenColor.withValues(alpha: 0.18),
+                          onSelected: (_) => setModal(() => tempRating = r),
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('أطباء موثّقون فقط'),
+                      value: tempVerified,
+                      activeColor: AppColors.greenColor,
+                      onChanged: (v) => setModal(() => tempVerified = v),
+                    ),
+
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => setModal(() {
+                              tempSort = DoctorSort.topRated;
+                              tempRange = RangeValues(0, _priceCeiling);
+                              tempRating = 0;
+                              tempVerified = false;
+                            }),
+                            style: OutlinedButton.styleFrom(
+                              padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: const Text('إعادة ضبط'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.greenColor,
+                              elevation: 0,
+                              padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: const Text('عرض النتائج',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (applied == true) {
+      setState(() {
+        _sort = tempSort;
+        _priceRange = (tempRange.start <= 0 && tempRange.end >= _priceCeiling)
+            ? null
+            : tempRange;
+        _minRating = tempRating;
+        _verifiedOnly = tempVerified;
+      });
+      _applyFilters();
+    }
+  }
+}
+
+// ───────────────────────── Loading placeholder ─────────────────────────
+class _SkeletonCard extends StatelessWidget {
+  const _SkeletonCard();
 
   @override
   Widget build(BuildContext context) {
-    AppLocalizations  l10n = AppLocalizations.of(context)!;
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.grey.shade100,
-        body: Column(
-          children: [
-            // Header
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.only(
-                top: AppSizes.h(2.5),
-                bottom: AppSizes.h(2.5),
-                left: AppSizes.w(4),
-                right: AppSizes.w(4),
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.greenColor,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(AppSizes.radiusXXL),
-                  bottomRight: Radius.circular(AppSizes.radiusXXL),
+    Widget block(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(8),
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    child: Icon(Icons.arrow_back,
-                        color: Colors.white, size: AppSizes.iconLG),
-                  ),
-                  AppSpacing.hMD,
-                  Text(l10n.qorbdoctors, style: AppStyles.semi20white),
-                  Text("ابحث عن طبيبك", style: AppStyles.w800white),
-                  AppSpacing.hMD,
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppSizes.radiusXL),
-                    ),
-                    child: TextField(
-                      controller: searchController,
-                      keyboardType: TextInputType.text,
-                      onChanged: (_) => _filter(),
-                      decoration: InputDecoration(
-                        hintText: "ابحث بالاسم أو التخصص...",
-                        prefixIcon: Icon(Icons.search,
-                            color: Colors.grey),
-                        suffixIcon: searchController.text.isNotEmpty
-                            ? IconButton(
-                            icon: Icon(Icons.clear,
-                                color: Colors.grey),
-                            onPressed: () {
-                              searchController.clear();
-                              _filter();
-                            })
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding:
-                        EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Filter
-            SizedBox(
-              height: AppSizes.btnSM,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
-                itemCount:
-                AppSpecializations.byCategory.keys.length + 1,
-                itemBuilder: (context, index) {
-                  final spec = index == 0
-                      ? "الكل"
-                      : AppSpecializations.byCategory.keys
-                      .elementAt(index - 1);
-                  final isSelected = selectedSpec == spec;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() => selectedSpec = spec);
-                      _filter();
-                    },
-                    child: Container(
-                      margin: EdgeInsets.only(right: AppSizes.spaceSM),
-                      padding: EdgeInsets.symmetric(
-                          horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.greenColor : Colors.white,
-                        borderRadius: BorderRadius.circular(AppSizes.radiusXL),
-                        border: Border.all(
-                            color: isSelected
-                                ? AppColors.greenColor
-                                : Colors.grey.shade300),
-                      ),
-                      child: Text(spec,
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.white : Colors.grey,
-                            fontSize: AppSizes.sm,
-                            fontWeight: isSelected
-                                ? FontWeight.bold : FontWeight.normal,
-                          )),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            // Count
-            Padding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text("${filteredDoctors.length} طبيب",
-                      style: TextStyle(
-                          color: Colors.grey, fontSize: AppSizes.sm)),
-                  TextButton.icon(
-                    onPressed: _loadDoctors,
-                    icon: Icon(Icons.refresh,
-                        size: AppSizes.iconSM, color: AppColors.greenColor),
-                    label: Text("تحديث",
-                        style: TextStyle(
-                            color: AppColors.greenColor,
-                            fontSize: AppSizes.sm)),
-                  ),
-                ],
-              ),
-            ),
-
-            // List
-            Expanded(
-              child: isLoading
-                  ? Center(child: CircularProgressIndicator())
-                  : filteredDoctors.isEmpty
-                  ? Center(
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.search_off,
-                        size: 60,
-                        color: Colors.grey.shade300),
-                    AppSpacing.hLG,
-                    Text("لا يوجد أطباء",
-                        style: TextStyle(color: Colors.grey)),
+                    block(140, 16),
+                    const SizedBox(height: 10),
+                    block(90, 12),
+                    const SizedBox(height: 10),
+                    block(120, 12),
                   ],
                 ),
-              )
-                  : RefreshIndicator(
-                onRefresh: _loadDoctors,
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: EdgeInsets.symmetric(
-                      horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceXS),
-                  itemCount: filteredDoctors.length + (isMoreLoading ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == filteredDoctors.length) {
-                      return Padding(
-                        padding: EdgeInsets.all(AppSizes.spaceMD),
-                        child: const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      );
-                    }
-                    final doctor = filteredDoctors[index];
-                    return DoctorCard(
-                      doctor: doctor,
-                      index: index,
-                      selectMode: selectMode,
-                      onSelect: (selected) {
-                        Navigator.pop(context, selected);
-                      },
-                    );
-                  },
-                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [block(80, 18), block(110, 40)],
+          ),
+        ],
       ),
     );
   }

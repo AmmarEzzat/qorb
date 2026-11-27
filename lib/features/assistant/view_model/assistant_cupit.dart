@@ -4,7 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
-
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchMyClinicScope;
 
 abstract class AssistantState {}
 class AssistantInitial extends AssistantState {}
@@ -54,6 +56,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     required String email,
     required String phone,
     required AssistantPermissions permissions,
+    List<String> assignedClinicIds = const [],
   }) async {
     emit(AssistantLoading());
     try {
@@ -90,6 +93,7 @@ class AssistantCubit extends Cubit<AssistantState> {
         'assistantEmail': normalizedEmail,
         'assistantPhone': phone,
         'permissions': permissions.toJson(),
+        'assignedClinicIds': assignedClinicIds,
         'status': 'pending',
         'createdAt': Timestamp.now(),
       });
@@ -145,6 +149,7 @@ class AssistantCubit extends Cubit<AssistantState> {
           'linkedDoctorId': FieldValue.delete(),
           'linkedDoctorName': FieldValue.delete(),
           'permissions': FieldValue.delete(),
+          'assignedClinicIds': FieldValue.delete(),
         });
       }
 
@@ -159,17 +164,24 @@ class AssistantCubit extends Cubit<AssistantState> {
     }
   }
 
+  String _friendly(Object e) => e.toString().contains('permission-denied')
+      ? 'الـ Firestore Rules رفضت الحفظ (permission-denied). '
+          'اتأكد إن قواعد assignedClinicIds منشورة.'
+      : e.toString();
+
 // ← تحديث صلاحيات الأسيستنت بعد التسجيل
-  Future<void> updateAssistantPermissions({
+  Future<bool> updateAssistantPermissions({
     required String invitationId,
     required AssistantPermissions permissions,
+    List<String>? assignedClinicIds,
   }) async {
     emit(AssistantLoading());
     try {
       // ← حدث الـ invitation
-      await _db.collection('invitations')
-          .doc(invitationId)
-          .update({'permissions': permissions.toJson()});
+      await _db.collection('invitations').doc(invitationId).update({
+        'permissions': permissions.toJson(),
+        if (assignedClinicIds != null) 'assignedClinicIds': assignedClinicIds,
+      });
 
       // ← جيب الـ assistantUid
       final invDoc = await _db
@@ -181,15 +193,18 @@ class AssistantCubit extends Cubit<AssistantState> {
       // ← حدث الـ user document فوراً
       // StreamBuilder في AssistantHomeScreen هيحس بالتغيير
       if (assistantUid != null) {
-        await _db.collection('users')
-            .doc(assistantUid)
-            .update({'permissions': permissions.toJson()});
+        await _db.collection('users').doc(assistantUid).update({
+          'permissions': permissions.toJson(),
+          if (assignedClinicIds != null) 'assignedClinicIds': assignedClinicIds,
+        });
       }
 
       emit(AssistantAdded());
       await getAssistants();
+      return true;
     } catch (e) {
-      emit(AssistantError(e.toString()));
+      emit(AssistantError(_friendly(e)));
+      return false;
     }
   }
   // الأسيستنت يقبل الدعوة بعد التسجيل
@@ -217,6 +232,7 @@ class AssistantCubit extends Cubit<AssistantState> {
         'linkedDoctorId': data['doctorId'],
         'linkedDoctorName': data['doctorName'],
         'permissions': data['permissions'],
+        'assignedClinicIds': List<String>.from(data['assignedClinicIds'] ?? const []),
         'invitationId': invitationId,
       });
 
@@ -277,8 +293,13 @@ class AssistantCubit extends Cubit<AssistantState> {
           .where('date', isEqualTo: _today)
           .get();
 
+      // مساعد متحدد له عيادات: يشوف قايمتها بس. فاضي = الكل.
+      final scope = await fetchMyClinicScope();
       final queue = result.docs
           .map((d) => QueueModel.fromJson(d.data(), d.id))
+          .where((q) =>
+              scope.isEmpty ||
+              (q.clinicId != null && scope.contains(q.clinicId)))
           .toList();
 
       // ترتيب حسب الرقم
@@ -333,6 +354,8 @@ class AssistantCubit extends Cubit<AssistantState> {
         'orderNumber': nextNumber++,
         'isManual': false,
         'time': data['time'] ?? '',
+        if (data['clinicId'] != null) 'clinicId': data['clinicId'],
+        if (data['clinicName'] != null) 'clinicName': data['clinicName'],
         'createdAt': Timestamp.now(),
       });
     }
@@ -344,6 +367,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     required String patientName,
     required String patientPhone,
     String? appointmentId,
+    DoctorClinicModel? clinic,
   }) async {
     try {
       if (!await _canManageWaitingList()) {
@@ -394,7 +418,12 @@ class AssistantCubit extends Cubit<AssistantState> {
             'clinicName': assignment['clinicName'],
             'assignmentId': assignmentId,
             'consultationFee': assignment['consultationFee'],
-          }
+          },
+          if (assignment == null && clinic != null) ...{
+            'clinicId': clinic.id,
+            'clinicName': clinic.name,
+            'consultationFee': clinic.consultationFee,
+          },
         });
         finalAptId = aptRef.id;
 
@@ -434,6 +463,8 @@ class AssistantCubit extends Cubit<AssistantState> {
         'status': 'waiting',
         'orderNumber': nextNumber,
         'isManual': true,
+        if (clinic != null) 'clinicId': clinic.id,
+        if (clinic != null) 'clinicName': clinic.name,
         'createdAt': Timestamp.now(),
       });
 

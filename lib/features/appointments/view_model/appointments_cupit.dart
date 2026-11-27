@@ -7,7 +7,7 @@ import 'package:shafy/core/notifications/notification_service.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import '../model/appointment_model.dart';
 import '../model/pre_exam_summary_model.dart';
-
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
 abstract class AppointmentState {}
 class AppointmentInitial extends AppointmentState {}
 class AppointmentLoading extends AppointmentState {}
@@ -119,6 +119,9 @@ class AppointmentCubit extends Cubit<AppointmentState> {
         emit(ScheduleLoaded({}, []));
         return;
       }
+// ← جديد: المواعيد المتاحة لعيادة دكتور مستقل (الجدول جوه العيادة نفسها).
+      // قفل الحجز بيفضل على مستوى الدكتور (booked_slots)، فالدكتور مينفعش
+      // يتحجزله نفس الوقت في عيادتين.
 
       final schedule = scheduleDoc.data()!;
       final duration =
@@ -160,7 +163,6 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   Future<void> getAvailableSlotsFromAssignment({
     required String doctorId,
     required String date,
-    // المعاملات القديمة دي مابقتش مستخدمة بس سبتها عشان متكسرش الـ signature
     List<String>? workingDays,
     String? startTime,
     String? endTime,
@@ -168,27 +170,39 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   }) async {
     emit(AppointmentLoading());
     try {
-      final dayName = _getDayName(date);
-      final scheduleDoc = await _db
-          .collection('doctors')
-          .doc(doctorId)
-          .collection('schedule')
-          .doc(dayName)
-          .get();
+      final hasTerms = (workingDays ?? const []).isNotEmpty &&
+          (startTime ?? '').isNotEmpty &&
+          (endTime ?? '').isNotEmpty;
 
-      if (!scheduleDoc.exists ||
-          scheduleDoc.data()?['isWorking'] != true) {
-        emit(ScheduleLoaded({}, []));
-        return;
+      late final String sTime;
+      late final String eTime;
+      late final int duration;
+
+      if (hasTerms) {
+        if (!workingDays!.contains(_getDayCode(date))) {
+          emit(ScheduleLoaded({}, []));
+          return;
+        }
+        sTime = startTime!;
+        eTime = endTime!;
+        duration = appointmentDuration ?? 30;
+      } else {
+        final scheduleDoc = await _db
+            .collection('doctors')
+            .doc(doctorId)
+            .collection('schedule')
+            .doc(_getDayName(date))
+            .get();
+        if (!scheduleDoc.exists || scheduleDoc.data()?['isWorking'] != true) {
+          emit(ScheduleLoaded({}, []));
+          return;
+        }
+        final s = scheduleDoc.data()!;
+        sTime = s['startTime'] as String;
+        eTime = s['endTime'] as String;
+        duration = (s['appointmentDuration'] ?? 30) as int;
       }
 
-      final schedule = scheduleDoc.data()!;
-      final duration = (schedule['appointmentDuration'] ?? 30) as int;
-      final sTime = schedule['startTime'] as String;
-      final eTime = schedule['endTime'] as String;
-
-      // الأوقات المحجوزة من booked_slots (من غير أي بيانات مرضى).
-      // id كل وثيقة = <date>_<HH-mm> وبتتمسح أول ما الموعد يتلغي.
       final prefix = '${date}_';
       final bookedSnap = await _db
           .collection('doctors')
@@ -215,7 +229,46 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
     }
   }
+  Future<void> getAvailableSlotsForClinic({
+    required String doctorId,
+    required String date,
+    required DoctorClinicModel clinic,
+  }) async {
+    emit(AppointmentLoading());
+    try {
+      final day = clinic.dayOf(_getDayName(date));
+      if (!day.isWorking) {
+        emit(ScheduleLoaded({}, []));
+        return;
+      }
 
+      final prefix = '${date}_';
+      final bookedSnap = await _db
+          .collection('doctors')
+          .doc(doctorId)
+          .collection('booked_slots')
+          .where(FieldPath.documentId, isGreaterThanOrEqualTo: prefix)
+          .where(FieldPath.documentId, isLessThan: '$prefix\uf8ff')
+          .get();
+
+      final bookedTimes = bookedSnap.docs
+          .map((d) => d.id.substring(prefix.length).replaceFirst('-', ':'))
+          .toSet();
+
+      final slots = _generateSlots(
+          day.startTime, day.endTime, day.appointmentDuration, date)
+          .where((s) => !bookedTimes.contains(s))
+          .toList();
+
+      emit(ScheduleLoaded({
+        'startTime': day.startTime,
+        'endTime': day.endTime,
+        'appointmentDuration': day.appointmentDuration,
+      }, slots));
+    } catch (e) {
+      emit(AppointmentError(DialogUtils.getFriendlyErrorMessage(e)));
+    }
+  }
   // نفس أكواد الأيام المستخدمة في doctorClinicAssignments (SAT/SUN/...)
   String _getDayCode(String date) {
     const codes = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];

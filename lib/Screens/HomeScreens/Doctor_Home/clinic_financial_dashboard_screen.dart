@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchDoctorClinics;
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
@@ -24,6 +28,8 @@ class ClinicFinancialDashboardScreen extends StatefulWidget {
 class _ClinicFinancialDashboardScreenState
     extends State<ClinicFinancialDashboardScreen> {
   String _selectedPeriod = 'week'; // 'today' | 'week' | 'month'
+  List<DoctorClinicModel> _clinics = [];
+  String? _clinicId; // null = كل العيادات
 
   String get _todayStr {
     final now = DateTime.now();
@@ -36,6 +42,13 @@ class _ClinicFinancialDashboardScreenState
     // جلب البيانات بدون إجهاد الداتا بيز بتمرير silent: true
     context.read<AppointmentCubit>().getDoctorAppointments(silent: true);
     context.read<RecordsCubit>().getDoctorRecords(silent: true);
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      fetchDoctorClinics(uid, onlyActive: false).then((c) {
+        if (mounted) setState(() => _clinics = c);
+      });
+    }
   }
 
   bool _isWithinPeriod(String dateStr, String period) {
@@ -85,6 +98,11 @@ class _ClinicFinancialDashboardScreenState
             // Period Selector Tabs
             _buildPeriodTabs(),
 
+            if (_clinics.length > 1) ...[
+              AppSpacing.hSM,
+              _buildClinicChips(),
+            ],
+
             AppSpacing.hMD,
 
             // Main KPI Cards
@@ -99,6 +117,11 @@ class _ClinicFinancialDashboardScreenState
                 List<AppointmentModel> allApts = [];
                 if (aptState is AppointmentSuccess) {
                   allApts = aptState.appointments;
+                }
+
+                if (_clinicId != null) {
+                  allApts =
+                      allApts.where((a) => a.clinicId == _clinicId).toList();
                 }
 
                 List<RecordModel> allRecords = [];
@@ -200,6 +223,11 @@ class _ClinicFinancialDashboardScreenState
                         : _buildWeeklyChartCard(allApts),
 
                     AppSpacing.hLG,
+
+                    if (_clinics.length > 1 && _clinicId == null) ...[
+                      _buildClinicBreakdown(filteredApts, doctorPrice),
+                      AppSpacing.hLG,
+                    ],
 
                     // Recent Completed Visits Breakdown
                     _buildRecentVisitsList(filteredApts),
@@ -796,6 +824,104 @@ class _ClinicFinancialDashboardScreenState
             },
           ),
       ],
+    );
+  }
+
+  Widget _buildClinicChips() {
+    Widget chip(String label, String? id) {
+      final selected = _clinicId == id;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: GestureDetector(
+          onTap: () => setState(() => _clinicId = id),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.blueColor : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: selected ? AppColors.blueColor : Colors.grey.shade300),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                  color: selected ? Colors.white : Colors.grey.shade700,
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                )),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          chip('كل العيادات', null),
+          for (final c in _clinics) chip(c.name, c.id),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClinicBreakdown(
+      List<AppointmentModel> apts, double doctorPrice) {
+    const valid = ['completed', 'confirmed', 'in_consultation', 'done', 'pending'];
+    final rows = <String, List<double>>{}; // [إيراد، عدد]
+
+    for (final a in apts) {
+      if (!valid.contains(a.status)) continue;
+      final name = (a.clinicName ?? '').trim().isEmpty
+          ? 'بدون عيادة'
+          : a.clinicName!.trim();
+      final fee = a.consultationFee > 0
+          ? a.consultationFee
+          : (doctorPrice > 0 ? doctorPrice : 150.0);
+      final cur = rows.putIfAbsent(name, () => [0, 0]);
+      cur[0] += fee;
+      cur[1] += 1;
+    }
+
+    final entries = rows.entries.toList()
+      ..sort((a, b) => b.value[0].compareTo(a.value[0]));
+    if (entries.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('الإيرادات حسب العيادة 🏥',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const Divider(height: 20),
+          for (final e in entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(e.key,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  Text('${e.value[1].toInt()} كشف',
+                      style: TextStyle(
+                          color: Colors.grey.shade600, fontSize: 12)),
+                  const SizedBox(width: 12),
+                  Text('${e.value[0].toStringAsFixed(0)} ج.م',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, color: Colors.teal)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

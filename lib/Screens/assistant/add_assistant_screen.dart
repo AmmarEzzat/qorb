@@ -1,10 +1,15 @@
 
 
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shafy/Screens/clinics/clinic_scope_picker.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchDoctorClinics;
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 
@@ -22,6 +27,10 @@ class AddAssistantScreen extends StatefulWidget {
 }
 
 class _AddAssistantScreenState extends State<AddAssistantScreen> {
+
+  List<DoctorClinicModel> _clinics = [];
+  Set<String> _clinicIds = {}; // فاضي = كل العيادات
+
   @override
   void initState() {
     super.initState();
@@ -29,6 +38,12 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
       screenName: 'AddAssistantScreen',
       screenClass: 'AddAssistantScreen',
     );
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      fetchDoctorClinics(uid).then((c) {
+        if (mounted) setState(() => _clinics = c);
+      });
+    }
   }
 
   final nameController = TextEditingController();
@@ -233,6 +248,24 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
 
                 AppSpacing.hXX,
 
+                if (_clinics.length > 1) ...[
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle("العيادات",
+                            Icons.local_hospital_outlined, AppColors.blueColor),
+                        ClinicScopePicker(
+                          clinics: _clinics,
+                          selectedIds: _clinicIds,
+                          onChanged: (v) => setState(() => _clinicIds = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AppSpacing.hLG,
+                ],
+
                 // Note
                 Container(
                   padding: AppSpacing.cardPaddingSM,
@@ -285,6 +318,7 @@ class _AddAssistantScreenState extends State<AddAssistantScreen> {
                         name: nameController.text.trim(),
                         email: emailController.text.trim(),
                         phone: phoneController.text.trim(),
+                        assignedClinicIds: _clinicIds.toList(),
                         permissions: AssistantPermissions(
                           viewAppointments: _viewAppointments,
                           manageAppointments: _manageAppointments,

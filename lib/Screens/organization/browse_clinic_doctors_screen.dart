@@ -13,6 +13,7 @@ import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/appoinment_format.dart';
 
 class BrowseClinicDoctorsScreen extends StatefulWidget {
   static const String route = "BrowseClinicDoctorsScreen";
@@ -73,15 +74,24 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            final docs = snapshot.data?.docs ?? [];
-            
+            final assignments = (snapshot.data?.docs ?? [])
+                .map((d) => DoctorClinicAssignmentModel.fromJson(
+                    d.data() as Map<String, dynamic>, d.id))
+                // دكتور من غير سعر ومواعيد مش هيتحجز عنده، فمش بنعرضه للمريض
+                .where((a) =>
+                    a.consultationFee > 0 &&
+                    a.workingDays.isNotEmpty &&
+                    a.startTime.isNotEmpty &&
+                    a.endTime.isNotEmpty)
+                .toList();
+
             return ListView(
               padding: AppSpacing.cardPadding,
               children: [
                 // 1. قسم خدمات العيادة وأسعارها
                 _ClinicServicesSection(clinicId: clinicId),
                 
-                if (docs.isEmpty)
+                if (assignments.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Center(
@@ -97,15 +107,14 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
                     ),
                   )
                 else
-                  ...docs.map((doc) {
-                    final d = doc.data() as Map<String, dynamic>;
-                    final doctorId = d['doctorId'] as String;
-
+                  ...assignments.map((a) {
                     return FutureBuilder<DocumentSnapshot>(
-                      future: FirebaseFirestore.instance.collection('users').doc(doctorId).get(),
+                      future: FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(a.doctorId)
+                          .get(),
                       builder: (context, userSnap) {
                         if (!userSnap.hasData) return const SizedBox(height: 100);
-                        
                         final userData = userSnap.data!.data() as Map<String, dynamic>;
                         final doctor = UserModel.fromJson(userData, userSnap.data!.id);
 
@@ -152,7 +161,7 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
-                                        "${(((d['consultationFee'] ?? 0) as num).toDouble() > 0 ? ((d['consultationFee'] ?? 0) as num).toDouble() : (doctor.consultationPrice ?? 150.0)).toStringAsFixed(0)} ج",
+                                        "${a.consultationFee.toStringAsFixed(0)} ج",
                                         style: TextStyle(color: Colors.green.shade700, fontSize: 13, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
@@ -160,8 +169,8 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
                               AppSpacing.hMD,
                               const Divider(height: 1),
                               AppSpacing.hMD,
-                              // عرض مواعيد العمل بناءً على الجدول العالمي
-                              _DoctorScheduleSummary(doctorId: doctorId),
+                              // عرض مواعيد العمل بناءً على شروط المؤسسة
+                              _AssignmentScheduleSummary(a: a),
                               AppSpacing.hMD,
                               SizedBox(
                                 width: double.infinity,
@@ -171,11 +180,7 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                                   ),
-                                  onPressed: () => _openDoctor(
-                                    context,
-                                    doctor,
-                                    assignmentId: doc.id,
-                                  ),
+                                  onPressed: () => _openDoctor(context, doctor, assignmentId: a.id),
                                   child: const Text("احجز الآن",
                                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                                 ),
@@ -185,7 +190,7 @@ class _BrowseClinicDoctorsScreenState extends State<BrowseClinicDoctorsScreen> {
                         );
                       },
                     );
-                  }).toList(),
+                  }),
               ],
             );
           },
@@ -253,102 +258,56 @@ class _ClinicServicesSection extends StatelessWidget {
   }
 }
 
-
-class _DoctorScheduleSummary extends StatelessWidget {
-  final String doctorId;
-  const _DoctorScheduleSummary({required this.doctorId});
-
-  String _formatTime(String t) {
-    if (t.isEmpty) return '';
-    try {
-      final parts = t.split(':');
-      var h = int.parse(parts[0]);
-      final m = parts[1];
-      final p = h >= 12 ? 'م' : 'ص';
-      if (h > 12) h -= 12;
-      if (h == 0) h = 12;
-      return "$h:$m $p";
-    } catch (_) { return t; }
-  }
+class _AssignmentScheduleSummary extends StatelessWidget {
+  final DoctorClinicAssignmentModel a;
+  const _AssignmentScheduleSummary({required this.a});
 
   static const Map<String, String> _dayAr = {
-    'Saturday': 'السبت',
-    'Sunday': 'الأحد',
-    'Monday': 'الاثنين',
-    'Tuesday': 'الثلاثاء',
-    'Wednesday': 'الأربعاء',
-    'Thursday': 'الخميس',
-    'Friday': 'الجمعة',
-    'sat': 'السبت',
-    'sun': 'الأحد',
-    'mon': 'الاثنين',
-    'tue': 'الثلاثاء',
-    'wed': 'الأربعاء',
-    'thu': 'الخميس',
-    'fri': 'الجمعة',
+    'sat': 'السبت', 'sun': 'الأحد', 'mon': 'الاثنين', 'tue': 'الثلاثاء',
+    'wed': 'الأربعاء', 'thu': 'الخميس', 'fri': 'الجمعة',
   };
+  static const List<String> _order = [
+    'sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'
+  ];
+
+  // يقبل 'sat' أو 'Saturday' أو 'SAT'
+  String _key(String c) =>
+      c.length >= 3 ? c.toLowerCase().substring(0, 3) : c.toLowerCase();
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('doctors')
-          .doc(doctorId)
-          .collection('schedule')
-          .where('isWorking', isEqualTo: true)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Row(
-            children: [
-              Icon(Icons.info_outline, size: 14, color: Colors.orange.shade300),
-              const SizedBox(width: 6),
-              const Text("لم يتم تحديد مواعيد عمل بعد", style: TextStyle(fontSize: 12, color: Colors.grey)),
-            ],
-          );
-        }
+    final days = [...a.workingDays]..sort((x, y) {
+        final ix = _order.indexOf(_key(x));
+        final iy = _order.indexOf(_key(y));
+        return (ix < 0 ? 99 : ix).compareTo(iy < 0 ? 99 : iy);
+      });
+    final daysLabel = days.map((c) => _dayAr[_key(c)] ?? c).join('، ');
 
-        final docs = snapshot.data!.docs;
-        final workingDaysNames = docs
-            .map((doc) => _dayAr[doc.id] ?? _dayAr[doc.id.toLowerCase()] ?? doc.id)
-            .join('، ');
-
-        final firstDay = docs.first.data() as Map<String, dynamic>;
-        final start = firstDay['startTime'] ?? '';
-        final end = firstDay['endTime'] ?? '';
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.teal),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    "أيام العمل: $workingDaysNames",
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal),
-                  ),
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.teal),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text("أيام العمل: $daysLabel",
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          const Icon(Icons.access_time, size: 14, color: Colors.grey),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              "المواعيد: من ${formatTimeAr(a.startTime)} إلى ${formatTimeAr(a.endTime)}"
+              " • كشف كل ${a.appointmentDuration} دقيقة",
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
             ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.access_time, size: 14, color: Colors.grey),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    "المواعيد: من ${_formatTime(start)} إلى ${_formatTime(end)}",
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
+          ),
+        ]),
+      ],
     );
   }
 }
-

@@ -9,13 +9,16 @@ class AssistantPermissions {
   final bool manageWaitingList;
   final bool viewMedicalRecords;
   final bool editClinicSettings;
-
+  final String? clinicId;
+  final String? clinicName;
   const AssistantPermissions({
     this.viewAppointments = true,
     this.manageAppointments = true,
     this.manageWaitingList = true,
     this.viewMedicalRecords = false,
     this.editClinicSettings = false,
+    this.clinicId,
+    this.clinicName
   });
 
   factory AssistantPermissions.fromJson(
@@ -26,6 +29,8 @@ class AssistantPermissions {
       manageWaitingList: json['manageWaitingList'] ?? true,
       viewMedicalRecords: json['viewMedicalRecords'] ?? false,
       editClinicSettings: json['editClinicSettings'] ?? false,
+      clinicId: json['clinicId'],
+      clinicName: json['clinicName'],
     );
   }
 
@@ -35,6 +40,8 @@ class AssistantPermissions {
     'manageWaitingList': manageWaitingList,
     'viewMedicalRecords': viewMedicalRecords,
     'editClinicSettings': editClinicSettings,
+    if (clinicId != null) 'clinicId': clinicId,
+    if (clinicName != null) 'clinicName': clinicName,
   };
 }
 
@@ -48,6 +55,8 @@ class QueueModel {
   final String status; // waiting|in_consultation|done|absent
   final int orderNumber;
   final bool isManual;
+  final String? clinicId;
+  final String? clinicName;
   final DateTime createdAt;
 
   QueueModel({
@@ -60,6 +69,8 @@ class QueueModel {
     required this.status,
     required this.orderNumber,
     required this.isManual,
+    this.clinicId,
+    this.clinicName,
     required this.createdAt,
   });
 
@@ -75,6 +86,8 @@ class QueueModel {
       status: json['status'] ?? 'waiting',
       orderNumber: json['orderNumber'] ?? 0,
       isManual: json['isManual'] ?? false,
+      clinicId: json['clinicId'],
+      clinicName: json['clinicName'],
       createdAt: (json['createdAt'] as Timestamp).toDate(),
     );
   }
@@ -88,6 +101,8 @@ class QueueModel {
     'status': status,
     'orderNumber': orderNumber,
     'isManual': isManual,
+    if (clinicId != null) 'clinicId': clinicId,
+    if (clinicName != null) 'clinicName': clinicName,
     'createdAt': Timestamp.fromDate(createdAt),
   };
 

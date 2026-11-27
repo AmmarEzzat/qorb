@@ -1,6 +1,6 @@
 // lib/Screens/organization/browse_organizations_screen.dart
 //
-// خطوة 1: كل المؤسسات الطبية المتاحة على شافي.
+// خطوة 1: كل المؤسسات الطبية المتاحة على قُرب.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';

@@ -317,6 +317,30 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                         ),
                       ),
                     ),
+                    AppSpacing.hMD,
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.amber.shade200),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline,
+                              color: Colors.amber.shade800, size: 20),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'بعد موافقة الإدارة هتضيف سعر الكشف ومواعيد عملك '
+                              'من قسم «عياداتي». تقدر تضيف أكتر من عيادة.',
+                              style: TextStyle(fontSize: 12.5, height: 1.45),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
 
                   // Patient Fields

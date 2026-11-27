@@ -112,17 +112,17 @@ class _ApplicationReviewScreenState extends State<ApplicationReviewScreen> {
 
   _ReviewState get _state {
     const reviewStatuses = {
-      'pending',
-      'contacted',
-      'negotiating',
-      'awaitingDocuments',
+      'pending', 'contacted', 'negotiating', 'awaitingDocuments',
     };
     final s = widget.applicationStatus;
+
+    // الترتيب مهم: مرفوض ← موقوف ← منتهي ← قيد المراجعة
     if (s == 'rejected') return _ReviewState.rejected;
+    if (s == 'suspended' ||
+        (!widget.isActive && !reviewStatuses.contains(s))) {
+      return _ReviewState.suspended;
+    }
     if (_isExpiredStatus) return _ReviewState.expired;
-    // الحساب الجديد غير النشط لسه "قيد المراجعة" مش "موقوف"
-    if (reviewStatuses.contains(s)) return _ReviewState.review;
-    if (s == 'suspended' || !widget.isActive) return _ReviewState.suspended;
     return _ReviewState.review;
   }
 

@@ -20,7 +20,7 @@ import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import 'package:shafy/utils/locale_provider.dart';
 import 'package:shafy/widget/custom_elevated_button.dart';
-
+import 'package:shafy/Screens/clinics/manage_clinics_screen.dart';
 class DoctorProfileScreen extends StatefulWidget {
   static const String route = "DoctorProfileScreen";
   const DoctorProfileScreen({super.key});
@@ -427,128 +427,11 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                               AppSpacing.hMD,
 
                               // Clinic Card
-                              _editableCard(
-                                title: "العيادة",
-                                icon: Icons.local_hospital_outlined,
-                                isEditing: _editingClinic,
-                                onEdit: () =>
-                                    setState(() => _editingClinic = true),
-                                onCancel: () =>
-                                    setState(() => _editingClinic = false),
-                                onSave: () async {
-                                  await context
-                                      .read<AuthCubit>()
-                                      .updateClinicInfo(
-                                        address: addressController.text,
-                                        price:
-                                            double.tryParse(
-                                              priceController.text,
-                                            ) ??
-                                            0,
-                                      );
-                                  setState(() => _editingClinic = false);
-                                },
-                                displayChild: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.location_on,
-                                          size: AppSizes.xs,
-                                          color: Colors.grey,
-                                        ),
-                                        AppSpacing.wXS,
-                                        Expanded(
-                                          child: Text(
-                                            user?.clinicAddress?.isNotEmpty ==
-                                                    true
-                                                ? user!.clinicAddress!
-                                                : "لم يتم إضافة العنوان",
-                                            style: TextStyle(
-                                              color:
-                                                  user
-                                                          ?.clinicAddress
-                                                          ?.isNotEmpty ==
-                                                      true
-                                                  ? Colors.black87
-                                                  : Colors.grey,
-                                              fontSize: AppSizes.md,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    AppSpacing.hSM,
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.payments_outlined,
-                                          size: AppSizes.xs,
-                                          color: Colors.grey,
-                                        ),
-                                        AppSpacing.wXS,
-                                        Text(
-                                          user?.consultationPrice != null &&
-                                                  user!.consultationPrice! > 0
-                                              ? "سعر الكشف: "
-                                                    "${user.consultationPrice!.toStringAsFixed(0)} جنيه"
-                                              : "لم يتم تحديد السعر",
-                                          style: TextStyle(
-                                            color:
-                                                user?.consultationPrice !=
-                                                        null &&
-                                                    user!.consultationPrice! > 0
-                                                ? AppColors.greenColor
-                                                : Colors.grey,
-                                            fontSize: AppSizes.md,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                editChild: Column(
-                                  children: [
-                                    TextField(
-                                      controller: addressController,
-                                      keyboardType: TextInputType.streetAddress,
-                                      decoration: InputDecoration(
-                                        labelText: "عنوان العيادة",
-                                        hintText:
-                                            "مثال: ١٥ شارع التحرير، الدقي",
-                                        prefixIcon: Icon(
-                                          Icons.location_on_outlined,
-                                        ),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            AppSizes.radiusMD,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    AppSpacing.hMD,
-                                    TextField(
-                                      controller: priceController,
-                                      keyboardType: TextInputType.number,
-                                      decoration: InputDecoration(
-                                        labelText: "سعر الكشف",
-                                        hintText: "مثال: 300",
-                                        prefixIcon: Icon(
-                                          Icons.payments_outlined,
-                                        ),
-                                        suffixText: l10n.egp,
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            AppSizes.radiusMD,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              // دكتور مستقل: كارت العيادات الجديد
+                              if (user?.organizationId == null ||
+                                  user!.organizationId!.isEmpty) ...[
+                                _clinicsCard(),
+                              ],
 
                               SizedBox(height: AppSizes.h(4)),
 
@@ -630,7 +513,56 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       },
     );
   }
-
+  Widget _clinicsCard() {
+    final fee = context.read<AuthCubit>().currentUser?.consultationPrice;
+    return Container(
+      width: double.infinity,
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.local_hospital_outlined,
+                  color: AppColors.blueColor, size: AppSizes.iconSM),
+              AppSpacing.wSM,
+              Text('عياداتي',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: AppSizes.md,
+                    color: AppColors.blueColor,
+                  )),
+            ],
+          ),
+          AppSpacing.hSM,
+          Text(
+            fee != null && fee > 0
+                ? 'سعر الكشف يبدأ من ${fee.toStringAsFixed(0)} جنيه'
+                : 'لسه مضفتش عيادة',
+            style: TextStyle(color: Colors.grey.shade700, fontSize: AppSizes.md),
+          ),
+          AppSpacing.hSM,
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await Navigator.pushNamed(context, ManageClinicsScreen.route);
+                if (context.mounted) {
+                  context.read<AuthCubit>().getCurrentUser();
+                }
+              },
+              icon: const Icon(Icons.edit_location_alt_outlined),
+              label: const Text('إدارة العيادات'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
   Widget _infoCard({
     required IconData icon,
     required String label,

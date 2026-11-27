@@ -34,7 +34,10 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && request.auth.token.get('admin', false) == true;
     }
-    function myEmail() { return request.auth.token.get('email', ''); }
+    function myEmail() {
+      let e = request.auth.token.get('email', '');
+      return e is string ? e.lower() : '';
+    }
 
     // Staff accounts (dashboard employees) carry a custom claim `staffRole`.
     // They are separate Auth accounts (no users/{uid} doc), created from the admin
@@ -98,6 +101,8 @@ service cloud.firestore {
         && (orgIdOf(d) == '' ? accessOk(d) : orgAccessOk(orgIdOf(d)));
     }
     function isDoctor() { return myRole() == 'doctor' && doctorAccessOk(me()); }
+    // دكتور بغض النظر عن الموافقة أو الاشتراك — لاستخدامه في invitations
+    function isDoctorUser() { return myRole() == 'doctor' && me().get('isDeleted', false) != true; }
 
     // ───────────────────────────── assistants ───────────────────────────────
     function permOf(d, p) { return d.get('permissions', {}).get(p, false) == true; }
@@ -127,6 +132,12 @@ service cloud.firestore {
         && exists(orgPath(orgId))
         && get(orgPath(orgId)).data.get('adminUid', '') == request.auth.uid;
     }
+    function isOrgAdminForAfter(orgId) {
+      return signedIn()
+        && orgId is string && orgId != ''
+        && existsAfter(orgPath(orgId))
+        && getAfter(orgPath(orgId)).data.get('adminUid', '') == request.auth.uid;
+    }
 
     // ───────────────────────────── write helpers ────────────────────────────
     function changed() {
@@ -143,7 +154,26 @@ service cloud.firestore {
       ];
     }
     function permissionKeys() {
-      return ['viewAppointments', 'manageAppointments', 'manageWaitingList'];
+      return [
+        'viewAppointments', 'manageAppointments', 'manageWaitingList',
+        'viewMedicalRecords', 'editClinicSettings'
+      ];
+    }
+
+    // "مش موجود" بيتعامل كأنه null. كتابة حقل محمي بـ null (زي
+    // subscriptionEndDate: null) مبقتش بتتحسب تعديل.
+    function same(k) {
+      return request.resource.data.get(k, null) == resource.data.get(k, null);
+    }
+    function privUnchanged() {
+      return same('role') && same('isVerified') && same('isApproved')
+        && same('isActive') && same('applicationStatus') && same('subscriptionActive')
+        && same('subscriptionEndDate') && same('isDeleted') && same('deletionReason')
+        && same('deletedAt') && same('organizationId') && same('permissions')
+        && same('linkedDoctorId') && same('linkedDoctorName') && same('invitationId')
+        && same('orgInvitationId') && same('rating') && same('ratingCount')
+        && same('rejectionReason') && same('suspendedByOrg') && same('email')
+        && same('createdAt');
     }
 
     // ───────────────────── invitation validators (used by users/*) ──────────
@@ -154,7 +184,8 @@ service cloud.firestore {
         && get(invPath(id)).data.get('status', '') == 'pending'
         && get(invPath(id)).data.get('assistantEmail', '') == myEmail()
         && get(invPath(id)).data.get('doctorId', '') == n.get('linkedDoctorId', null)
-        && get(invPath(id)).data.get('permissions', {}) == n.get('permissions', null);
+        && get(invPath(id)).data.get('permissions', {}) == n.get('permissions', null)
+        && get(invPath(id)).data.get('assignedClinicIds', []) == n.get('assignedClinicIds', []);
     }
     function orgInviteValidForUser(n) {
       let id = n.get('orgInvitationId', '');
@@ -179,7 +210,13 @@ service cloud.firestore {
         && get(orgInvPath(id)).data.get('status', '') in ['pending', 'accepted']
         && get(orgInvPath(id)).data.get('organizationId', '') == n.get('organizationId', null)
         && get(orgInvPath(id)).data.get('clinicId', '') == n.get('clinicId', null)
-        && get(orgInvPath(id)).data.get('branchId', '') == n.get('branchId', null);
+        && get(orgInvPath(id)).data.get('branchId', '') == n.get('branchId', null)
+        && get(orgInvPath(id)).data.get('consultationFee', 0) == n.get('consultationFee', 0)
+        && get(orgInvPath(id)).data.get('followUpFee', 0) == n.get('followUpFee', 0)
+        && get(orgInvPath(id)).data.get('workingDays', []) == n.get('workingDays', [])
+        && get(orgInvPath(id)).data.get('startTime', '') == n.get('startTime', '')
+        && get(orgInvPath(id)).data.get('endTime', '') == n.get('endTime', '')
+        && get(orgInvPath(id)).data.get('appointmentDuration', 30) == n.get('appointmentDuration', 30);
     }
 
     // ══════════════════════════ ADMIN (dashboard) ═══════════════════════════
@@ -226,7 +263,7 @@ service cloud.firestore {
       // U2: ordinary profile edits (no privileged field may change)
       allow update: if isSelf(uid)
         && resource.data.get('isDeleted', false) != true
-        && !changed().hasAny(priv());
+        && privUnchanged();
 
       // U3: soft-delete own account (AccountRepository.softDeleteUser)
       allow update: if isSelf(uid)
@@ -243,7 +280,7 @@ service cloud.firestore {
       allow update: if isSelf(uid)
         && resource.data.get('role', '') in ['', 'terminated']
         && request.resource.data.get('role', '') == 'assistant'
-        && changed().hasOnly(['role', 'linkedDoctorId', 'linkedDoctorName', 'permissions', 'invitationId'])
+        && changed().hasOnly(['role', 'linkedDoctorId', 'linkedDoctorName', 'permissions', 'invitationId', 'assignedClinicIds'])
         && assistantInviteValid(request.resource.data);
 
       // U5: doctor accepts an organization invitation
@@ -261,10 +298,12 @@ service cloud.firestore {
       allow update: if isSelf(uid)
         && resource.data.get('role', '') == 'organization_admin'
         && orgIdOf(resource.data) == ''
-        && changed().hasOnly(['organizationId', 'phone', 'profileCompleted'])
+        && changed().hasOnly(['organizationId', 'phone', 'profileCompleted', 'subscriptionEndDate'])
+        && request.resource.data.get('subscriptionEndDate', null) == null
         && request.resource.data.get('organizationId', '') is string
         && request.resource.data.get('organizationId', '') != ''
-        && isOrgAdminFor(request.resource.data.get('organizationId', ''));
+        && (isOrgAdminFor(request.resource.data.get('organizationId', ''))
+            || isOrgAdminForAfter(request.resource.data.get('organizationId', '')));
 
       // U7: organization admin removes a doctor from the organization
       allow update: if isOrgAdminFor(orgIdOf(resource.data))
@@ -276,7 +315,7 @@ service cloud.firestore {
       allow update: if isDoctor()
         && resource.data.get('role', '') == 'assistant'
         && resource.data.get('linkedDoctorId', '') == request.auth.uid
-        && changed().hasOnly(['role', 'linkedDoctorId', 'linkedDoctorName', 'permissions'])
+        && changed().hasOnly(['role', 'linkedDoctorId', 'linkedDoctorName', 'permissions', 'assignedClinicIds'])
         && request.resource.data.get('role', '') == 'terminated'
         && !('linkedDoctorId' in request.resource.data);
 
@@ -284,7 +323,8 @@ service cloud.firestore {
       allow update: if isDoctor()
         && resource.data.get('role', '') == 'assistant'
         && resource.data.get('linkedDoctorId', '') == request.auth.uid
-        && changed().hasOnly(['permissions'])
+        && changed().hasOnly(['permissions', 'assignedClinicIds'])
+        && request.resource.data.get('assignedClinicIds', []) is list
         && request.resource.data.permissions.keys().hasOnly(permissionKeys());
 
       // U10: patient updates a doctor's rating aggregate (RatingCubit)
@@ -349,17 +389,30 @@ service cloud.firestore {
       allow delete: if isOrgAdminFor(resource.data.get('organizationId', ''));
     }
 
+    match /doctorClinics/{id} {
+      allow read: if signedIn();
+      // دكتور مستقل بس (مش مريض ولا دكتور مؤسسة)
+      allow create: if myRole() == 'doctor'
+        && orgIdOf(me()) == ''
+        && request.resource.data.get('doctorId', '') == request.auth.uid
+        && request.resource.data.get('consultationFee', 0) > 0;
+      // صاحب العيادة بس، ومينفعش يغيّر doctorId
+      allow update: if myRole() == 'doctor'
+        && orgIdOf(me()) == ''
+        && resource.data.get('doctorId', '') == request.auth.uid
+        && request.resource.data.get('doctorId', '') == request.auth.uid
+        && request.resource.data.get('consultationFee', 0) > 0;
+      // مفيش حذف: الحجوزات القديمة بتشاور على clinicId. بنوقف العيادة (isActive=false)
+      allow delete: if false;
+    }
+
     match /doctorClinicAssignments/{id} {
       allow read: if signedIn();   // patients browse a clinic's doctors
       allow create: if isOrgAdminFor(request.resource.data.get('organizationId', ''))
         || (isSelf(request.resource.data.get('doctorId', ''))
             && assignmentInviteValid(request.resource.data));
       allow update: if isOrgAdminFor(resource.data.get('organizationId', ''))
-        || (isSelf(resource.data.get('doctorId', ''))
-            && changed().hasOnly([
-                 'workingDays', 'startTime', 'endTime',
-                 'appointmentDuration', 'consultationFee', 'followUpFee'
-               ]));
+        && !changed().hasAny(['doctorId', 'organizationId', 'clinicId']);
       allow delete: if isOrgAdminFor(resource.data.get('organizationId', ''));
     }
 
@@ -367,7 +420,8 @@ service cloud.firestore {
       allow create: if isOrgAdminFor(request.resource.data.get('organizationId', ''))
         && request.resource.data.get('status', '') == 'pending'
         && request.resource.data.get('invitedBy', '') == request.auth.uid
-        && request.resource.data.get('targetEmail', '') is string;
+        && request.resource.data.get('targetEmail', '') is string
+        && request.resource.data.get('consultationFee', 0) > 0;
       allow read: if (signedIn() && resource.data.get('targetEmail', '') == myEmail())
         || isOrgAdminFor(resource.data.get('organizationId', ''));
       allow update: if (
@@ -388,7 +442,8 @@ service cloud.firestore {
 
     // ═══════════════════════════ assistants ═════════════════════════════════
     match /invitations/{id} {
-      allow create: if isDoctor()
+      // isDoctorUser() بدل isDoctor() لأن الدكتور يستحق يبعت دعوة حتى قبل الموافقة على حسابه
+      allow create: if isDoctorUser()
         && request.resource.data.get('doctorId', '') == request.auth.uid
         && request.resource.data.get('status', '') == 'pending'
         && request.resource.data.get('assistantEmail', '') is string
@@ -397,13 +452,15 @@ service cloud.firestore {
         || (signedIn() && resource.data.get('assistantEmail', '') == myEmail())
         || isOrgAdminFor(orgIdOf(userData(resource.data.get('doctorId', ''))));
       allow update: if (
-          isDoctor()
+          // الدكتور يعدّل دعوته (تغيير صلاحيات / حجم عيادة / إنهاء)
+          isDoctorUser()
           && resource.data.get('doctorId', '') == request.auth.uid
-          && changed().hasOnly(['status', 'permissions'])
+          && changed().hasOnly(['status', 'permissions', 'assignedClinicIds'])
           && request.resource.data.get('status', '') in ['pending', 'accepted', 'terminated']
           && request.resource.data.permissions.keys().hasOnly(permissionKeys())
         )
         || (
+          // الأسيستنت يقبل أو يرفض الدعوة
           signedIn()
           && resource.data.get('assistantEmail', '') == myEmail()
           && resource.data.get('status', '') == 'pending'
@@ -570,6 +627,22 @@ service cloud.firestore {
       return !('organizationId' in d)
         || d.organizationId == orgIdOf(userData(d.get('doctorId', '')));
     }
+    function doctorClinicPath(c) {
+      return /databases/$(database)/documents/doctorClinics/$(c);
+    }
+    // حجز على عيادة دكتور مستقل (clinicId من غير organizationId):
+    // العيادة لازم تكون تابعة لنفس الدكتور وشغالة، والسعر = سعرها.
+    function apptClinicValid(d) {
+      return !('clinicId' in d)
+        || ('organizationId' in d)
+        || (
+          d.clinicId is string
+          && exists(doctorClinicPath(d.clinicId))
+          && get(doctorClinicPath(d.clinicId)).data.get('doctorId', '') == d.get('doctorId', '')
+          && get(doctorClinicPath(d.clinicId)).data.get('isActive', true) == true
+          && d.get('consultationFee', -1) == get(doctorClinicPath(d.clinicId)).data.get('consultationFee', -2)
+        );
+    }
 
     match /appointments/{id} {
       allow read: if signedIn() && (
@@ -580,7 +653,8 @@ service cloud.firestore {
       );
       allow create: if signedIn()
         && (patientBooking(request.resource.data) || staffBooking(request.resource.data))
-        && apptOrgValid(request.resource.data);
+        && apptOrgValid(request.resource.data)
+        && apptClinicValid(request.resource.data);
       allow update: if signedIn() && (
         // patient: cancel, mark rated, pre-exam summary, notes
         (
@@ -656,8 +730,8 @@ service cloud.firestore {
 
       match /schedule/{day} {
         allow read: if signedIn();
-        allow write: if (isSelf(doctorId) && myRole() == 'doctor')
-          || assistantCan(doctorId, 'manageAppointments');
+        allow write: if (isSelf(doctorId) && myRole() == 'doctor' && orgIdOf(me()) == '')
+          || (assistantCan(doctorId, 'manageAppointments') && orgIdOf(userData(doctorId)) == '');
       }
 
       match /booked_slots/{slot} {

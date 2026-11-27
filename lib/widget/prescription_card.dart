@@ -170,13 +170,13 @@ class PrescriptionCard extends StatelessWidget {
                       size: AppSizes.xs, color: Colors.grey),
                   AppSpacing.hSM,
                   // ← Share Button
-                  IconButton(
-                      onPressed: () => _shareWithDoctor(context),
-                      visualDensity: VisualDensity.compact,
-                      tooltip: "شارك مع دكتور",
-                      icon: Icon(Icons.share_outlined,
-                          size: AppSizes.iconSM,
-                          color: Colors.purple)),
+                  // IconButton(
+                  //     onPressed: () => _shareWithDoctor(context),
+                  //     visualDensity: VisualDensity.compact,
+                  //     tooltip: "شارك مع دكتور",
+                  //     icon: Icon(Icons.share_outlined,
+                  //         size: AppSizes.iconSM,
+                  //         color: Colors.purple)),
                   if (onDelete != null) ...[
                     IconButton(
                         onPressed: onDelete,

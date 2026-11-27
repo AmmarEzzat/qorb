@@ -1,9 +1,14 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/assistant/add_assistant_screen.dart';
+import 'package:shafy/Screens/clinics/clinic_scope_picker.dart';
 import 'package:shafy/features/assistant/model/assistnt_model.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchDoctorClinics;
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
@@ -32,14 +37,21 @@ class _AssistantsManagementScreenState
     context.read<AssistantCubit>().getAssistants();
   }
 
-  void _showEditPermissionsSheet(
-      Map<String, dynamic> assistant) {
+  Future<void> _showEditPermissionsSheet(
+      Map<String, dynamic> assistant) async {
     final perms = Map<String, dynamic>.from(
         assistant['permissions'] ?? {});
 
     bool viewApt = perms['viewAppointments'] ?? true;
     bool manageApt = perms['manageAppointments'] ?? true;
     bool manageQueue = perms['manageWaitingList'] ?? true;
+
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final clinics = await fetchDoctorClinics(uid);
+    if (!mounted) return;
+    var clinicIds = <String>{
+      ...List<String>.from(assistant['assignedClinicIds'] ?? const [])
+    };
 
     showModalBottomSheet(
       context: context,
@@ -119,6 +131,18 @@ class _AssistantsManagementScreenState
                     setSheetState(() => manageQueue = v),
               ),
 
+              if (clinics.length > 1) ...[
+                AppSpacing.hMD,
+                Text("العيادات",
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: AppSizes.md)),
+                ClinicScopePicker(
+                  clinics: clinics,
+                  selectedIds: clinicIds,
+                  onChanged: (v) => setSheetState(() => clinicIds = v),
+                ),
+              ],
+
               AppSpacing.hXL,
 
               Row(
@@ -149,21 +173,28 @@ class _AssistantsManagementScreenState
                             borderRadius:
                             BorderRadius.circular(AppSizes.radiusMD)),
                       ),
-                      onPressed: () {
-                        context.read<AssistantCubit>()
-                            .updateAssistantPermissions(
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final cubit = context.read<AssistantCubit>();
+                        Navigator.pop(context);
+
+                        final ok = await cubit.updateAssistantPermissions(
                           invitationId: assistant['id'],
                           permissions: AssistantPermissions(
                             viewAppointments: viewApt,
                             manageAppointments: manageApt,
                             manageWaitingList: manageQueue,
                           ),
+                          assignedClinicIds:
+                              clinics.length > 1 ? clinicIds.toList() : null,
                         );
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(
-                            content: Text("✅ تم تحديث الصلاحيات"),
-                            backgroundColor: Colors.green));
+
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(ok
+                              ? "✅ تم تحديث الصلاحيات"
+                              : "❌ فشل الحفظ، راجع الرسالة في الشاشة"),
+                          backgroundColor: ok ? Colors.green : Colors.red,
+                        ));
                       },
                       child: Text("حفظ الصلاحيات",
                           style: TextStyle(color: Colors.white)),
@@ -435,22 +466,27 @@ class _AssistantsManagementScreenState
                           AppSpacing.hMD,
                           Divider(height: 1),
                           AppSpacing.hMD,
-                          Row(
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
                             children: [
                               _permBadge(
                                   "المواعيد",
                                   a['permissions']
                                   ['viewAppointments'] ?? false),
-                              AppSpacing.wXS,
                               _permBadge(
                                   "إدارة المواعيد",
                                   a['permissions']
                                   ['manageAppointments'] ?? false),
-                              AppSpacing.wXS,
                               _permBadge(
                                   "الانتظار",
                                   a['permissions']
                                   ['manageWaitingList'] ?? false),
+                              _permBadge(
+                                  (a['assignedClinicIds'] as List?)?.isNotEmpty == true
+                                      ? "عيادات محددة"
+                                      : "كل العيادات",
+                                  true),
                             ],
                           ),
                         ],

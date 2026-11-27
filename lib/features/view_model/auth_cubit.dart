@@ -1,8 +1,5 @@
-import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/core/repositories/account_repository.dart';
@@ -85,6 +82,8 @@ class AuthCubit extends Cubit<AuthState> {
         password: password,
       );
 
+      // القيم الافتراضية للحقول المحمية (الاعتماد/الاشتراك) بتتكتب هنا مرة واحدة
+      // وقت الإنشاء. الـ rules بتسمح بيها في الـ create بس.
       await _firestore
           .collection(AppCollections.users)
           .doc(credential.user!.uid)
@@ -142,6 +141,14 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// حفظ بيانات الدكتور / المريض بعد التسجيل.
+  ///
+  /// ⚠️ مهم: الدالة دي مبتكتبش أي حقل من الحقول المحمية
+  /// (role, isVerified, isApproved, isActive, subscriptionActive,
+  /// subscriptionEndDate, applicationStatus, isDeleted). الـ rules بتعتبر كتابتها
+  /// تعديل محمي وبترفضه بـ permission-denied، وقيمها الافتراضية اتكتبت أصلًا
+  /// في register(). كانت بتكتب isVerified:false (حقل جديد) وده اللي كان بيوقف
+  /// "متابعة" عند الدكتور.
   Future<void> saveProfile({
     required String role,
     String? specialization,
@@ -157,11 +164,10 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     try {
       final uid = _auth.currentUser!.uid;
-      Map<String, dynamic> data = {};
+      final Map<String, dynamic> data;
 
       if (role == 'doctor') {
         data = {
-          'role': 'doctor',
           'specialization': specialization,
           'licenseNumber': licenseNumber,
           'phone': phone,
@@ -169,24 +175,17 @@ class AuthCubit extends Cubit<AuthState> {
           'area': area,
           'clinicName': clinicName,
           'verificationDocUrl': verificationDocUrl,
-          'isVerified': false,
-          'isApproved': false,
-          'isActive': true,
-          'subscriptionActive': false,
-          'subscriptionEndDate': null,
-          'applicationStatus': 'pending',
           'profileCompleted': true,
-          'listedInDoctorSearch': false,
-          'isDeleted': false,
+          // listedInDoctorSearch مش بنكتبه هنا: غيابه = ظاهر في البحث، والدكتور
+          // بيظهر أول ما الإدارة تعتمده (isApproved). كتابته false كانت بتخبّي
+          // الدكتور المعتمد عن المرضى.
         };
       } else {
         data = {
-          'role': 'patient',
           'username': username,
           'phone': phone,
           'birthDate': birthDate != null ? Timestamp.fromDate(birthDate) : null,
           'profileCompleted': true,
-          'isDeleted': false,
         };
       }
 
@@ -198,7 +197,14 @@ class AuthCubit extends Cubit<AuthState> {
       await getCurrentUser();
       if (!isClosed) emit(ProfileSaved(role));
     } catch (e) {
-      if (!isClosed) emit(AuthError(e.toString()));
+      if (!isClosed) {
+        emit(AuthError(
+          e.toString().contains('permission-denied')
+              ? 'مش مسموح بحفظ البيانات دلوقتي (permission-denied). '
+              'لو بتكرر، ابعت الرسالة دي للدعم الفني.'
+              : DialogUtils.getFriendlyErrorMessage(e),
+        ));
+      }
     }
   }
 

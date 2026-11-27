@@ -1,13 +1,17 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/appointments/widgets/pre_exam_summary_card.dart';
 import 'package:shafy/features/appointments/model/appointment_model.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchDoctorClinics, fetchMyClinicScope;
 import 'package:shafy/utils/Colors.dart';
-import 'package:shafy/utils/app_spacing.dart';
-import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/utils/appoinment_format.dart';
+
 import '../../../WritePrescription/WritePrescriptionScreen.dart';
 
 class DoctorAppointmentsScreen extends StatefulWidget {
@@ -19,14 +23,19 @@ class DoctorAppointmentsScreen extends StatefulWidget {
       _DoctorAppointmentsScreenState();
 }
 
-class _DoctorAppointmentsScreenState
-    extends State<DoctorAppointmentsScreen>
+class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _canManage = true;
-  String? _doctorId;
+  String? _doctorId; // null = الدكتور نفسه، غير كده = أسيستنت
   bool _initialized = false;
   List<AppointmentModel> _lastAppointments = [];
+
+  // عيادات الدكتور + نطاق المساعد
+  List<DoctorClinicModel> _clinics = [];
+  List<String> _scope = []; // فاضي = كل العيادات
+  String? _selectedClinicId; // null = كل العيادات (جوه النطاق)
+  bool _filtersReady = false;
 
   @override
   void initState() {
@@ -45,20 +54,19 @@ class _DoctorAppointmentsScreenState
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments;
 
-      // ← استقبل الـ args بالشكل الجديد
       if (args is Map) {
         _doctorId = args['doctorId']?.toString();
         _canManage = args['canManage'] ?? false;
       } else if (args is String) {
         _doctorId = args;
-        _canManage = false; // ← لو جاي String معناه أسيستنت
+        _canManage = false; // جاي String = أسيستنت
       } else {
-        // ← لو مفيش args معناه الدكتور نفسه
-        _doctorId = null;
+        _doctorId = null; // الدكتور نفسه
         _canManage = true;
       }
 
       _loadAppointments();
+      _loadClinics();
     }
   }
 
@@ -71,20 +79,56 @@ class _DoctorAppointmentsScreenState
     }
   }
 
+  Future<void> _loadClinics() async {
+    try {
+      final ownerId = _doctorId ?? FirebaseAuth.instance.currentUser?.uid;
+      if (ownerId == null) return;
+
+      final scope = _doctorId != null ? await fetchMyClinicScope() : <String>[];
+      var clinics = await fetchDoctorClinics(ownerId, onlyActive: false);
+      if (scope.isNotEmpty) {
+        clinics = clinics.where((c) => scope.contains(c.id)).toList();
+      }
+      if (!mounted) return;
+      setState(() {
+        _scope = scope;
+        _clinics = clinics;
+      });
+    } catch (_) {
+      // لو فشل التحميل نكمل من غير فلتر عيادات
+    } finally {
+      if (mounted) setState(() => _filtersReady = true);
+    }
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
   }
 
+  /// نطاق المساعد + العيادة المختارة من الشيبس.
+  List<AppointmentModel> _visibleFrom(List<AppointmentModel> all) {
+    return all.where((a) {
+      if (_scope.isNotEmpty &&
+          !(a.clinicId != null && _scope.contains(a.clinicId))) {
+        return false;
+      }
+      if (_selectedClinicId != null && a.clinicId != _selectedClinicId) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: Scaffold(
-        backgroundColor: Colors.grey.shade100,
+        backgroundColor: const Color(0xFFF4F6F8),
         appBar: AppBar(
           backgroundColor: AppColors.blueColor,
-          iconTheme: IconThemeData(color: Colors.white),
+          iconTheme: const IconThemeData(color: Colors.white),
           centerTitle: true,
           title: Column(
             children: [
@@ -106,71 +150,111 @@ class _DoctorAppointmentsScreenState
             ],
           ),
         ),
-        body: BlocBuilder<AppointmentCubit, AppointmentState>(
-          builder: (context, state) {
-            if (state is AppointmentLoading) {
-              if (_lastAppointments.isNotEmpty) {
-                return _buildTabBarView(_lastAppointments);
-              }
-              return Center(child: CircularProgressIndicator());
-            }
-
-            if (state is AppointmentSuccess) {
-              _lastAppointments = state.appointments;
-              return _buildTabBarView(state.appointments);
-            }
-
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.event_note,
-                      size: 60, color: Colors.grey.shade300),
-                  AppSpacing.hLG,
-                  Text("لا يوجد مواعيد",
-                      style: TextStyle(color: Colors.grey)),
-                ],
+        body: Column(
+          children: [
+            if (_clinics.length > 1) _buildClinicChips(),
+            Expanded(
+              child: BlocBuilder<AppointmentCubit, AppointmentState>(
+                builder: (context, state) {
+                  if (!_filtersReady) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (state is AppointmentLoading) {
+                    if (_lastAppointments.isNotEmpty) {
+                      return _buildTabBarView(_lastAppointments);
+                    }
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (state is AppointmentSuccess) {
+                    _lastAppointments = state.appointments;
+                    return _buildTabBarView(state.appointments);
+                  }
+                  return _emptyState();
+                },
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTabBarView(List<AppointmentModel> appointments) {
+  // ───────────────────────── Clinic chips ─────────────────────────
+  Widget _buildClinicChips() {
+    Widget chip(String label, String? id) {
+      final selected = _selectedClinicId == id;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: GestureDetector(
+          onTap: () => setState(() => _selectedClinicId = id),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.blueColor : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: selected ? AppColors.blueColor : Colors.grey.shade300),
+            ),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : Colors.grey.shade700,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 50,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        children: [
+          chip('كل العيادات', null),
+          for (final c in _clinics) chip(c.name, c.id),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.event_busy, size: 60, color: Colors.grey.shade300),
+          const SizedBox(height: 12),
+          const Text("لا يوجد مواعيد", style: TextStyle(color: Colors.grey)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabBarView(List<AppointmentModel> all) {
+    final appointments = _visibleFrom(all);
     return TabBarView(
       controller: _tabController,
       children: [
         _buildList(appointments),
-        _buildList(appointments
-            .where((a) => a.status == 'pending').toList()),
-        _buildList(appointments
-            .where((a) => a.status == 'confirmed').toList()),
-        _buildList(appointments
-            .where((a) => a.status == 'completed').toList()),
+        _buildList(appointments.where((a) => a.status == 'pending').toList()),
+        _buildList(appointments.where((a) => a.status == 'confirmed').toList()),
+        _buildList(appointments.where((a) => a.status == 'completed').toList()),
       ],
     );
   }
 
   Widget _buildList(List<AppointmentModel> appointments) {
-    if (appointments.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.event_busy,
-                size: 60, color: Colors.grey.shade300),
-            AppSpacing.hLG,
-            Text("لا يوجد مواعيد",
-                style: TextStyle(color: Colors.grey)),
-          ],
-        ),
-      );
-    }
+    if (appointments.isEmpty) return _emptyState();
 
     return ListView.builder(
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       itemCount: appointments.length,
       itemBuilder: (context, index) {
         final apt = appointments[index];
@@ -178,21 +262,21 @@ class _DoctorAppointmentsScreenState
 
         return Dismissible(
           key: Key(apt.id),
-          direction: DismissDirection.endToStart,
+          // المساعد من غير صلاحية إدارة مينفعش يحذف (الـ rules هترفض)
+          direction:
+          _canManage ? DismissDirection.endToStart : DismissDirection.none,
           background: Container(
-            alignment: Alignment.centerRight,
-            padding: EdgeInsets.only(right: AppSizes.spaceLG),
-            margin: AppSpacing.cardMarginBottom,
+            alignment: AlignmentDirectional.centerEnd,
+            padding: const EdgeInsetsDirectional.only(end: 20),
+            margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
-            child: Column(
+                color: Colors.red, borderRadius: BorderRadius.circular(20)),
+            child: const Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.delete, color: Colors.white),
                 Text("حذف",
-                    style: TextStyle(
-                        color: Colors.white, fontSize: AppSizes.xs)),
+                    style: TextStyle(color: Colors.white, fontSize: 11)),
               ],
             ),
           ),
@@ -200,24 +284,24 @@ class _DoctorAppointmentsScreenState
             bool confirm = false;
             await showDialog(
               context: context,
-              builder: (_) => AlertDialog(
-                title: Text("حذف الموعد"),
-                content: Text("هل تريد حذف هذا الموعد نهائياً؟"),
+              builder: (ctx) => AlertDialog(
+                title: const Text("حذف الموعد"),
+                content: const Text("هل تريد حذف هذا الموعد نهائياً؟"),
                 actions: [
                   TextButton(
                       onPressed: () {
                         confirm = false;
-                        Navigator.pop(context);
+                        Navigator.pop(ctx);
                       },
-                      child: Text("إلغاء")),
+                      child: const Text("إلغاء")),
                   ElevatedButton(
                       style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red),
                       onPressed: () {
                         confirm = true;
-                        Navigator.pop(context);
+                        Navigator.pop(ctx);
                       },
-                      child: Text("حذف",
+                      child: const Text("حذف",
                           style: TextStyle(color: Colors.white))),
                 ],
               ),
@@ -225,8 +309,7 @@ class _DoctorAppointmentsScreenState
             return confirm;
           },
           onDismissed: (_) {
-            context.read<AppointmentCubit>()
-                .deleteAppointment(apt.id);
+            context.read<AppointmentCubit>().deleteAppointment(apt.id);
           },
           child: card,
         );
@@ -234,127 +317,164 @@ class _DoctorAppointmentsScreenState
     );
   }
 
-  Widget _buildAppointmentCard(AppointmentModel apt) {
+  // ───────────────────────── Card ─────────────────────────
+  Widget _pill(IconData icon, String text, Color color) {
     return Container(
-      margin: AppSpacing.cardMarginBottom,
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: color, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAppointmentCard(AppointmentModel apt) {
+    final clinicName = (apt.clinicName ?? '').trim();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-        border: Border.all(
-            color: apt.statusColor.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: apt.statusColor.withValues(alpha: 0.25)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: Colors.grey.shade200,
+                backgroundImage: apt.patientPhotoUrl != null
+                    ? NetworkImage(apt.patientPhotoUrl!)
+                    : null,
+                child: apt.patientPhotoUrl == null
+                    ? const Icon(Icons.person, color: Colors.grey, size: 24)
+                    : null,
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      radius: AppSizes.avatarMD / 2,
-                      backgroundColor: Colors.grey.shade200,
-                      backgroundImage: apt.patientPhotoUrl != null
-                          ? NetworkImage(apt.patientPhotoUrl!)
-                          : null,
-                      child: apt.patientPhotoUrl == null
-                          ? Icon(Icons.person,
-                          color: Colors.grey, size: AppSizes.iconMD)
-                          : null,
+                    Text(
+                      apt.patientName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 16),
                     ),
-                    AppSpacing.wMD,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    if (apt.patientPhone.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Row(
                         children: [
-                          Text(
-                            apt.patientName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: AppSizes.lg,
+                          Icon(Icons.phone_outlined,
+                              size: 13, color: AppColors.blueColor),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              apt.patientPhone,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.blueColor,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          Text(
-                            "${apt.date} - ${apt.time}",
-                            style: TextStyle(
-                              color: Colors.grey,
-                              fontSize: AppSizes.sm,
-                            ),
-                          ),
-                          if (apt.patientPhone.isNotEmpty)
-                            Row(
-                              children: [
-                                Icon(Icons.phone_outlined,
-                                    size: AppSizes.xs,
-                                    color: AppColors.blueColor),
-                                AppSpacing.wXS,
-                                Flexible(
-                                  child: Text(
-                                    apt.patientPhone,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppColors.blueColor,
-                                      fontSize: AppSizes.sm,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
                         ],
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
-              AppSpacing.wSM,
+              const SizedBox(width: 8),
               Container(
-                padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.spaceSM, vertical: AppSizes.spaceXS),
+                padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: apt.statusColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(apt.statusAr,
-                    style: TextStyle(
-                      color: apt.statusColor,
-                      fontSize: AppSizes.xs,
-                      fontWeight: FontWeight.bold,
-                    )),
+                child: Text(
+                  apt.statusAr,
+                  style: TextStyle(
+                    color: apt.statusColor,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
 
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _pill(Icons.calendar_today_outlined, formatDateAr(apt.date),
+                  Colors.grey.shade700),
+              _pill(Icons.access_time, formatTimeAr(apt.time),
+                  Colors.grey.shade700),
+              if (clinicName.isNotEmpty)
+                _pill(Icons.local_hospital_outlined, clinicName,
+                    AppColors.blueColor),
+            ],
+          ),
+
           if (apt.notes?.isNotEmpty == true) ...[
-            AppSpacing.hSM,
+            const SizedBox(height: 10),
             Container(
-              padding: EdgeInsets.all(AppSizes.spaceSM),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.notes, size: AppSizes.sm, color: Colors.grey),
-                  AppSpacing.wXS,
+                  const Icon(Icons.notes, size: 15, color: Colors.grey),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(apt.notes ?? '',
-                        style: TextStyle(
-                            color: Colors.grey, fontSize: AppSizes.sm)),
+                        style: const TextStyle(
+                            color: Colors.grey, fontSize: 12.5)),
                   ),
                 ],
               ),
             ),
           ],
 
-          // Pre-examination summary for Doctor
+          // ملخص قبل الكشف
           if (apt.preExamSummary != null) ...[
-            AppSpacing.hSM,
+            const SizedBox(height: 10),
             InkWell(
               onTap: () {
                 PreExamSummaryCard.showSummaryDialog(
@@ -363,19 +483,20 @@ class _DoctorAppointmentsScreenState
                   patientName: apt.patientName,
                 );
               },
-              borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+              borderRadius: BorderRadius.circular(10),
               child: Container(
-                padding: EdgeInsets.all(AppSizes.spaceSM),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
-                  border: Border.all(color: AppColors.blueColor.withOpacity(0.3)),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppColors.blueColor.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.assignment_outlined,
-                        color: AppColors.blueColor, size: AppSizes.iconSM),
-                    AppSpacing.wSM,
+                        color: AppColors.blueColor, size: 18),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         "ملخص قبل الكشف: ${apt.preExamSummary!.symptoms.join(', ')} (${apt.preExamSummary!.severity})",
@@ -384,8 +505,7 @@ class _DoctorAppointmentsScreenState
                         style: TextStyle(
                           color: AppColors.blueColor,
                           fontWeight: FontWeight.bold,
-
-                          fontSize: AppSizes.sm,
+                          fontSize: 12.5,
                         ),
                       ),
                     ),
@@ -397,88 +517,94 @@ class _DoctorAppointmentsScreenState
             ),
           ],
 
-          AppSpacing.hMD,
-
-          if (apt.status == 'pending' && _canManage)
+          if (apt.status == 'pending' && _canManage) ...[
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.greenColor,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
                         .confirmAppointment(apt.id),
-                    child: Text("تأكيد ✅",
+                    child: const Text("تأكيد ✅",
                         style: TextStyle(color: Colors.white)),
                   ),
                 ),
-                AppSpacing.wSM,
+                const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: Colors.red),
+                      side: const BorderSide(color: Colors.red),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
                         .cancelAppointment(apt.id),
-                    child: Text("إلغاء ❌",
+                    child: const Text("إلغاء ❌",
                         style: TextStyle(color: Colors.red)),
                   ),
                 ),
               ],
             ),
+          ],
 
-          if ((apt.status == 'confirmed' || apt.status == 'in_consultation' || apt.status == 'waiting' || apt.status == 'in_queue') && _canManage)
+          if ((apt.status == 'confirmed' ||
+              apt.status == 'in_consultation' ||
+              apt.status == 'waiting' ||
+              apt.status == 'in_queue') &&
+              _canManage) ...[
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.blueColor,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
                         .completeAppointment(apt.id),
-                    child: Text("إنهاء الموعد 🏁",
+                    child: const Text("إنهاء 🏁",
                         style: TextStyle(color: Colors.white)),
                   ),
                 ),
-                AppSpacing.wSM,
+                const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: Colors.red),
+                      side: const BorderSide(color: Colors.red),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: () => context
                         .read<AppointmentCubit>()
                         .cancelAppointment(apt.id),
-                    child: Text("إلغاء الموعد ❌",
+                    child: const Text("إلغاء ❌",
                         style: TextStyle(color: Colors.red)),
                   ),
                 ),
-                // زار الروشتة الإلكترونية يظهر فقط للمرضى المباشرين المسجلين على التطبيق (وليس مرضى العيادة walk-in)
+                // الروشتة الإلكترونية: للمرضى المسجلين على التطبيق فقط (مش walk-in)
                 if (_doctorId == null &&
                     apt.patientId.isNotEmpty &&
                     !apt.patientId.startsWith('walk-in') &&
                     apt.patientId.length >= 20) ...[
-                  AppSpacing.wSM,
+                  const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                            color: AppColors.greenColor),
+                        side: BorderSide(color: AppColors.greenColor),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppSizes.radiusSM)),
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () {
                         Navigator.pushNamed(
@@ -491,15 +617,15 @@ class _DoctorAppointmentsScreenState
                         );
                       },
                       icon: Icon(Icons.edit_note,
-                          color: AppColors.greenColor, size: AppSizes.iconSM),
+                          color: AppColors.greenColor, size: 18),
                       label: Text("روشتة",
-                          style: TextStyle(
-                              color: AppColors.greenColor)),
+                          style: TextStyle(color: AppColors.greenColor)),
                     ),
                   ),
                 ],
               ],
             ),
+          ],
         ],
       ),
     );

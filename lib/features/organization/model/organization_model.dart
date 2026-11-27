@@ -292,6 +292,14 @@ class OrganizationInvitationModel {
   final String invitedBy;
   final DateTime? createdAt;
 
+  // شروط الشغل اللي بتحددها المؤسسة
+  final double consultationFee;
+  final double followUpFee;
+  final List<String> workingDays; // ['SAT','MON',...]
+  final String startTime;
+  final String endTime;
+  final int appointmentDuration;
+
   OrganizationInvitationModel({
     required this.id,
     required this.organizationId,
@@ -305,6 +313,12 @@ class OrganizationInvitationModel {
     this.status = 'pending',
     required this.invitedBy,
     this.createdAt,
+    this.consultationFee = 0,
+    this.followUpFee = 0,
+    this.workingDays = const [],
+    this.startTime = '',
+    this.endTime = '',
+    this.appointmentDuration = 30,
   });
 
   factory OrganizationInvitationModel.fromJson(
@@ -322,6 +336,12 @@ class OrganizationInvitationModel {
       status: json['status'] ?? 'pending',
       invitedBy: json['invitedBy'] ?? '',
       createdAt: (json['createdAt'] as Timestamp?)?.toDate(),
+      consultationFee: ((json['consultationFee'] ?? 0) as num).toDouble(),
+      followUpFee: ((json['followUpFee'] ?? 0) as num).toDouble(),
+      workingDays: List<String>.from(json['workingDays'] ?? const []),
+      startTime: (json['startTime'] ?? '').toString(),
+      endTime: (json['endTime'] ?? '').toString(),
+      appointmentDuration: (json['appointmentDuration'] ?? 30) as int,
     );
   }
 
@@ -340,6 +360,12 @@ class OrganizationInvitationModel {
       'createdAt': createdAt != null
           ? Timestamp.fromDate(createdAt!)
           : Timestamp.now(),
+      'consultationFee': consultationFee,
+      'followUpFee': followUpFee,
+      'workingDays': workingDays,
+      'startTime': startTime,
+      'endTime': endTime,
+      'appointmentDuration': appointmentDuration,
     };
   }
 }

@@ -42,6 +42,12 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     );
   }
 
+  bool _inScope(QueryDocumentSnapshot d, List<String> scope) {
+    if (scope.isEmpty) return true;
+    final m = d.data() as Map<String, dynamic>;
+    return scope.contains(m['clinicId']);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +150,9 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
         final canManageQueue =
             permissions['manageWaitingList'] == true;
 
+        final clinicScope =
+            List<String>.from(data?['assignedClinicIds'] ?? const []);
+
         if (doctorId.isNotEmpty) {
           _ensureQueueSynced(doctorId);
         }
@@ -221,7 +230,7 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                               title: "قائمة الانتظار اليوم",
                               subtitle: "إدارة مرضى اليوم",
                               color: Colors.teal,
-                              badge: _queueBadge(doctorId),
+                              badge: _queueBadge(doctorId, clinicScope),
                               onTap: () => Navigator.pushNamed(
                                   context,
                                   TodayQueueScreen.route,
@@ -255,7 +264,7 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                           ],
 
                           // Today Summary
-                          _todaySummaryCard(doctorId),
+                          _todaySummaryCard(doctorId, clinicScope),
 
                           AppSpacing.hMD,
 
@@ -325,13 +334,14 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     );
   }
 
-  Widget _queueBadge(String doctorId) {
+  Widget _queueBadge(String doctorId, List<String> scope) {
     return OnceStreamBuilder<QuerySnapshot>(
-      identity: 'queue_badge_${doctorId}_$_today',
+      identity: 'queue_badge_${doctorId}_${_today}_${scope.join(",")}',
       createStream: () => _todayQueueStream(doctorId),
       builder: (_, snap) {
         final count = snap.data?.docs
-            .where((d) => d['status'] == 'waiting').length ?? 0;
+            .where((d) => d['status'] == 'waiting' && _inScope(d, scope))
+            .length ?? 0;
         if (count == 0) return SizedBox();
         return Container(
           padding: EdgeInsets.symmetric(
@@ -426,12 +436,14 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     );
   }
 
-  Widget _todaySummaryCard(String doctorId) {
+  Widget _todaySummaryCard(String doctorId, List<String> scope) {
     return OnceStreamBuilder<QuerySnapshot>(
-      identity: 'queue_summary_${doctorId}_$_today',
+      identity: 'queue_summary_${doctorId}_${_today}_${scope.join(",")}',
       createStream: () => _todayQueueStream(doctorId),
       builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
+        final docs = (snapshot.data?.docs ?? [])
+            .where((d) => _inScope(d, scope))
+            .toList();
         final waiting = docs
             .where((d) => d['status'] == 'waiting').length;
         final inConsult = docs

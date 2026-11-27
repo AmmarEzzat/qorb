@@ -1,9 +1,16 @@
-// lib/features/organization/view_model/organization_cubit.dart
+// lib/features/organization/view_model/organization_cupit.dart
 //
-// نفس أسلوب AuthCubit/AssistantCubit الموجودين في المشروع: Cubit بسيط
-// بيتكلم مع Firestore مباشرة من غير طبقة Repository إضافية، وبيستخدم
-// set(merge:true) بدل update() في أي كتابة ممكن تتعرض لـ race condition
-// (نفس الدرس اللي طلعناه من باج AuthCubit).
+// Cubit بيتكلم مع Firestore مباشرة (نفس أسلوب AuthCubit / AssistantCubit).
+// بيستخدم set(merge:true) في الكتابات اللي ممكن تتعرض لـ race condition.
+//
+// تعديلات النسخة دي:
+//  1) createOrganization: كتابة users بقت محصورة في (organizationId, phone,
+//     profileCompleted). كانت بتكتب subscriptionEndDate:null وحقول تانية،
+//     والـ rules (U6) كانت بترفضها بـ permission-denied.
+//  2) createOrganization بقت آمنة لو اتعادت: مبتعملش مؤسسة تانية لو الأولى اتعملت.
+//  3) شروط الدكتور (السعر + أيام الشغل + المواعيد) بتتحدد من المؤسسة في الدعوة،
+//     والـ assignment بيتعمل منها. الدكتور مش بيحدد حاجة منهم.
+//  4) updateAssignmentTerms: المؤسسة تعدّل شروط دكتور بعد القبول.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,15 +29,14 @@ class OrganizationCubit extends Cubit<OrganizationState> {
   OrganizationModel? myOrganization;
 
   // كاش محلي بسيط عشان مانعملش قراءة جديدة لكل القائمة كل مرة نضيف
-  // عنصر واحد بس. ده أهم نقطة توفير قراءات على خطة Firebase المجانية
-  // (Spark: 50K read / 20K write في اليوم).
+  // عنصر واحد بس (توفير قراءات على خطة Spark).
   List<BranchModel> _cachedBranches = [];
   List<ClinicModel> _cachedClinics = [];
 
   // ━━━━━━━━━━━━━━━━━━━━━ المؤسسة نفسها ━━━━━━━━━━━━━━━━━━━━━
 
-  // بتتنادى بعد ما مدير المؤسسة يعمل حساب (email/password) ويختار
-  // role = 'organization_admin'. بتنشئ وثيقة المؤسسة وتربطها بحسابه.
+  /// بتتنادى بعد ما مدير المؤسسة يعمل حساب ويختار role = 'organization_admin'.
+  /// بتنشئ وثيقة المؤسسة وتربطها بحسابه.
   Future<void> createOrganization({
     required String name,
     String? orgType,
@@ -43,56 +49,67 @@ class OrganizationCubit extends Cubit<OrganizationState> {
     emit(OrganizationLoading());
     try {
       final uid = _auth.currentUser!.uid;
+      final userRef = _db.collection(AppCollections.users).doc(uid);
 
-      final orgRef = _db.collection(AppCollections.organizations).doc();
-      final org = OrganizationModel(
-        id: orgRef.id,
-        name: name,
-        adminUid: uid,
-        createdAt: DateTime.now(),
-        isApproved: false,
-        isActive: true,
-        subscriptionActive: false,
-        applicationStatus: 'pending',
-        orgType: orgType,
-        phone: phone,
-        address: address,
-        responsiblePerson: responsiblePerson,
-        estimatedDoctorsCount: estimatedDoctorsCount,
-        verificationDocUrl: verificationDocUrl,
-      );
-      await orgRef.set({
-        ...org.toJson(),
-        'subscriptionActive': false,
-        'subscriptionEndDate': null,
-        'isDeleted': false,
-      });
+      // لو الطلب اتبعت قبل كده ووقف في النص (المؤسسة اتعملت والربط فشل)،
+      // نكمل على نفس المؤسسة بدل ما نعمل واحدة تانية.
+      final existing = await _db
+          .collection(AppCollections.organizations)
+          .where('adminUid', isEqualTo: uid)
+          .limit(1)
+          .get();
 
-      // نربط حساب اليوزر بالمؤسسة اللي هو أنشأها + نأكد اكتمال بروفايله
-      // الاشتراك يبقى غير مفعّل حتى تعتمد الإدارة الباقة من الداشبورد.
-      await _db.collection(AppCollections.users).doc(uid).set({
-        'role': 'organization_admin',
-        'organizationId': orgRef.id,
+      late final String orgId;
+      OrganizationModel? org;
+
+      if (existing.docs.isNotEmpty) {
+        final doc = existing.docs.first;
+        orgId = doc.id;
+        org = OrganizationModel.fromJson(doc.data(), doc.id);
+      } else {
+        final orgRef = _db.collection(AppCollections.organizations).doc();
+        orgId = orgRef.id;
+        org = OrganizationModel(
+          id: orgId,
+          name: name,
+          adminUid: uid,
+          createdAt: DateTime.now(),
+          isApproved: false,
+          isActive: true,
+          subscriptionActive: false,
+          applicationStatus: 'pending',
+          orgType: orgType,
+          phone: phone,
+          address: address,
+          responsiblePerson: responsiblePerson,
+          estimatedDoctorsCount: estimatedDoctorsCount,
+          verificationDocUrl: verificationDocUrl,
+        );
+        await orgRef.set({
+          ...org.toJson(),
+          'subscriptionActive': false,
+          'subscriptionEndDate': null,
+          'isDeleted': false,
+        });
+      }
+
+      // ⚠️ بنكتب هنا الحقول التلاتة دي بس. أي حقل تاني (خصوصًا
+      // subscriptionEndDate / isApproved / role) الـ rules بتعتبره تعديل محمي.
+      // القيم الافتراضية (isApproved=false... إلخ) اتكتبت أصلًا وقت التسجيل.
+      await userRef.set({
+        'organizationId': orgId,
         'phone': phone,
-        'isApproved': false,
-        'isActive': true,
-        'subscriptionActive': false,
-        'subscriptionEndDate': null,
-        'applicationStatus': 'pending',
         'profileCompleted': true,
-        'isDeleted': false,
       }, SetOptions(merge: true));
 
       myOrganization = org;
       emit(OrganizationLoaded(org));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // لو الـ organizationId متوفر بالفعل عندك (مثلاً من AuthCubit.currentUser
-  // بعد ما تضيف الحقل ده لـ UserModel)، ابعته هنا مباشرة وهيوفر قراءة
-  // كاملة لوثيقة اليوزر. لو مش متوفر، بيقرا من Firestore كـ fallback.
+  /// لو الـ organizationId متوفر بالفعل ابعته هنا وهيوفر قراءة وثيقة اليوزر.
   Future<void> getMyOrganization({String? knownOrganizationId}) async {
     emit(OrganizationLoading());
     try {
@@ -119,7 +136,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       myOrganization = org;
       emit(OrganizationLoaded(org));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
@@ -142,18 +159,14 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       );
       await ref.set(branch.toJson());
 
-      // إضافة محلية بدل إعادة قراءة كل الفروع من Firestore تاني —
-      // بتوفرلنا N قراءة (N = عدد الفروع الموجودين) في كل مرة نضيف فرع.
       _cachedBranches = [..._cachedBranches, branch];
       emit(OrganizationActionSuccess('تمت إضافة الفرع'));
       emit(BranchesLoaded(_cachedBranches));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // القراءة الفعلية من Firestore — بتتنادى مرة واحدة بس لما الشاشة
-  // تفتح أول مرة، أو لما اليوزر يعمل Pull-to-refresh يدوي.
   Future<void> getBranches(String organizationId) async {
     emit(OrganizationLoading());
     try {
@@ -167,7 +180,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
       emit(BranchesLoaded(_cachedBranches));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
@@ -177,7 +190,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
     required String organizationId,
     required String branchId,
     required String specialtyName,
-    List<ClinicServiceModel> services = const []
+    List<ClinicServiceModel> services = const [],
   }) async {
     emit(OrganizationLoading());
     try {
@@ -196,7 +209,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       emit(OrganizationActionSuccess('تمت إضافة العيادة'));
       emit(ClinicsLoaded(_cachedClinics));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
@@ -212,7 +225,6 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         'services': services.map((s) => s.toJson()).toList(),
       });
 
-      // تحديث الكاش المحلي
       final index = _cachedClinics.indexWhere((c) => c.id == clinicId);
       if (index != -1) {
         final old = _cachedClinics[index];
@@ -229,7 +241,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       emit(OrganizationActionSuccess('تم تحديث بيانات العيادة بنجاح'));
       emit(ClinicsLoaded(_cachedClinics));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
@@ -246,15 +258,15 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
       emit(ClinicsLoaded(_cachedClinics));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━ دعوة دكتور للمؤسسة ━━━━━━━━━━━━━━━━━━━━━
-  // ملحوظة: هذه collection مختلفة تمامًا عن "invitations" الموجودة
-  // والخاصة بدعوات الأسيستنت — تسميتها هنا organizationInvitations
-  // عمدًا لمنع أي تعارض.
+  // collection مختلفة عن "invitations" (الخاصة بالأسيستنت) عمدًا.
 
+  /// المؤسسة هي اللي بتحدد سعر الكشف وأيام الشغل والمواعيد. بتتخزن في الدعوة،
+  /// ولما الدكتور يقبل بتتنسخ في الـ assignment بنفس القيم (الـ rules بتتأكد).
   Future<void> inviteDoctor({
     required String organizationId,
     required String organizationName,
@@ -263,14 +275,17 @@ class OrganizationCubit extends Cubit<OrganizationState> {
     required String clinicId,
     required String clinicName,
     required String targetEmail,
+    required double consultationFee,
+    double followUpFee = 0,
+    required List<String> workingDays, // ['SAT','MON',...]
+    required String startTime, // 'HH:mm'
+    required String endTime, // 'HH:mm'
+    int appointmentDuration = 30,
   }) async {
     emit(OrganizationLoading());
     try {
       final email = targetEmail.trim().toLowerCase();
 
-      // 1. التحقق من وجود دعوة "معلقة" فقط
-      // لو فيه دعوة مقبولة (accepted) قبل كدة، هنعتمد على فحص الـ Role تحت
-      // عشان نعرف هو لسه شغال ولا اطرد
       final activeInvite = await _db
           .collection('organizationInvitations')
           .where('targetEmail', isEqualTo: email)
@@ -283,10 +298,6 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         return;
       }
 
-      // (اتشال البحث في users بالإيميل: الـ rules بتمنعه. الفحص بقى وقت قبول الدعوة:
-      //  الحساب لازم يكون بدون دور أو terminated)
-
-      // 3. إرسال الدعوة لو الشروط تحققت
       final invitedBy = _auth.currentUser!.uid;
 
       final invitation = OrganizationInvitationModel(
@@ -303,16 +314,21 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         createdAt: DateTime.now(),
       );
 
-      await _db.collection('organizationInvitations').add(invitation.toJson());
+      await _db.collection('organizationInvitations').add({
+        ...invitation.toJson(),
+        'consultationFee': consultationFee,
+        'followUpFee': followUpFee,
+        'workingDays': workingDays,
+        'startTime': startTime,
+        'endTime': endTime,
+        'appointmentDuration': appointmentDuration,
+      });
       emit(OrganizationActionSuccess('تم إرسال الدعوة للدكتور'));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // الدكتور بيشوف الدعوات المعلقة الخاصة بإيميل حسابه الحالي.
-  // ابعت knownEmail من AuthCubit.currentUser.email لو متوفر عشان
-  // توفر قراءة كاملة لوثيقة اليوزر (email أصلاً موجود في UserModel).
   Future<void> getMyPendingInvitations({String? knownEmail}) async {
     emit(OrganizationLoading());
     try {
@@ -336,20 +352,16 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
       emit(OrganizationInvitationsLoaded(invitations));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // قبول الدعوة: بينشئ doctorClinicAssignment بالجدول والسعر اللي
-  // الدكتور دخلهم، وكمان بيحط role:'doctor' + profileCompleted:true
-  // على حساب اليوزر مباشرة — بنفس منطق AssistantCubit.acceptInvitation()
-  // بالظبط، عشان حساب جديد لسه مختارش دور يقدر يقبل الدعوة ويدخل
-  // على طول من غير ما يعلق في SelectedRoleScreen تاني.
+  /// قبول الدعوة: بينشئ doctorClinicAssignment **بشروط المؤسسة** (السعر والأيام
+  /// والمواعيد من الدعوة)، وبيحط role:'doctor' + organizationId على حساب الدكتور.
   Future<void> acceptOrganizationInvitation({
     required String invitationId,
     required String specialization,
     required String licenseNumber,
-    // تم إلغاء المعاملات الخاصة بالجدول والسعر لتوحيد النظام
   }) async {
     emit(OrganizationLoading());
     try {
@@ -357,8 +369,10 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       final userDoc = await _db.collection('users').doc(uid).get();
       final doctorName = userDoc.data()?['name'] ?? '';
 
-      final invDoc =
-      await _db.collection('organizationInvitations').doc(invitationId).get();
+      final invDoc = await _db
+          .collection('organizationInvitations')
+          .doc(invitationId)
+          .get();
       if (!invDoc.exists) {
         emit(OrganizationError('الدعوة غير موجودة'));
         return;
@@ -375,13 +389,13 @@ class OrganizationCubit extends Cubit<OrganizationState> {
         branchId: inv['branchId'],
         branchName: inv['branchName'],
         organizationId: inv['organizationId'],
-        // حقول فارغة لأن المواعيد دلوقتي عالمية من ملف الدكتور
-        workingDays: [],
-        startTime: '',
-        endTime: '',
-        appointmentDuration: 30,
-        consultationFee: 0,
-        followUpFee: 0,
+        // شروط المؤسسة، منقولة من الدعوة زي ما هي (دعوات قديمة من غير شروط = فاضي)
+        workingDays: List<String>.from(inv['workingDays'] ?? const []),
+        startTime: (inv['startTime'] ?? '').toString(),
+        endTime: (inv['endTime'] ?? '').toString(),
+        appointmentDuration: (inv['appointmentDuration'] ?? 30) as int,
+        consultationFee: ((inv['consultationFee'] ?? 0) as num).toDouble(),
+        followUpFee: ((inv['followUpFee'] ?? 0) as num).toDouble(),
         status: 'accepted',
         isActive: true,
         createdAt: DateTime.now(),
@@ -408,7 +422,7 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
       emit(OrganizationActionSuccess('تم قبول الدعوة والانضمام للعيادة'));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
@@ -420,14 +434,41 @@ class OrganizationCubit extends Cubit<OrganizationState> {
           .update({'status': 'declined'});
       await getMyPendingInvitations();
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
+    }
+  }
+
+  // ━━━━━━━━━━━━━━━━━━━━━ شروط الدكتور (تحددها المؤسسة) ━━━━━━━━━━━━━━━━━━━━━
+
+  /// المؤسسة تعدّل سعر وأيام ومواعيد دكتور بعد القبول.
+  /// الـ rules بتسمح بده لمدير المؤسسة بس (مش الدكتور).
+  Future<void> updateAssignmentTerms({
+    required String assignmentId,
+    required double consultationFee,
+    required double followUpFee,
+    required List<String> workingDays,
+    required String startTime,
+    required String endTime,
+    required int appointmentDuration,
+  }) async {
+    emit(OrganizationLoading());
+    try {
+      await _db.collection('doctorClinicAssignments').doc(assignmentId).update({
+        'consultationFee': consultationFee,
+        'followUpFee': followUpFee,
+        'workingDays': workingDays,
+        'startTime': startTime,
+        'endTime': endTime,
+        'appointmentDuration': appointmentDuration,
+      });
+      emit(OrganizationActionSuccess('تم تحديث شروط الدكتور'));
+    } catch (e) {
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━ ارتباطات الدكتور بالعيادات ━━━━━━━━━━━━━━━━━━━━━
 
-  // كل العيادات (المؤسسية) اللي الدكتور شغال فيها — تستخدم لعرض
-  // Tabs/Selector في شاشة الدكتور لو عنده أكتر من ارتباط.
   Future<void> getDoctorAssignments(String doctorId) async {
     emit(OrganizationLoading());
     try {
@@ -438,18 +479,15 @@ class OrganizationCubit extends Cubit<OrganizationState> {
           .get();
 
       final assignments = result.docs
-          .map((d) =>
-          DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
+          .map((d) => DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
           .toList();
 
       emit(DoctorAssignmentsLoaded(assignments));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // كل الدكاترة الشغالين في عيادة معينة — تستخدم في شاشة حجز المريض
-  // لما يوصل لعيادة عن طريق التصفح الهرمي.
   Future<void> getDoctorsInClinic(String clinicId) async {
     emit(OrganizationLoading());
     try {
@@ -461,18 +499,15 @@ class OrganizationCubit extends Cubit<OrganizationState> {
           .get();
 
       final doctors = result.docs
-          .map((d) =>
-          DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
+          .map((d) => DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
           .toList();
 
       emit(ClinicDoctorsLoaded(doctors));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // كل الدكاترة في المؤسسة كلها (عبر كل الفروع والعيادات) — عشان مدير
-  // المؤسسة يقدر يشوفهم في مكان واحد من غير ما يفتح كل عيادة لوحدها.
   Future<void> getAllOrganizationDoctors(String organizationId) async {
     emit(OrganizationLoading());
     try {
@@ -488,12 +523,10 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
       emit(OrganizationDoctorsLoaded(doctors));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // كل الدعوات اللي المؤسسة بعتتها (معلقة/مقبولة/مرفوضة) — شفافية
-  // كاملة لمدير المؤسسة على مين دعاه ومين رد.
   Future<void> getSentInvitations(String organizationId) async {
     emit(OrganizationLoading());
     try {
@@ -508,91 +541,68 @@ class OrganizationCubit extends Cubit<OrganizationState> {
 
       emit(OrganizationSentInvitationsLoaded(invitations));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // سحب دعوة معلقة
   Future<void> cancelInvitation(String invitationId) async {
     try {
       await _db
           .collection('organizationInvitations')
           .doc(invitationId)
           .update({'status': 'terminated'});
-      // بما إن الشاشة بتستخدم StreamBuilder، التحديث هيظهر فوراً
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━ رؤية شاملة لمدير المؤسسة ━━━━━━━━━━━━━━━━━━━━━
-  // مدير المؤسسة لازم يشوف كل حاجة (الدكاترة، الحجوزات) مش بس الفروع.
 
   Future<void> getOrganizationOverview(String organizationId) async {
     emit(OrganizationLoading());
     try {
       final today = DateTime.now().toString().substring(0, 10);
 
-      final branchesCount = (await _db
-          .collection('branches')
-          .where('organizationId', isEqualTo: organizationId)
-          .count()
-          .get())
-          .count;
+      Future<int> count(Query<Map<String, dynamic>> q) async =>
+          (await q.count().get()).count ?? 0;
 
-      final clinicsCount = (await _db
-          .collection('clinics')
-          .where('organizationId', isEqualTo: organizationId)
-          .count()
-          .get())
-          .count;
-
-      final doctorsCount = (await _db
-          .collection('doctorClinicAssignments')
-          .where('organizationId', isEqualTo: organizationId)
-          .where('status', isEqualTo: 'accepted')
-          .count()
-          .get())
-          .count;
-
-      final pendingInvitationsCount = (await _db
-          .collection('organizationInvitations')
-          .where('organizationId', isEqualTo: organizationId)
-          .where('status', isEqualTo: 'pending')
-          .count()
-          .get())
-          .count;
-
-      // إحصائيات الحجوزات
-      final totalAppointmentsCount = (await _db
+      final apts = _db
           .collection('appointments')
-          .where('organizationId', isEqualTo: organizationId)
-          .count()
-          .get())
-          .count;
+          .where('organizationId', isEqualTo: organizationId);
 
-      final todayAppointmentsCount = (await _db
-          .collection('appointments')
-          .where('organizationId', isEqualTo: organizationId)
-          .where('date', isEqualTo: today)
-          .count()
-          .get())
-          .count;
+      // الاستعلامات مستقلة، فبنشغلها مع بعض بدل ورا بعض
+      final results = await Future.wait([
+        count(_db
+            .collection('branches')
+            .where('organizationId', isEqualTo: organizationId)),
+        count(_db
+            .collection('clinics')
+            .where('organizationId', isEqualTo: organizationId)),
+        count(_db
+            .collection('doctorClinicAssignments')
+            .where('organizationId', isEqualTo: organizationId)
+            .where('status', isEqualTo: 'accepted')),
+        count(_db
+            .collection('organizationInvitations')
+            .where('organizationId', isEqualTo: organizationId)
+            .where('status', isEqualTo: 'pending')),
+        count(apts),
+        count(apts.where('date', isEqualTo: today)),
+      ]);
 
       emit(OrganizationOverviewLoaded(OrganizationOverviewModel(
-        branchesCount: branchesCount ?? 0,
-        clinicsCount: clinicsCount ?? 0,
-        doctorsCount: doctorsCount ?? 0,
-        pendingInvitationsCount: pendingInvitationsCount ?? 0,
-        totalAppointmentsCount: totalAppointmentsCount ?? 0,
-        todayAppointmentsCount: todayAppointmentsCount ?? 0,
+        branchesCount: results[0],
+        clinicsCount: results[1],
+        doctorsCount: results[2],
+        pendingInvitationsCount: results[3],
+        totalAppointmentsCount: results[4],
+        todayAppointmentsCount: results[5],
       )));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // جلب آخر النشاطات (الحجوزات الأخيرة)
   Future<void> getRecentActivity(String organizationId) async {
     try {
       final result = await _db
@@ -604,24 +614,17 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       final appointments = result.docs
           .map((d) => AppointmentModel.fromJson(d.data(), d.id))
           .where((a) => !a.hiddenFromOrg && a.status != 'cancelled')
-          .toList();
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-      // ترتيب محلي حسب وقت الإنشاء (الأحدث أولاً)
-      appointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-      // نأخذ أول 10 فقط
-      final limited = appointments.take(10).toList();
-
-      emit(OrganizationRecentAppointmentsLoaded(limited));
-    } catch (e) {
-      // صامتة
+      emit(OrganizationRecentAppointmentsLoaded(appointments.take(10).toList()));
+    } catch (_) {
+      // صامتة: النشاط الأخير مش حرج
     }
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━ حذف/شيل دكتور، عيادة، فرع ━━━━━━━━━━━━━━━━━━━━━
 
-  // شيل دكتور من عيادة معينة. لو دي آخر عيادة ليه في المؤسسة، حسابه
-  // بالكامل يتحول لـ 'terminated' — بالظبط زي منطق شيل الأسيستنت.
   Future<void> removeDoctorFromOrganization({
     required String assignmentId,
     required String doctorId,
@@ -629,10 +632,8 @@ class OrganizationCubit extends Cubit<OrganizationState> {
   }) async {
     emit(OrganizationLoading());
     try {
-      // 1. حذف الارتباط (أو تعطيله)
       await _db.collection('doctorClinicAssignments').doc(assignmentId).delete();
 
-      // 2. فحص هل لسه فيه ارتباطات تانية للمؤسسة دي؟
       final remaining = await _db
           .collection('doctorClinicAssignments')
           .where('doctorId', isEqualTo: doctorId)
@@ -640,33 +641,30 @@ class OrganizationCubit extends Cubit<OrganizationState> {
           .where('status', isEqualTo: 'accepted')
           .get();
 
-      // 3. لو مفيش، حسابه يتحول لـ terminated
       if (remaining.docs.isEmpty) {
         await _db.collection('users').doc(doctorId).set({
           'role': 'terminated',
           'organizationId': FieldValue.delete(),
         }, SetOptions(merge: true));
 
-        // 4. ← جديد: تحويل كل الدعوات السابقة لهذه المؤسسة لـ terminated
-        // عشان السيستم يسمح بدعوته تاني في المستقبل
+        // نقفل الدعوات القديمة عشان نقدر ندعوه تاني بعدين
         final oldInvites = await _db
             .collection('organizationInvitations')
             .where('organizationId', isEqualTo: organizationId)
             .where('targetUid', isEqualTo: doctorId)
             .get();
 
-        for (var doc in oldInvites.docs) {
+        for (final doc in oldInvites.docs) {
           await doc.reference.update({'status': 'terminated'});
         }
       }
 
       emit(OrganizationActionSuccess('تمت إزالة الدكتور من العيادة بنجاح'));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // حذف عيادة: بيشيل أي دكتور مرتبط بيها الأول، وبعدين يمسح العيادة نفسها.
   Future<void> deleteClinic(String clinicId) async {
     emit(OrganizationLoading());
     try {
@@ -687,11 +685,10 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       await _db.collection('clinics').doc(clinicId).delete();
       emit(OrganizationActionSuccess('تم حذف العيادة بنجاح'));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
   }
 
-  // حذف فرع بالكامل: بيمسح كل عياداته قبل ما يمسح الفرع نفسه.
   Future<void> deleteBranch(String branchId) async {
     emit(OrganizationLoading());
     try {
@@ -707,7 +704,22 @@ class OrganizationCubit extends Cubit<OrganizationState> {
       await _db.collection('branches').doc(branchId).delete();
       emit(OrganizationActionSuccess('تم حذف الفرع بجميع محتوياته'));
     } catch (e) {
-      emit(OrganizationError(e.toString()));
+      emit(OrganizationError(_friendly(e)));
     }
+  }
+
+  // ━━━━━━━━━━━━━━━━━━━━━ helpers ━━━━━━━━━━━━━━━━━━━━━
+
+  /// رسالة خطأ مفهومة بدل نص الاستثناء الخام.
+  String _friendly(Object e) {
+    final s = e.toString();
+    if (s.contains('permission-denied')) {
+      return 'مش مسموح بتنفيذ العملية دي (permission-denied). '
+          'لو بتكرر، ابعت الرسالة دي للدعم الفني.';
+    }
+    if (s.contains('network') || s.contains('unavailable')) {
+      return 'مشكلة في الاتصال، تأكد من الإنترنت وحاول تاني.';
+    }
+    return s;
   }
 }

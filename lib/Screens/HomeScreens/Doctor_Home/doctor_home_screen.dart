@@ -12,6 +12,7 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_drawer.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/widget/shimer_box.dart';
+import 'package:shafy/Screens/HomeScreens/Doctor_Home/widget/org_assignments_section.dart';
 import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart';
 import 'package:shafy/Screens/organization/doctor_organization_invitations_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
@@ -25,12 +26,15 @@ import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
 import 'package:shafy/utils/Colors.dart';
 import 'package:shafy/utils/app_Styles.dart';
+import 'package:shafy/widget/doctor_clinics_section.dart';
 import 'package:shafy/widget/once_stream_builder.dart';
 import 'package:shafy/widget/stat_card.dart';
 import 'package:shafy/Screens/assistant/today_queue_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart';
 import 'package:shafy/utils/drug_database_helper.dart';
-
+import 'package:shafy/widget/home_action_grid.dart';
+import 'package:shafy/Screens/appointments/doctor_schedule_screen.dart';
+import 'package:shafy/Screens/clinics/manage_clinics_screen.dart';
 class DoctorHomeScreen extends StatefulWidget {
   static String route = "DoctorHomeScreen";
   const DoctorHomeScreen({super.key});
@@ -168,7 +172,7 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen>
     // بنقرأ الـ user هنا تاني عشان النوع يتحدد تلقائيًا (من غير dynamic)
     final user = context.read<AuthCubit>().currentUser;
     final email = (user?.email ?? '').toLowerCase();
-
+    final isIndependent = (user?.organizationId ?? '').isEmpty;
     return SafeArea(
       child: Scaffold(
         drawer: DoctorDrawer(),
@@ -505,58 +509,60 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen>
                   );
                 },
               ),
-
+              // ━━━ العيادات (دكتور مستقل) ━━━
+              if (isIndependent) DoctorClinicsSection(uid: uid),
+              if (!isIndependent) OrgAssignmentsSection(uid: uid),
               // ━━━ روشتات مشاركة من المرضى ━━━
-              OnceStreamBuilder<QuerySnapshot>(
-                identity: 'shared_$uid',
-                createStream: () => FirebaseFirestore.instance
-                    .collection('shared_prescriptions')
-                    .where('toDoctorId', isEqualTo: uid)
-                    .where('status', isEqualTo: 'pending')
-                    .snapshots(),
-                builder: (_, snap) {
-                  final count = snap.data?.docs.length ?? 0;
-                  if (count == 0) return const SizedBox();
-
-                  return GestureDetector(
-                    onTap: () => Navigator.pushNamed(
-                        context, SharedPrescriptionsScreen.route),
-                    child: Container(
-                      margin: EdgeInsets.symmetric(
-                          horizontal: AppSizes.w(5),
-                          vertical: AppSizes.spaceSM),
-                      padding: EdgeInsets.all(AppSizes.spaceLG),
-                      decoration: BoxDecoration(
-                          color: Colors.teal,
-                          borderRadius:
-                          BorderRadius.circular(AppSizes.radiusMD),
-                          border: Border.all(color: Colors.teal)),
-                      child: Row(
-                        children: [
-                          Icon(Icons.share_outlined,
-                              color: Colors.white, size: AppSizes.iconMD),
-                          AppSpacing.wMD,
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text("$count روشتة مشاركة معك",
-                                    style: AppTextStyles.h4
-                                        .copyWith(color: Colors.white)),
-                                Text("من المرضى للمراجعة",
-                                    style: AppTextStyles.bodySM
-                                        .copyWith(color: AppColors.whiteColor)),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.arrow_forward_ios,
-                              color: Colors.white, size: AppSizes.iconSM),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+              // OnceStreamBuilder<QuerySnapshot>(
+              //   identity: 'shared_$uid',
+              //   createStream: () => FirebaseFirestore.instance
+              //       .collection('shared_prescriptions')
+              //       .where('toDoctorId', isEqualTo: uid)
+              //       .where('status', isEqualTo: 'pending')
+              //       .snapshots(),
+              //   builder: (_, snap) {
+              //     final count = snap.data?.docs.length ?? 0;
+              //     if (count == 0) return const SizedBox();
+              //
+              //     return GestureDetector(
+              //       onTap: () => Navigator.pushNamed(
+              //           context, SharedPrescriptionsScreen.route),
+              //       child: Container(
+              //         margin: EdgeInsets.symmetric(
+              //             horizontal: AppSizes.w(5),
+              //             vertical: AppSizes.spaceSM),
+              //         padding: EdgeInsets.all(AppSizes.spaceLG),
+              //         decoration: BoxDecoration(
+              //             color: Colors.teal,
+              //             borderRadius:
+              //             BorderRadius.circular(AppSizes.radiusMD),
+              //             border: Border.all(color: Colors.teal)),
+              //         child: Row(
+              //           children: [
+              //             Icon(Icons.share_outlined,
+              //                 color: Colors.white, size: AppSizes.iconMD),
+              //             AppSpacing.wMD,
+              //             Expanded(
+              //               child: Column(
+              //                 crossAxisAlignment: CrossAxisAlignment.start,
+              //                 children: [
+              //                   Text("$count روشتة مشاركة معك",
+              //                       style: AppTextStyles.h4
+              //                           .copyWith(color: Colors.white)),
+              //                   Text("من المرضى للمراجعة",
+              //                       style: AppTextStyles.bodySM
+              //                           .copyWith(color: AppColors.whiteColor)),
+              //                 ],
+              //               ),
+              //             ),
+              //             Icon(Icons.arrow_forward_ios,
+              //                 color: Colors.white, size: AppSizes.iconSM),
+              //           ],
+              //         ),
+              //       ),
+              //     );
+              //   },
+              // ),
 
               // ━━━ Queue Status Card (المصدر الوحيد لعدد الانتظار) ━━━
               OnceStreamBuilder<QuerySnapshot>(
@@ -619,74 +625,42 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen>
                 },
               ),
 
-              // ━━━ كل الروشتات ━━━
+              // ━━━ اختصارات ━━━
               Padding(
                 padding: EdgeInsets.symmetric(
                     horizontal: AppSizes.w(4), vertical: AppSizes.spaceSM),
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, PatientRecordsListScreen.route);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.blueColor,
-                    elevation: 1,
-                    padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                child: HomeActionGrid(actions: [
+                  HomeAction(
+                    icon: Icons.event_note,
+                    label: l10n.appointments,
+                    color: AppColors.blueColor,
+                    onTap: () => Navigator.pushNamed(
+                        context, DoctorAppointmentsScreen.route),
+                  ),
+                  HomeAction(
+                    icon: Icons.queue_outlined,
+                    label: 'قائمة الانتظار اليوم',
+                    color: Colors.orange,
+                    onTap: () => Navigator.pushNamed(
+                        context, TodayQueueScreen.route,
+                        arguments: uid),
+                  ),
+                  if (isIndependent)
+                    HomeAction(
+                      icon: Icons.local_hospital_outlined,
+                      label: 'عياداتي',
+                      color: AppColors.greenColor,
+                      onTap: () => Navigator.pushNamed(
+                          context, ManageClinicsScreen.route),
                     ),
+                  HomeAction(
+                    icon: Icons.folder_shared_outlined,
+                    label: l10n.viewallprescriptions,
+                    color: Colors.indigo,
+                    onTap: () => Navigator.pushNamed(
+                        context, PatientRecordsListScreen.route),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.folder_shared_outlined,
-                          color: AppColors.blueColor, size: AppSizes.iconMD),
-                      AppSpacing.wMD,
-                      Expanded(
-                        child: Text(l10n.viewallprescriptions,
-                            style: AppStyles.semi16black
-                                .copyWith(color: AppColors.blueColor)),
-                      ),
-                      Icon(Icons.arrow_forward_ios,
-                          color: AppColors.blueColor, size: AppSizes.iconSM),
-                    ],
-                  ),
-                ),
-              ),
-
-              SizedBox(height: AppSizes.h(1)),
-
-              // ━━━ المواعيد ━━━
-              Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: AppSizes.w(4), vertical: AppSizes.spaceSM),
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, DoctorAppointmentsScreen.route);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.blueColor,
-                    elevation: 1,
-                    padding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.event_note,
-                          color: AppColors.blueColor, size: AppSizes.iconMD),
-                      AppSpacing.wMD,
-                      Expanded(
-                        child: Text(l10n.appointments,
-                            style: AppStyles.semi16black
-                                .copyWith(color: AppColors.blueColor)),
-                      ),
-                      Icon(Icons.arrow_forward_ios,
-                          color: AppColors.blueColor, size: AppSizes.iconSM),
-                    ],
-                  ),
-                ),
+                ]),
               ),
 
               SizedBox(height: AppSizes.h(2)),
