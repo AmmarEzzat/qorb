@@ -81,40 +81,44 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
       a.endTime.isNotEmpty;
 
   Future<void> _loadAssignmentsThenSlots() async {
-    try {
-      final result = await FirebaseFirestore.instance
-          .collection('doctorClinicAssignments')
-          .where('doctorId', isEqualTo: doctor.uid)
-          .where('status', isEqualTo: 'accepted')
-          .get();
+    // المؤسسات متقفلة مؤقتاً (الكود القديم محفوظ في branch feature/organizations)
+    // try {
+    //   final result = await FirebaseFirestore.instance
+    //       .collection('doctorClinicAssignments')
+    //       .where('doctorId', isEqualTo: doctor.uid)
+    //       .where('status', isEqualTo: 'accepted')
+    //       .get();
+    //
+    //   final assignments = result.docs
+    //       .map((d) => DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
+    //       .where(_hasTerms)
+    //       .toList();
+    //
+    //   DoctorClinicAssignmentModel? selected;
+    //   if (_preferredAssignmentId != null) {
+    //     for (final a in assignments) {
+    //       if (a.id == _preferredAssignmentId) {
+    //         selected = a;
+    //         break;
+    //       }
+    //     }
+    //   }
+    //   selected ??= assignments.isNotEmpty ? assignments.first : null;
+    //
+    //   if (!mounted) return;
+    //   setState(() {
+    //     _assignments = assignments;
+    //     _selectedAssignment = selected;
+    //     _loadingAssignments = false;
+    //   });
+    // } catch (e) {
+    //   debugPrint('ASSIGNMENTS LOAD ERROR: $e');
+    //   if (!mounted) return;
+    //   setState(() => _loadingAssignments = false);
+    // }
 
-      final assignments = result.docs
-          .map((d) => DoctorClinicAssignmentModel.fromJson(d.data(), d.id))
-          .where(_hasTerms)
-          .toList();
-
-      DoctorClinicAssignmentModel? selected;
-      if (_preferredAssignmentId != null) {
-        for (final a in assignments) {
-          if (a.id == _preferredAssignmentId) {
-            selected = a;
-            break;
-          }
-        }
-      }
-      selected ??= assignments.isNotEmpty ? assignments.first : null;
-
-      if (!mounted) return;
-      setState(() {
-        _assignments = assignments;
-        _selectedAssignment = selected;
-        _loadingAssignments = false;
-      });
-    } catch (e) {
-      debugPrint('ASSIGNMENTS LOAD ERROR: $e');
-      if (!mounted) return;
-      setState(() => _loadingAssignments = false);
-    }
+    // ضروري: من غيره شاشة المواعيد تفضل تلف (بتستنى _loadingAssignments)
+    if (mounted) setState(() => _loadingAssignments = false);
 
     // عيادات الدكتور المستقل
     if ((doctor.organizationId ?? '').isEmpty) {

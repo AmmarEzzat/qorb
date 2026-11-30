@@ -259,15 +259,15 @@ class _HomeDeciderState extends State<HomeDecider> with WidgetsBindingObserver {
         }
 
         // Organization Admin بدون مؤسسة
-        if (role == 'organization_admin' && !hasOrganization) {
-          return _redirectOnce('register_organization', (ctx) {
-            Navigator.pushNamedAndRemoveUntil(
-              ctx,
-              RegisterOrganizationScreen.route,
-                  (route) => false,
-            );
-          });
-        }
+        // if (role == 'organization_admin' && !hasOrganization) {
+        //   return _redirectOnce('register_organization', (ctx) {
+        //     Navigator.pushNamedAndRemoveUntil(
+        //       ctx,
+        //       RegisterOrganizationScreen.route,
+        //           (route) => false,
+        //     );
+        //   });
+        // }
 
         // عدّينا كل شروط التحويل، نصفّر الحارس
         _pendingRedirect = null;
@@ -275,26 +275,26 @@ class _HomeDeciderState extends State<HomeDecider> with WidgetsBindingObserver {
         switch (role) {
           case 'doctor':
           // لو الدكتور ينتمي لمؤسسة، نفحص حالة اشتراك واعتماد المؤسسة الأم
-            if (hasOrganization) {
-              return _orgGate(
-                orgId: organizationId,
-                builder: (orgData) {
-                  final decision = AccessEvaluator.evaluate(data: orgData);
-
-                  if (!decision.canAccessHome) {
-                    return _reviewFromDecision(
-                      decision,
-                      role: 'doctor',
-                      isOrgDoctor: true,
-                      overrideRejectionReason: decision.isExpired
-                          ? _orgDoctorExpiredMsg
-                          : decision.rejectionReason,
-                    );
-                  }
-                  return const DoctorHomeScreen();
-                },
-              );
-            }
+          //   if (hasOrganization) {
+          //     return _orgGate(
+          //       orgId: organizationId,
+          //       builder: (orgData) {
+          //         final decision = AccessEvaluator.evaluate(data: orgData);
+          //
+          //         if (!decision.canAccessHome) {
+          //           return _reviewFromDecision(
+          //             decision,
+          //             role: 'doctor',
+          //             isOrgDoctor: true,
+          //             overrideRejectionReason: decision.isExpired
+          //                 ? _orgDoctorExpiredMsg
+          //                 : decision.rejectionReason,
+          //           );
+          //         }
+          //         return const DoctorHomeScreen();
+          //       },
+          //     );
+          //   }
 
             final decision = AccessEvaluator.evaluate(data: data);
             if (!decision.canAccessHome) {
@@ -312,23 +312,24 @@ class _HomeDeciderState extends State<HomeDecider> with WidgetsBindingObserver {
             return const TerminatedScreen();
 
           case 'organization_admin':
-            return _orgGate(
-              orgId: organizationId,
-              builder: (orgData) {
-                final decision = AccessEvaluator.evaluateOrganization(
-                  orgData: orgData,
-                  adminUserData: data,
-                );
-
-                if (!decision.canAccessHome) {
-                  return _reviewFromDecision(
-                    decision,
-                    role: 'organization_admin',
-                  );
-                }
-                return const OrganizationHomeScreen();
-              },
-            );
+            return _message('حسابات المؤسسات غير متاحة حالياً');
+            // return _orgGate(
+            //   orgId: organizationId,
+            //   builder: (orgData) {
+            //     final decision = AccessEvaluator.evaluateOrganization(
+            //       orgData: orgData,
+            //       adminUserData: data,
+            //     );
+            //
+            //     if (!decision.canAccessHome) {
+            //       return _reviewFromDecision(
+            //         decision,
+            //         role: 'organization_admin',
+            //       );
+            //     }
+            //     return const OrganizationHomeScreen();
+            //   },
+            // );
 
           default:
             return SelectedRoleScreen();

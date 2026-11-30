@@ -298,58 +298,58 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen>
                     SizedBox(height: AppSizes.h(1.5)),
 
                     // ━━━ بادچات: العيادات/المؤسسات اللي الدكتور شغال فيها فعليًا ━━━
-                    OnceStreamBuilder<QuerySnapshot>(
-                      identity: 'doctor_assignments_$uid',
-                      createStream: () => FirebaseFirestore.instance
-                          .collection('doctorClinicAssignments')
-                          .where('doctorId', isEqualTo: uid)
-                          .where('status', isEqualTo: 'accepted')
-                          .snapshots(),
-                      builder: (_, snap) {
-                        final docs = snap.data?.docs ?? [];
-                        if (docs.isEmpty) return const SizedBox();
-
-                        return Padding(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: AppSizes.w(4),
-                              vertical: AppSizes.spaceXS),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            alignment: WrapAlignment.center,
-                            children: docs.map((d) {
-                              final data = d.data() as Map<String, dynamic>;
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.teal.shade50,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border:
-                                  Border.all(color: Colors.teal.shade200),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.local_hospital_outlined,
-                                        size: 14, color: Colors.teal),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                          "${data['branchName'] ?? ''} — ${data['clinicName'] ?? ''}",
-                                          style: const TextStyle(
-                                              color: Colors.teal,
-                                              fontSize: 15),
-                                          overflow: TextOverflow.ellipsis),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        );
-                      },
-                    ),
+                    // OnceStreamBuilder<QuerySnapshot>(
+                    //   identity: 'doctor_assignments_$uid',
+                    //   createStream: () => FirebaseFirestore.instance
+                    //       .collection('doctorClinicAssignments')
+                    //       .where('doctorId', isEqualTo: uid)
+                    //       .where('status', isEqualTo: 'accepted')
+                    //       .snapshots(),
+                    //   builder: (_, snap) {
+                    //     final docs = snap.data?.docs ?? [];
+                    //     if (docs.isEmpty) return const SizedBox();
+                    //
+                    //     return Padding(
+                    //       padding: EdgeInsets.symmetric(
+                    //           horizontal: AppSizes.w(4),
+                    //           vertical: AppSizes.spaceXS),
+                    //       child: Wrap(
+                    //         spacing: 8,
+                    //         runSpacing: 6,
+                    //         alignment: WrapAlignment.center,
+                    //         children: docs.map((d) {
+                    //           final data = d.data() as Map<String, dynamic>;
+                    //           return Container(
+                    //             padding: const EdgeInsets.symmetric(
+                    //                 horizontal: 10, vertical: 6),
+                    //             decoration: BoxDecoration(
+                    //               color: Colors.teal.shade50,
+                    //               borderRadius: BorderRadius.circular(20),
+                    //               border:
+                    //               Border.all(color: Colors.teal.shade200),
+                    //             ),
+                    //             child: Row(
+                    //               mainAxisSize: MainAxisSize.min,
+                    //               children: [
+                    //                 const Icon(Icons.local_hospital_outlined,
+                    //                     size: 14, color: Colors.teal),
+                    //                 const SizedBox(width: 4),
+                    //                 Flexible(
+                    //                   child: Text(
+                    //                       "${data['branchName'] ?? ''} — ${data['clinicName'] ?? ''}",
+                    //                       style: const TextStyle(
+                    //                           color: Colors.teal,
+                    //                           fontSize: 15),
+                    //                       overflow: TextOverflow.ellipsis),
+                    //                 ),
+                    //               ],
+                    //             ),
+                    //           );
+                    //         }).toList(),
+                    //       ),
+                    //     );
+                    //   },
+                    // ),
 
                     SizedBox(height: AppSizes.h(1.5)),
 
@@ -420,52 +420,52 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen>
 
               // ━━━ بانر: دعوة معلّقة من مؤسسة طبية ━━━
               // بيظهر بس لو فعلاً فيه دعوة مستنية رد.
-              if (email.isNotEmpty)
-                OnceStreamBuilder<QuerySnapshot>(
-                  identity: 'org_invites_$email',
-                  createStream: () => FirebaseFirestore.instance
-                      .collection('organizationInvitations')
-                      .where('targetEmail', isEqualTo: email)
-                      .where('status', isEqualTo: 'pending')
-                      .snapshots(),
-                  builder: (_, snap) {
-                    final count = snap.data?.docs.length ?? 0;
-                    if (count == 0) return const SizedBox();
-
-                    return GestureDetector(
-                      onTap: () => Navigator.pushNamed(
-                          context, DoctorOrganizationInvitationsScreen.route),
-                      child: Container(
-                        margin: EdgeInsets.symmetric(
-                            horizontal: AppSizes.w(5),
-                            vertical: AppSizes.spaceSM),
-                        padding: EdgeInsets.all(AppSizes.spaceLG),
-                        decoration: BoxDecoration(
-                          color: Colors.indigo.shade50,
-                          borderRadius:
-                          BorderRadius.circular(AppSizes.radiusMD),
-                          border: Border.all(color: Colors.indigo.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.local_hospital_outlined,
-                                color: Colors.indigo, size: AppSizes.iconMD),
-                            AppSpacing.wMD,
-                            Expanded(
-                              child: Text(
-                                  "$count دعوة من مؤسسة طبية بانتظار ردك",
-                                  style: TextStyle(
-                                      color: Colors.indigo,
-                                      fontWeight: FontWeight.bold)),
-                            ),
-                            Icon(Icons.arrow_forward_ios,
-                                color: Colors.indigo, size: AppSizes.iconSM),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+              // if (email.isNotEmpty)
+              //   OnceStreamBuilder<QuerySnapshot>(
+              //     identity: 'org_invites_$email',
+              //     createStream: () => FirebaseFirestore.instance
+              //         .collection('organizationInvitations')
+              //         .where('targetEmail', isEqualTo: email)
+              //         .where('status', isEqualTo: 'pending')
+              //         .snapshots(),
+              //     builder: (_, snap) {
+              //       final count = snap.data?.docs.length ?? 0;
+              //       if (count == 0) return const SizedBox();
+              //
+              //       return GestureDetector(
+              //         onTap: () => Navigator.pushNamed(
+              //             context, DoctorOrganizationInvitationsScreen.route),
+              //         child: Container(
+              //           margin: EdgeInsets.symmetric(
+              //               horizontal: AppSizes.w(5),
+              //               vertical: AppSizes.spaceSM),
+              //           padding: EdgeInsets.all(AppSizes.spaceLG),
+              //           decoration: BoxDecoration(
+              //             color: Colors.indigo.shade50,
+              //             borderRadius:
+              //             BorderRadius.circular(AppSizes.radiusMD),
+              //             border: Border.all(color: Colors.indigo.shade200),
+              //           ),
+              //           child: Row(
+              //             children: [
+              //               Icon(Icons.local_hospital_outlined,
+              //                   color: Colors.indigo, size: AppSizes.iconMD),
+              //               AppSpacing.wMD,
+              //               Expanded(
+              //                 child: Text(
+              //                     "$count دعوة من مؤسسة طبية بانتظار ردك",
+              //                     style: TextStyle(
+              //                         color: Colors.indigo,
+              //                         fontWeight: FontWeight.bold)),
+              //               ),
+              //               Icon(Icons.arrow_forward_ios,
+              //                   color: Colors.indigo, size: AppSizes.iconSM),
+              //             ],
+              //           ),
+              //         ),
+              //       );
+              //     },
+              //   ),
 
               // ━━━ StatCards ━━━
               BlocBuilder<RecordsCubit, RecordsState>(
@@ -511,7 +511,7 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen>
               ),
               // ━━━ العيادات (دكتور مستقل) ━━━
               if (isIndependent) DoctorClinicsSection(uid: uid),
-              if (!isIndependent) OrgAssignmentsSection(uid: uid),
+              // if (!isIndependent) OrgAssignmentsSection(uid: uid),
               // ━━━ روشتات مشاركة من المرضى ━━━
               // OnceStreamBuilder<QuerySnapshot>(
               //   identity: 'shared_$uid',

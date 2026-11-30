@@ -45,10 +45,16 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   bool _verifiedOnly = false;
   double _priceCeiling = 500;
 
+  // فلتر المنطقة: المحافظة ثم المنطقة جواها. null = من غير فلتر.
+  String? _governorate;
+  String? _area;
+
   int get _activeFilterCount =>
       (_priceRange != null ? 1 : 0) +
           (_minRating > 0 ? 1 : 0) +
-          (_verifiedOnly ? 1 : 0);
+          (_verifiedOnly ? 1 : 0) +
+          (_governorate != null ? 1 : 0) +
+          (_area != null ? 1 : 0);
 
   @override
   void didChangeDependencies() {
@@ -85,6 +91,32 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
         .replaceAll(RegExp(r'[\u064B-\u0652]'), '');
   }
 
+  // ───────────────────────── Regions ─────────────────────────
+  /// قيم مميّزة (من غير تكرار بعد التطبيع) ومرتّبة، من غير الفاضي.
+  List<String> _distinct(Iterable<String?> values) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final v in values) {
+      final t = (v ?? '').trim();
+      if (t.isEmpty) continue;
+      if (seen.add(_normalizeText(t))) out.add(t);
+    }
+    out.sort();
+    return out;
+  }
+
+  List<String> get _governorates => _distinct(_all.map((d) => d.governorate));
+
+  List<String> _areasFor(String? governorate) {
+    final key = governorate == null ? null : _normalizeText(governorate);
+    return _distinct(
+      _all
+          .where((d) =>
+      key == null || _normalizeText(d.governorate ?? '') == key)
+          .map((d) => d.area),
+    );
+  }
+
   // ───────────────────────── Data ─────────────────────────
   void _setDoctors(List<UserModel> doctors) {
     // أعلى سعر موجود، مقرّب لأقرب 50، يبقى سقف السلايدر
@@ -103,6 +135,20 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       if (_priceRange != null && _priceRange!.end > _priceCeiling) {
         _priceRange = RangeValues(_priceRange!.start, _priceCeiling);
       }
+
+      // لو المحافظة/المنطقة المختارة مبقتش موجودة بعد التحديث، نشيل الفلتر
+      if (_governorate != null) {
+        final govKeys = _governorates.map(_normalizeText).toSet();
+        if (!govKeys.contains(_normalizeText(_governorate!))) {
+          _governorate = null;
+          _area = null;
+        }
+      }
+      if (_area != null) {
+        final areaKeys = _areasFor(_governorate).map(_normalizeText).toSet();
+        if (!areaKeys.contains(_normalizeText(_area!))) _area = null;
+      }
+
       _loading = false;
     });
     _applyFilters();
@@ -137,7 +183,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
           .map((doc) => UserModel.fromJson(doc.data(), doc.id))
           .where((d) =>
       d.listedInDoctorSearch != false &&
-          d.organizationId == null &&
+          (d.organizationId ?? '').isEmpty &&
           d.isApproved == true &&
           d.isActive != false &&
           d.subscriptionActive != false)
@@ -178,17 +224,28 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
     final specs = _selectedSpec == 'الكل'
         ? null
         : (AppSpecializations.byCategory[_selectedSpec] ?? []);
+    final govKey = _governorate == null ? null : _normalizeText(_governorate!);
+    final areaKey = _area == null ? null : _normalizeText(_area!);
 
     final result = _all.where((d) {
       if (query.isNotEmpty) {
         final hit = _normalizeText(d.name ?? '').contains(query) ||
             _normalizeText(d.specialization ?? '').contains(query) ||
+            _normalizeText(d.area ?? '').contains(query) ||
+            _normalizeText(d.governorate ?? '').contains(query) ||
             (d.phone ?? '').contains(query);
         if (!hit) return false;
       }
       if (specs != null && !specs.contains(d.specialization)) return false;
       if (_minRating > 0 && d.rating < _minRating) return false;
       if (_verifiedOnly && d.isVerified != true) return false;
+
+      if (govKey != null && _normalizeText(d.governorate ?? '') != govKey) {
+        return false;
+      }
+      if (areaKey != null && _normalizeText(d.area ?? '') != areaKey) {
+        return false;
+      }
 
       final range = _priceRange;
       if (range != null) {
@@ -220,6 +277,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       _priceRange = null;
       _minRating = 0;
       _verifiedOnly = false;
+      _governorate = null;
+      _area = null;
       _searchController.clear();
     });
     _applyFilters();
@@ -314,7 +373,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
               controller: _searchController,
               onChanged: (_) => _applyFilters(),
               decoration: InputDecoration(
-                hintText: 'ابحث بالاسم أو التخصص...',
+                hintText: 'ابحث بالاسم أو التخصص أو المنطقة...',
                 hintStyle: TextStyle(color: Colors.grey.shade500),
                 prefixIcon: Icon(Icons.search_rounded,
                     color: AppColors.greenColor),
@@ -481,6 +540,22 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       ),
     );
 
+    if (_governorate != null) {
+      chips.add(chip('المحافظة: $_governorate', () {
+        // شيل المحافظة بيشيل المنطقة معاها لأنها تابعة لها
+        setState(() {
+          _governorate = null;
+          _area = null;
+        });
+        _applyFilters();
+      }));
+    }
+    if (_area != null) {
+      chips.add(chip('المنطقة: $_area', () {
+        setState(() => _area = null);
+        _applyFilters();
+      }));
+    }
     if (_priceRange != null) {
       chips.add(chip(
         'السعر ${_priceRange!.start.round()} - ${_priceRange!.end.round()}',
@@ -576,6 +651,11 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
     var tempRange = _priceRange ?? RangeValues(0, _priceCeiling);
     var tempRating = _minRating;
     var tempVerified = _verifiedOnly;
+    String? tempGov = _governorate;
+    String? tempArea = _area;
+
+    // المحافظات بتتحسب مرة واحدة، والمناطق بتتحسب لكل محافظة مختارة
+    final govOptions = _governorates;
 
     final applied = await showModalBottomSheet<bool>(
       context: context,
@@ -590,6 +670,9 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                   style: const TextStyle(
                       fontWeight: FontWeight.w800, fontSize: 14.5)),
             );
+
+            final areaOptions =
+            tempGov == null ? const <String>[] : _areasFor(tempGov);
 
             return Container(
               padding: EdgeInsets.fromLTRB(
@@ -633,6 +716,79 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                         );
                       }).toList(),
                     ),
+
+                    // المحافظة
+                    if (govOptions.isNotEmpty) ...[
+                      sectionTitle('المحافظة'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('الكل'),
+                            selected: tempGov == null,
+                            selectedColor:
+                            AppColors.greenColor.withValues(alpha: 0.18),
+                            onSelected: (_) => setModal(() {
+                              tempGov = null;
+                              tempArea = null;
+                            }),
+                          ),
+                          for (final g in govOptions)
+                            ChoiceChip(
+                              label: Text(g),
+                              selected: tempGov != null &&
+                                  _normalizeText(tempGov!) ==
+                                      _normalizeText(g),
+                              selectedColor: AppColors.greenColor
+                                  .withValues(alpha: 0.18),
+                              onSelected: (_) => setModal(() {
+                                tempGov = g;
+                                tempArea = null; // المنطقة تابعة للمحافظة
+                              }),
+                            ),
+                        ],
+                      ),
+
+                      // المنطقة (بعد اختيار المحافظة)
+                      if (tempGov == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'اختار المحافظة عشان تظهر المناطق',
+                            style: TextStyle(
+                                color: Colors.grey.shade500, fontSize: 12),
+                          ),
+                        )
+                      else if (areaOptions.isNotEmpty) ...[
+                        sectionTitle('المنطقة'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('الكل'),
+                              selected: tempArea == null,
+                              selectedColor: AppColors.greenColor
+                                  .withValues(alpha: 0.18),
+                              onSelected: (_) =>
+                                  setModal(() => tempArea = null),
+                            ),
+                            for (final a in areaOptions)
+                              ChoiceChip(
+                                label: Text(a),
+                                selected: tempArea != null &&
+                                    _normalizeText(tempArea!) ==
+                                        _normalizeText(a),
+                                selectedColor: AppColors.greenColor
+                                    .withValues(alpha: 0.18),
+                                onSelected: (_) =>
+                                    setModal(() => tempArea = a),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
 
                     // السعر
                     sectionTitle('سعر الكشف'),
@@ -693,6 +849,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
                               tempRange = RangeValues(0, _priceCeiling);
                               tempRating = 0;
                               tempVerified = false;
+                              tempGov = null;
+                              tempArea = null;
                             }),
                             style: OutlinedButton.styleFrom(
                               padding:
@@ -741,6 +899,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
             : tempRange;
         _minRating = tempRating;
         _verifiedOnly = tempVerified;
+        _governorate = tempGov;
+        _area = tempArea;
       });
       _applyFilters();
     }

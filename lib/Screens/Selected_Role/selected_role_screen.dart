@@ -99,19 +99,19 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
 
                 AppSpacing.hSM,
 
-                // ← جديد: مؤسسة طبية / مستشفى / مجموعة عيادات
-                RoleCard(
-                  title: "Medical Organization",
-                  titleAr: "مؤسسة طبية",
-                  subtitle: "مستشفى أو مجموعة عيادات",
-                  icon: Icons.local_hospital_outlined,
-                  iconColor: Colors.teal,
-                  isSelected: selectedIndex == 2,
-                  onTap: () {
-                    setState(() => selectedIndex = 2);
-                    context.read<AuthCubit>().saveRole('organization_admin');
-                  },
-                ),
+               // ← جديد: مؤسسة طبية / مستشفى / مجموعة عيادات
+               //  RoleCard(
+               //    title: "Medical Organization",
+               //    titleAr: "مؤسسة طبية",
+               //    subtitle: "مستشفى أو مجموعة عيادات",
+               //    icon: Icons.local_hospital_outlined,
+               //    iconColor: Colors.teal,
+               //    isSelected: selectedIndex == 2,
+               //    onTap: () {
+               //      setState(() => selectedIndex = 2);
+               //      context.read<AuthCubit>().saveRole('organization_admin');
+               //    },
+               //  ),
 
                 AppSpacing.hSM,
                 GestureDetector(
@@ -175,59 +175,59 @@ class _SelectedRoleScreenState extends State<SelectedRoleScreen> {
                 // مدعو من مؤسسة طبية. بيوديه مباشرة لشاشة الدعوات من
                 // غير ما يمر على "اختار دورك" العادي، لأن قبول الدعوة
                 // نفسه هو اللي هيحط role:'doctor' على حسابه.
-                GestureDetector(
-                  onTap: () {
-                    Navigator.pushNamed(
-                        context, DoctorOrganizationInvitationsScreen.route);
-                  },
-                  child: Container(
-                    margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
-                    padding: EdgeInsets.all(AppSizes.spaceXL),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-                      border: Border.all(color: Colors.indigo.shade200),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: AppSpacing.cardPaddingSM,
-                          decoration: BoxDecoration(
-                            color: Colors.indigo.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-                          ),
-                          child: Icon(Icons.local_hospital_outlined,
-                              color: Colors.indigo, size: AppSizes.iconLG),
-                        ),
-                        AppSpacing.wLG,
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text("دكتور في مؤسسة طبية",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: AppSizes.lg,
-                                  )),
-                              Text("Organization Doctor",
-                                  style: TextStyle(
-                                    color: Colors.indigo,
-                                    fontSize: AppSizes.md,
-                                  )),
-                              AppSpacing.hXS,
-                              Text(
-                                  "تمت دعوتك من قِبل مستشفى أو مركز طبي",
-                                  style: TextStyle(
-                                      color: Colors.grey, fontSize: AppSizes.sm)),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.arrow_forward_ios,
-                            color: Colors.indigo, size: AppSizes.iconSM),
-                      ],
-                    ),
-                  ),
-                ),
+                // GestureDetector(
+                //   onTap: () {
+                //     Navigator.pushNamed(
+                //         context, DoctorOrganizationInvitationsScreen.route);
+                //   },
+                //   child: Container(
+                //     margin: EdgeInsets.only(bottom: AppSizes.spaceLG),
+                //     padding: EdgeInsets.all(AppSizes.spaceXL),
+                //     decoration: BoxDecoration(
+                //       color: Colors.white,
+                //       borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+                //       border: Border.all(color: Colors.indigo.shade200),
+                //     ),
+                //     child: Row(
+                //       children: [
+                //         Container(
+                //           padding: AppSpacing.cardPaddingSM,
+                //           decoration: BoxDecoration(
+                //             color: Colors.indigo.withOpacity(0.1),
+                //             borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                //           ),
+                //           child: Icon(Icons.local_hospital_outlined,
+                //               color: Colors.indigo, size: AppSizes.iconLG),
+                //         ),
+                //         AppSpacing.wLG,
+                //         Expanded(
+                //           child: Column(
+                //             crossAxisAlignment: CrossAxisAlignment.start,
+                //             children: [
+                //               Text("دكتور في مؤسسة طبية",
+                //                   style: TextStyle(
+                //                     fontWeight: FontWeight.bold,
+                //                     fontSize: AppSizes.lg,
+                //                   )),
+                //               Text("Organization Doctor",
+                //                   style: TextStyle(
+                //                     color: Colors.indigo,
+                //                     fontSize: AppSizes.md,
+                //                   )),
+                //               AppSpacing.hXS,
+                //               Text(
+                //                   "تمت دعوتك من قِبل مستشفى أو مركز طبي",
+                //                   style: TextStyle(
+                //                       color: Colors.grey, fontSize: AppSizes.sm)),
+                //             ],
+                //           ),
+                //         ),
+                //         Icon(Icons.arrow_forward_ios,
+                //             color: Colors.indigo, size: AppSizes.iconSM),
+                //       ],
+                //     ),
+                //   ),
+                // ),
                 SizedBox(height: AppSizes.h(4)),
               ],
             ),

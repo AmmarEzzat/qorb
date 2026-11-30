@@ -1,6 +1,7 @@
 // lib/Screens/HomeScreens/Doctor_Home/doctor_card.dart
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+// [ORG-DISABLED] مش محتاجين cloud_firestore هنا طول ما شارة المؤسسة متقفلة
+// import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_details_screen.dart';
@@ -32,20 +33,20 @@ class DoctorCard extends StatelessWidget {
     this.onSelect,
   });
 
-  // كاش لاستعلامات المؤسسات عشان متتكررش مع الـ scroll
-  static final Map<String, Future<QuerySnapshot>> _assignmentFutures = {};
-
-  Future<QuerySnapshot> _getAssignmentFuture(String doctorUid) {
-    return _assignmentFutures.putIfAbsent(
-      doctorUid,
-          () => FirebaseFirestore.instance
-          .collection('doctorClinicAssignments')
-          .where('doctorId', isEqualTo: doctorUid)
-          .where('status', isEqualTo: 'accepted')
-          .limit(2)
-          .get(),
-    );
-  }
+  // [ORG-DISABLED] كاش استعلامات المؤسسات (كان بيتقري مع كل كارت)
+  // static final Map<String, Future<QuerySnapshot>> _assignmentFutures = {};
+  //
+  // Future<QuerySnapshot> _getAssignmentFuture(String doctorUid) {
+  //   return _assignmentFutures.putIfAbsent(
+  //     doctorUid,
+  //         () => FirebaseFirestore.instance
+  //         .collection('doctorClinicAssignments')
+  //         .where('doctorId', isEqualTo: doctorUid)
+  //         .where('status', isEqualTo: 'accepted')
+  //         .limit(2)
+  //         .get(),
+  //   );
+  // }
 
   Future<void> _openDetails(BuildContext context) async {
     await Navigator.pushNamed(
@@ -204,51 +205,55 @@ class DoctorCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (doctor.organizationId != null) ...[
-              const SizedBox(width: 6),
-              FutureBuilder<QuerySnapshot>(
-                future: _getAssignmentFuture(doctor.uid),
-                builder: (context, snap) {
-                  final docs = snap.data?.docs ?? [];
-                  if (docs.isEmpty) return const SizedBox();
-
-                  final first = docs.first.data() as Map<String, dynamic>;
-                  final label = docs.length > 1
-                      ? "${first['branchName'] ?? ''} +${docs.length - 1}"
-                      : "${first['branchName'] ?? ''} — ${first['clinicName'] ?? ''}";
-
-                  return Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.indigo.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.local_hospital_outlined,
-                              size: 10, color: Colors.indigo),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              label,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.indigo,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+            // [ORG-DISABLED] شارة فرع/عيادة المؤسسة (الكود الأصلي في
+            // branch feature/organizations، لإرجاعه شيل التعليق وارجع
+            // كاش _assignmentFutures والـ import فوق)
+            //
+            // if (doctor.organizationId != null) ...[
+            //   const SizedBox(width: 6),
+            //   FutureBuilder<QuerySnapshot>(
+            //     future: _getAssignmentFuture(doctor.uid),
+            //     builder: (context, snap) {
+            //       final docs = snap.data?.docs ?? [];
+            //       if (docs.isEmpty) return const SizedBox();
+            //
+            //       final first = docs.first.data() as Map<String, dynamic>;
+            //       final label = docs.length > 1
+            //           ? "${first['branchName'] ?? ''} +${docs.length - 1}"
+            //           : "${first['branchName'] ?? ''} — ${first['clinicName'] ?? ''}";
+            //
+            //       return Flexible(
+            //         child: Container(
+            //           padding: const EdgeInsets.symmetric(
+            //               horizontal: 6, vertical: 3),
+            //           decoration: BoxDecoration(
+            //             color: Colors.indigo.withValues(alpha: 0.08),
+            //             borderRadius: BorderRadius.circular(8),
+            //           ),
+            //           child: Row(
+            //             mainAxisSize: MainAxisSize.min,
+            //             children: [
+            //               const Icon(Icons.local_hospital_outlined,
+            //                   size: 10, color: Colors.indigo),
+            //               const SizedBox(width: 3),
+            //               Flexible(
+            //                 child: Text(
+            //                   label,
+            //                   overflow: TextOverflow.ellipsis,
+            //                   style: const TextStyle(
+            //                     color: Colors.indigo,
+            //                     fontSize: 10,
+            //                     fontWeight: FontWeight.w600,
+            //                   ),
+            //                 ),
+            //               ),
+            //             ],
+            //           ),
+            //         ),
+            //       );
+            //     },
+            //   ),
+            // ],
           ],
         ),
         const SizedBox(height: 8),
