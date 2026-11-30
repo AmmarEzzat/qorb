@@ -59,3 +59,8 @@ apply_patches.js
 *adminsdk*.json
 *serviceAccount*.json
 .env
+
+# Keystore & Signing properties
+android/key.properties
+android/app/*.jks
+android/app/*.keystore
