@@ -82,23 +82,29 @@ class AuthCubit extends Cubit<AuthState> {
         password: password,
       );
 
-      // القيم الافتراضية للحقول المحمية (الاعتماد/الاشتراك) بتتكتب هنا مرة واحدة
-      // وقت الإنشاء. الـ rules بتسمح بيها في الـ create بس.
-      await _firestore
-          .collection(AppCollections.users)
-          .doc(credential.user!.uid)
-          .set({
-        'name': name,
-        'email': normalizedEmail,
-        'role': '',
-        'profileCompleted': false,
-        'createdAt': Timestamp.now(),
-        'isDeleted': false,
-        'isApproved': false,
-        'isActive': true,
-        'subscriptionActive': false,
-        'applicationStatus': 'pending',
-      }, SetOptions(merge: true));
+      try {
+        await _firestore
+            .collection(AppCollections.users)
+            .doc(credential.user!.uid)
+            .set({
+          'name': name,
+          'email': normalizedEmail,
+          'role': '',
+          'profileCompleted': false,
+          'createdAt': Timestamp.now(),
+          'isDeleted': false,
+          'isApproved': false,
+          'isActive': true,
+          'subscriptionActive': false,
+          'applicationStatus': 'pending',
+        }, SetOptions(merge: true));
+      } catch (e) {
+        // ما نسيبش حساب Auth من غير مستند: نمسحه عشان المستخدم يقدر يحاول تاني
+        try {
+          await credential.user?.delete();
+        } catch (_) {}
+        rethrow;
+      }
 
       if (!isClosed) emit(AuthSuccess(''));
     } on FirebaseAuthException catch (e) {

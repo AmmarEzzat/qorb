@@ -8,6 +8,8 @@ import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
 import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
     show fetchMyClinicScope;
 
+import '../../../Screens/assistant/assistant_email_checker.dart';
+
 abstract class AssistantState {}
 class AssistantInitial extends AssistantState {}
 class AssistantLoading extends AssistantState {}
@@ -51,6 +53,7 @@ class AssistantCubit extends Cubit<AssistantState> {
   }
 
   // الدكتور يضيف أسيستنت
+  // الدكتور يضيف أسيستنت
   Future<void> addAssistant({
     required String name,
     required String email,
@@ -60,29 +63,21 @@ class AssistantCubit extends Cubit<AssistantState> {
   }) async {
     emit(AssistantLoading());
     try {
-      final normalizedEmail = email.trim().toLowerCase();
       final doctorUid = _auth.currentUser!.uid;
 
-      // (اتشال فحص دعوات الدكاترة التانيين: الـ rules بتمنعه. الأسيستنت المرتبط بدكتور تاني
-      //  مش هيقدر يقبل الدعوة أصلاً لأن دوره 'assistant')
-
-      // التحقق من وجود دعوة "معلقة" من نفس الدكتور (منع التكرار من نفس الشخص)
-      final sameDoctorInvite = await _db
-          .collection('invitations')
-          .where('assistantEmail', isEqualTo: normalizedEmail)
-          .where('doctorId', isEqualTo: doctorUid)
-          .where('status', isEqualTo: 'pending')
-          .get();
-
-      if (sameDoctorInvite.docs.isNotEmpty) {
-        emit(AssistantError('لقد قمت بالفعل بإرسال دعوة لهذا الشخص وهي بانتظار الرد.'));
+      // فحص الإيميل: صيغته، دعواتي، وهل هو مستخدم كحساب دكتور أو مريض
+      final check = await AssistantEmailChecker.check(
+        rawEmail: email,
+        doctorId: doctorUid,
+        doctorEmail: _auth.currentUser?.email,
+      );
+      if (check.blocked) {
+        emit(AssistantError(check.message!));
         return;
       }
+      final normalizedEmail = check.email; // trim + lowercase
 
-      // (اتشال البحث في users بالإيميل: الـ rules بتمنعه)
-
-      final doctorDoc = await _db
-          .collection('users').doc(doctorUid).get();
+      final doctorDoc = await _db.collection('users').doc(doctorUid).get();
       final doctorName = doctorDoc.data()?['name'] ?? '';
 
       // حفظ الـ invitation
