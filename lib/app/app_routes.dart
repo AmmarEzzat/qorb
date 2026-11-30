@@ -28,6 +28,7 @@ import 'package:shafy/Screens/assistant/today_queue_screen.dart';
 import 'package:shafy/Screens/complete_profile/complete_profile_screen.dart';
 import 'package:shafy/Screens/family/manage_family_screen.dart';
 import 'package:shafy/Screens/forget_password/forget_password_screen.dart';
+import 'package:shafy/Screens/legal_screen.dart';
 import 'package:shafy/Screens/medical_profile/doctor_view_patient_profile.dart';
 import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
@@ -125,5 +126,6 @@ abstract final class AppRoutes {
     DiabeticChartsScreen.route: (_) => const DiabeticChartsScreen(),
     DiabeticReportDetailsScreen.route: (_) => const DiabeticReportDetailsScreen(),
     ManageClinicsScreen.route: (_) => const ManageClinicsScreen(),
+    LegalScreen.route: (_) => const LegalScreen(),
   };
 }

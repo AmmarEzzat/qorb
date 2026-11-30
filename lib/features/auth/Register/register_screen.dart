@@ -1,5 +1,6 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
+import 'package:shafy/Screens/legal_screen.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 
 import '../../../Screens/Selected_Role/selected_role_screen.dart';
@@ -16,13 +17,14 @@ import 'BuildRegisterButton.dart';
 class RegisterScreen extends StatefulWidget {
   static  String route = "RegisterScreen";
 
-   RegisterScreen({super.key});
+  RegisterScreen({super.key});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +42,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+
+  // الموافقة على الشروط وسياسة الخصوصية (لازم تبقى هنا جوه الـ State)
+  bool _acceptedLegal = false;
+  bool _showLegalError = false;
+
   @override
   void dispose() {
     nameController.dispose();
@@ -49,6 +56,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  @override
   Widget build(BuildContext context) {
 
 
@@ -199,15 +207,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ),
+
+                    // ━━━ الموافقة على الشروط وسياسة الخصوصية ━━━
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: AppSizes.w(4)),
+                      child: LegalConsentCheckbox(
+                        value: _acceptedLegal,
+                        showError: _showLegalError,
+                        onChanged: (v) => setState(() {
+                          _acceptedLegal = v;
+                          _showLegalError = false;
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // الزرار مقفول لحد ما المستخدم يوافق. الضغط عليه وهو مقفول
+                    // بيظهر رسالة الخطأ (من غير ما نعدّل في BuildRegisterButton).
                     Padding(
                       padding: EdgeInsets.all(AppSizes.spaceLG),
-                      child:
-                      BuildRegisterButton(
-                        nameController: nameController,
-                        emailController: emailController,
-                        passwordController: passwordController,
-                        confirmPasswordController: confirmPasswordController,
-                      )
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _acceptedLegal
+                            ? null
+                            : () => setState(() => _showLegalError = true),
+                        child: AbsorbPointer(
+                          absorbing: !_acceptedLegal,
+                          child: Opacity(
+                            opacity: _acceptedLegal ? 1.0 : 0.55,
+                            child: BuildRegisterButton(
+                              nameController: nameController,
+                              emailController: emailController,
+                              passwordController: passwordController,
+                              confirmPasswordController: confirmPasswordController,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),

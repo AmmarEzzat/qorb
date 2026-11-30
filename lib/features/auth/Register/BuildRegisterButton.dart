@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/Selected_Role/selected_role_screen.dart';
+import 'package:shafy/Screens/legal_screen.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import '../../../utils/Colors.dart';
@@ -77,12 +78,22 @@ class BuildRegisterButton extends StatelessWidget {
             message: l10n.accountcreationisunderway,
           );
 
+          final cubit = context.read<AuthCubit>();
+
           try {
-            await context.read<AuthCubit>().register(
+            await cubit.register(
               emailController.text.trim(),
               passwordController.text.trim(),
               nameController.text.trim(),
             );
+
+            // الحساب اتعمل: سجّل موافقة المستخدم على الشروط (وقت + رقم النسخة).
+            // الزرار نفسه مقفول من RegisterScreen لحد ما يوافق، فوصولنا هنا
+            // معناه إنه وافق. من غير await عشان ما نأخرش إخفاء الـ loading،
+            // والدالة بتتجاهل أي فشل بصمت.
+            if (cubit.state is AuthSuccess) {
+              LegalConsent.record();
+            }
           } finally {
             if (context.mounted) {
               DialogUtils.hideLoading(context);
