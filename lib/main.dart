@@ -43,6 +43,7 @@ import 'features/view_model/search_cupit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shafy/core/services/deep_link_service.dart';
+import 'package:shafy/core/updates/app_update.dart';
 
 final Completer<void> _firebaseReady = Completer<void>();
 
@@ -301,11 +302,13 @@ class _MyAppState extends State<MyApp> {
                 }
                 return null;
               },
-              home: user == null
-                  ? _onboardingDone
-                        ? LoginScreen()
-                        : OnboardingScreen()
-                  : HomeDecider(uid: user.uid),
+              home: UpdateGate(
+                child: user == null
+                    ? _onboardingDone
+                          ? LoginScreen()
+                          : OnboardingScreen()
+                    : HomeDecider(uid: user.uid),
+              ),
             ),
           ),
         );

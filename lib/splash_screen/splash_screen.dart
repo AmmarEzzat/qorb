@@ -1,44 +1,40 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:shafy/app/home_decider.dart';
-import 'package:shafy/utils/app_Styles.dart';
-import 'dart:async';
+import 'package:shafy/utils/Colors.dart';
 
-import 'package:shafy/utils/app_spacing.dart';
-import 'package:shafy/utils/app_sizes.dart';
-import '../../../utils/Colors.dart';
-
-import '../features/auth/login/login_screen.dart';
-
-
+/// Splash معناها "قرب": نقطتين (المريض والدكتور) بيقرّبوا من بعض، يتقابلوا في
+/// نص الشاشة، وتطلع من اللقاء موجة، وبعدها اللوجو والاسم والعبارة.
+///
+/// ⚠️ الـ Splash دي مابتنتقلش لأي شاشة. اللي بيبدّلها هو MyApp في main.dart
+/// (بعد SplashScreen.totalDuration وجاهزية Firebase)، لأن الـ MaterialApp اللي
+/// بتتعرض فيه مفيهوش الـ providers ولا الـ routes. أي Navigator.push هنا لـ
+/// HomeDecider بيطلّع ProviderNotFoundException.
+///
+/// ملحوظة: ماتحطش letterSpacing على أي نص عربي هنا، لأنه بيفكّ اتصال الحروف.
 class SplashScreen extends StatefulWidget {
-
   static const String route = "SplashScreen";
+
+  /// مدة الأنيميشن نفسها.
+  static const Duration animationDuration = Duration(milliseconds: 3200);
+
+  /// أقل مدة تفضل فيها الـ Splash ظاهرة قبل ما MyApp يبدّلها (الأنيميشن + وقفة).
+  static const Duration totalDuration = Duration(milliseconds: 3600);
+
   const SplashScreen({super.key});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
 
-  late AnimationController _controller;
-  late Animation<double> _sizeAnimation;
-  late Animation<double> _positionAnimation;
-
-
-  late AnimationController _iconController;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _rotationAnimation;
-
-  // منطق كتابة النص (Typewriter effect)
-  final String fullText = "Your Health, Our Priority";
-  String displayedText = "";
-  int _currentIndex = 0;
-  bool _startTyping = false;
-  bool _showNewImage = false;
-  Timer? _typingTimer;
+  late final Animation<double> _approach; // النقطتين بتقرّب
+  late final Animation<double> _logoIn; // اللوجو بيظهر مكان اللقاء
+  late final Animation<double> _ripple; // الموجة
+  late final Animation<double> _wordIn; // الاسم
+  late final Animation<double> _tagIn; // العبارة
 
   @override
   void initState() {
@@ -48,133 +44,222 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       screenClass: 'SplashScreen',
     );
 
-    // 1. تعريف الكنترولر الأول (اللوجو)
-    _controller = AnimationController(
+    _c = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
-    )..forward().whenComplete(() {
-      setState(() {
-        _startTyping = true;
-      });
-      _startTypingEffect();
-    });
-
-    // أنيميشن تغيير الحجم (TweenSequence)
-    _sizeAnimation = TweenSequence([
-      TweenSequenceItem(tween: Tween(begin: 50.0, end: 100.0), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: 100.0, end: 150.0), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: 150.0, end: 120.0), weight: 1),
-    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
-
-    // أنيميشن النزول من فوق
-    _positionAnimation = Tween<double>(begin: -200.0, end: 0.0)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
-
-    // 2. تعريف الكنترولر الثاني (للأيقونات الإضافية لو موجودة)
-    _iconController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: SplashScreen.animationDuration,
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(2.0, 2.0),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _iconController, curve: Curves.easeOut));
+    Animation<double> phase(double from, double to, Curve curve) =>
+        CurvedAnimation(parent: _c, curve: Interval(from, to, curve: curve));
 
-    _rotationAnimation = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(CurvedAnimation(parent: _iconController, curve: Curves.easeOut));
-  }
+    _approach = phase(0.00, 0.38, Curves.easeInOutCubic);
+    _logoIn = phase(0.34, 0.56, Curves.easeOutBack);
+    _ripple = phase(0.34, 0.78, Curves.easeOut);
+    _wordIn = phase(0.50, 0.74, Curves.easeOutCubic);
+    _tagIn = phase(0.68, 0.92, Curves.easeOut);
 
-  void _startTypingEffect() {
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
-      if (_currentIndex < fullText.length) {
-        setState(() {
-          displayedText += fullText[_currentIndex];
-          _currentIndex++;
-        });
-      } else {
-        timer.cancel();
-        _iconController.forward();
-        setState(() {
-          _showNewImage = true;
-        });
-
-        // التوجيه الفوري والحي للشاشة المناسبة بعد اكتمال الأنيميشن
-        Timer(const Duration(milliseconds: 1200), () {
-          if (!mounted) return;
-          final user = FirebaseAuth.instance.currentUser;
-          if (user != null) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => HomeDecider(uid: user.uid),
-              ),
-            );
-          } else {
-            Navigator.pushReplacementNamed(context, LoginScreen.route);
-          }
-        });
-      }
-    });
+    // بتشتغل مرة وتثبت على آخر فريم لحد ما MyApp يبدّلها.
+    _c.forward();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
-    _iconController.dispose();
-    _typingTimer?.cancel();
+    _c.dispose();
     super.dispose();
   }
 
+  // ───────────────────────── Pieces ─────────────────────────
+  Widget _dot(Color color, double dx, double opacity) {
+    return Opacity(
+      opacity: opacity,
+      child: Transform.translate(
+        offset: Offset(dx, 0),
+        child: Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: 0.6),
+                blurRadius: 14,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ring({required double progress, required Color color}) {
+    if (progress <= 0 || progress >= 1) return const SizedBox.shrink();
+    final size = 96 + progress * 190;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: color.withValues(alpha: (1 - progress) * 0.6),
+          width: 2,
+        ),
+      ),
+    );
+  }
+
+  Widget _logo() {
+    return Container(
+      width: 96,
+      height: 96,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Image.asset(
+        'assets/images/qorb icon.png',
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => Icon(
+          Icons.health_and_safety_rounded,
+          size: 48,
+          color: AppColors.blueColor,
+        ),
+      ),
+    );
+  }
+
+  // ───────────────────────── Build ─────────────────────────
   @override
   Widget build(BuildContext context) {
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final tagline = isAr ? 'صحتك.. أقرب إليك' : 'Your care, closer to you';
+    final deepBlue = Color.lerp(AppColors.blueColor, Colors.black, 0.28)!;
+    final width = MediaQuery.of(context).size.width;
+
     return Scaffold(
-      backgroundColor: AppColors.blueColor,
-      body: SafeArea(
-        child: Center(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_controller, _iconController]),
-            builder: (context, child) {
-              return Transform.translate(
-                offset: Offset(0, _positionAnimation.value),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.blueColor, deepBlue],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) {
+                final gap =
+                    14.0 + (width * 0.34 - 14.0) * (1 - _approach.value);
+                final dotsOpacity = (1 - _logoIn.value).clamp(0.0, 1.0);
+                final logoOpacity = _logoIn.value.clamp(0.0, 1.0);
+                final logoScale = 0.55 + 0.45 * _logoIn.value;
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // اللوجو الأساسي
-
-                       Text(
-                          'qorb',
-                       style: AppStyles.w800white.copyWith(fontSize: 40),
-
-
-                        ),
-                        
-
-                      ],
+                    // ━━━ المشهد: نقطتين بيقرّبوا ثم لوجو وموجة ━━━
+                    SizedBox(
+                      height: 300,
+                      width: double.infinity,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          _ring(progress: _ripple.value, color: Colors.white),
+                          _ring(
+                            progress: ((_ripple.value - 0.2) / 0.8)
+                                .clamp(0.0, 1.0),
+                            color: AppColors.greenColor,
+                          ),
+                          _dot(AppColors.greenColor, -gap, dotsOpacity),
+                          _dot(Colors.white, gap, dotsOpacity),
+                          Opacity(
+                            opacity: logoOpacity,
+                            child: Transform.scale(
+                              scale: logoScale,
+                              child: _logo(),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 10),
 
-                    AppSpacing.hXL,
-                    // النص اللي بيتكتب حرف حرف
-                    if (_startTyping)
-                      Text(
-                        displayedText,
-                        style: TextStyle(
-                          fontSize: AppSizes.xl,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: 1.2,
+                    // ━━━ الاسم ━━━
+                    Opacity(
+                      opacity: _wordIn.value.clamp(0.0, 1.0),
+                      child: Transform.translate(
+                        offset: Offset(0, 16 * (1 - _wordIn.value)),
+                        child: Column(
+                          children: [
+                            const Text(
+                              'قرب',
+                              style: TextStyle(
+                                fontSize: 54,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'QORB',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white.withValues(alpha: 0.75),
+                                letterSpacing: 14 - 6 * _wordIn.value,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              width: 44 * _wordIn.value.clamp(0.0, 1.0),
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: AppColors.greenColor,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // ━━━ العبارة ━━━
+                    Opacity(
+                      opacity: _tagIn.value.clamp(0.0, 1.0),
+                      child: Transform.translate(
+                        offset: Offset(0, 10 * (1 - _tagIn.value)),
+                        child: Text(
+                          tagline,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.92),
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
