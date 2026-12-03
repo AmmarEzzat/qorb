@@ -1,14 +1,22 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shafy/app/home_decider.dart';
+import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/utils/Colors.dart';
 
 /// Splash معناها "قرب": نقطتين (المريض والدكتور) بيقرّبوا من بعض، يتقابلوا في
 /// نص الشاشة، وتطلع من اللقاء موجة، وبعدها اللوجو والاسم والعبارة.
 ///
-/// ⚠️ الـ Splash دي مابتنتقلش لأي شاشة. اللي بيبدّلها هو MyApp في main.dart
-/// (بعد SplashScreen.totalDuration وجاهزية Firebase)، لأن الـ MaterialApp اللي
-/// بتتعرض فيه مفيهوش الـ providers ولا الـ routes. أي Navigator.push هنا لـ
-/// HomeDecider بيطلّع ProviderNotFoundException.
+/// وضعين:
+///  • navigateAfter = false (الافتراضي): بتتعرض كـ home في main.dart (قبل ما الـ
+///    providers والـ routes يتبنوا). مابتنتقلش لأي شاشة، و MyApp هو اللي بيبدّلها
+///    بعد SplashScreen.totalDuration. أي Navigator.push لـ HomeDecider هنا
+///    بيطلّع ProviderNotFoundException.
+///  • navigateAfter = true: بتتفتح كـ route (SplashScreen.route) جوه التطبيق
+///    الأساسي، فبتعمل إعادة توجيه بعد لحظة: HomeDecider لو في مستخدم، وإلا شاشة
+///    الدخول. ده اللي بتحتاجه أي شاشة بتنادي pushNamed(SplashScreen.route)
+///    (زي بعد إكمال الملف الشخصي).
 ///
 /// ملحوظة: ماتحطش letterSpacing على أي نص عربي هنا، لأنه بيفكّ اتصال الحروف.
 class SplashScreen extends StatefulWidget {
@@ -20,7 +28,10 @@ class SplashScreen extends StatefulWidget {
   /// أقل مدة تفضل فيها الـ Splash ظاهرة قبل ما MyApp يبدّلها (الأنيميشن + وقفة).
   static const Duration totalDuration = Duration(milliseconds: 3600);
 
-  const SplashScreen({super.key});
+  /// شوف الشرح فوق.
+  final bool navigateAfter;
+
+  const SplashScreen({super.key, this.navigateAfter = false});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -35,6 +46,8 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _ripple; // الموجة
   late final Animation<double> _wordIn; // الاسم
   late final Animation<double> _tagIn; // العبارة
+
+  bool _navigated = false;
 
   @override
   void initState() {
@@ -58,8 +71,33 @@ class _SplashScreenState extends State<SplashScreen>
     _wordIn = phase(0.50, 0.74, Curves.easeOutCubic);
     _tagIn = phase(0.68, 0.92, Curves.easeOut);
 
-    // بتشتغل مرة وتثبت على آخر فريم لحد ما MyApp يبدّلها.
+    // بتشتغل مرة وتثبت على آخر فريم (لحد ما MyApp يبدّلها، أو لحد إعادة التوجيه).
     _c.forward();
+
+    if (widget.navigateAfter) {
+      Future<void>.delayed(const Duration(milliseconds: 1000), _goNext);
+    }
+  }
+
+  /// بتتنفذ في وضع navigateAfter بس.
+  void _goNext() {
+    if (!mounted || _navigated) return;
+    _navigated = true;
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => HomeDecider(uid: user.uid)),
+            (route) => false,
+      );
+    } else {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        LoginScreen.route,
+            (route) => false,
+      );
+    }
   }
 
   @override

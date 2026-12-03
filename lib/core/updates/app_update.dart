@@ -11,8 +11,8 @@
 // مفيش APK. المكتبات المطلوبة (لو مش مضافة):
 //   flutter pub add http package_info_plus url_launcher
 //
-// الاستخدام: لف الـ home في main.dart بـ UpdateGate:
-//   home: UpdateGate(child: user == null ? ... : HomeDecider(uid: user.uid)),
+// الاستخدام: لف الـ child جوه MaterialApp.builder بـ UpdateGate:
+//   builder: (context, child) => UpdateGate(navigatorKey: navKey, child: child!),
 //
 // كل إصدار جديد:
 //   1) ارفع الـ version في pubspec.yaml (مثلاً 1.0.1+2).
@@ -30,7 +30,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shafy/utils/Colors.dart';
 
 /// رابط ملف version.json على موقعك. TODO غيّره لدومينك الحقيقي.
-const String kUpdateManifestUrl = 'https://YOUR-LANDING-DOMAIN/version.json';
+const String kUpdateManifestUrl = 'https://qorb-landing.web.app/version.json';
 
 // ───────────────────────── مقارنة النسخ ─────────────────────────
 /// بيقارن "1.2.3" مع "1.10.0" رقم برقم (مش كنص). بيتجاهل +build و-suffix.
@@ -82,31 +82,46 @@ class AppUpdateService {
   /// بيرجّع null لو مش أندرويد، أو الرابط لسه مش متظبط، أو حصل أي فشل في الشبكة.
   /// الفشل بصمت عن قصد: ماينفعش تنبيه تحديث يعطّل التطبيق.
   static Future<AppUpdateInfo?> check() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
-    if (kUpdateManifestUrl.contains('YOUR-')) return null;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      debugPrint('UPDATE: skipped (not Android; web/iOS/desktop are ignored)');
+      return null;
+    }
+    if (kUpdateManifestUrl.contains('YOUR-')) {
+      debugPrint('UPDATE: skipped, kUpdateManifestUrl is still the placeholder');
+      return null;
+    }
 
     try {
       // ?t= عشان الـ CDN والمتصفح مايرجّعوش نسخة قديمة من الملف
       final uri = Uri.parse(
           '$kUpdateManifestUrl?t=${DateTime.now().millisecondsSinceEpoch}');
       final res = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) {
+        debugPrint('UPDATE: manifest HTTP ${res.statusCode} from $kUpdateManifestUrl');
+        return null;
+      }
 
       // bodyBytes + utf8 عشان الملاحظات العربي ماتبوظش
       final json = jsonDecode(utf8.decode(res.bodyBytes));
-      if (json is! Map) return null;
+      if (json is! Map) {
+        debugPrint('UPDATE: manifest is not a JSON object');
+        return null;
+      }
       final a = (json['android'] is Map ? json['android'] : json) as Map;
 
       final latest = (a['latestVersion'] ?? '').toString();
       final apk = (a['apkUrl'] ?? '').toString();
-      if (latest.isEmpty || apk.isEmpty) return null;
+      if (latest.isEmpty || apk.isEmpty) {
+        debugPrint('UPDATE: manifest missing latestVersion or apkUrl');
+        return null;
+      }
 
       final pkg = await PackageInfo.fromPlatform();
       final notes = (a['notes'] is List)
           ? (a['notes'] as List).map((e) => e.toString()).toList()
           : <String>[];
 
-      return AppUpdateInfo(
+      final info = AppUpdateInfo(
         currentVersion: pkg.version,
         latestVersion: latest,
         minSupportedVersion:
@@ -114,6 +129,10 @@ class AppUpdateService {
         apkUrl: apk,
         notes: notes,
       );
+      debugPrint('UPDATE: installed=${info.currentVersion} '
+          'latest=${info.latestVersion} min=${info.minSupportedVersion} '
+          'hasUpdate=${info.hasUpdate} forced=${info.forced}');
+      return info;
     } catch (e) {
       debugPrint('UPDATE CHECK skipped: $e');
       return null;
@@ -126,7 +145,8 @@ class AppUpdateService {
 /// (مرة كل 30 دقيقة على الأكتر)، ويظهر الـ dialog لو في تحديث.
 class UpdateGate extends StatefulWidget {
   final Widget child;
-  const UpdateGate({super.key, required this.child});
+  final GlobalKey<NavigatorState>? navigatorKey;
+  const UpdateGate({super.key, required this.child, this.navigatorKey});
 
   @override
   State<UpdateGate> createState() => _UpdateGateState();
@@ -135,8 +155,10 @@ class UpdateGate extends StatefulWidget {
 class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   static DateTime? _lastCheck;
   static bool _showing = false;
+  static bool _checking = false;
   static const Duration _minGap = Duration(minutes: 30);
   static const Duration _snooze = Duration(hours: 24);
+  bool _showingHere = false;
 
   @override
   void initState() {
@@ -147,6 +169,10 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (_showingHere) {
+      _showing = false;
+      _showingHere = false;
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -178,29 +204,61 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   }
 
   Future<void> _maybeCheck() async {
-    if (_showing) return;
+    if (_showing || _checking) return;
     final now = DateTime.now();
     if (_lastCheck != null && now.difference(_lastCheck!) < _minGap) return;
-    _lastCheck = now;
 
-    final info = await AppUpdateService.check();
-    if (info == null || !info.hasUpdate || !mounted) return;
-    if (!info.forced && await _snoozed(info.latestVersion)) return;
+    _checking = true;
+    AppUpdateInfo? info;
+    try {
+      info = await AppUpdateService.check();
+    } finally {
+      _checking = false;
+    }
+    if (info == null) return; // السبب اتطبع جوه check(). ومابنسجّلش _lastCheck
+    // عشان الفحص الفاشل (شبكة لسه ما جهزتش مثلاً) يتعاد عند أول فرصة.
+    final updateInfo = info;
+    if (!updateInfo.hasUpdate) {
+      _lastCheck = now;
+      debugPrint('UPDATE: no dialog, installed version is already the latest');
+      return;
+    }
+    if (!mounted) return;
+    if (!updateInfo.forced && await _snoozed(updateInfo.latestVersion)) {
+      _lastCheck = now;
+      debugPrint('UPDATE: no dialog, snoozed for 24h after "later" '
+          '(clear the app data to reset)');
+      return;
+    }
     if (!mounted) return;
 
+    final dialogContext = widget.navigatorKey != null
+        ? widget.navigatorKey!.currentContext
+        : context;
+    if (dialogContext == null || !dialogContext.mounted) return;
+
+    _lastCheck = now;
     _showing = true;
-    final choice = await showDialog<_UpdateChoice>(
-      context: context,
-      barrierDismissible: !info.forced,
-      builder: (_) => PopScope(
-        canPop: !info.forced,
-        child: _UpdateDialog(info: info),
-      ),
-    );
-    _showing = false;
+    _showingHere = true;
+    _UpdateChoice? choice;
+    try {
+      choice = await showDialog<_UpdateChoice>(
+        context: dialogContext,
+        barrierDismissible: !updateInfo.forced,
+        builder: (_) => PopScope(
+          canPop: !updateInfo.forced,
+          child: _UpdateDialog(info: updateInfo),
+        ),
+      );
+    } finally {
+      if (_showingHere) {
+        _showing = false;
+        _showingHere = false;
+      }
+    }
 
     if (choice == _UpdateChoice.later) {
-      await _snooze24h(info.latestVersion);
+      await _snooze24h(updateInfo.latestVersion);
     }
   }
 

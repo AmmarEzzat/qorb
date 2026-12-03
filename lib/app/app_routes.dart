@@ -79,7 +79,7 @@ abstract final class AppRoutes {
     CompleteProfileScreen.route: (_) => CompleteProfileScreen(),
     SearchPatientScreen.route: (_) => SearchPatientScreen(),
     ForgetPasswordScreen.route: (_) => ForgetPasswordScreen(),
-    SplashScreen.route: (_) => SplashScreen(),
+    SplashScreen.route: (_) => const SplashScreen(navigateAfter: true),
     NotificationsScreen.route: (_) => NotificationsScreen(),
     PatientProfileScreen.route: (_) => PatientProfileScreen(),
     DoctorProfileScreen.route: (_) => DoctorProfileScreen(),
