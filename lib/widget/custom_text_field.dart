@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../utils/app_sizes.dart';
 import '../utils/Colors.dart';
 
 class CustomTextField extends StatelessWidget {
@@ -11,10 +12,12 @@ class CustomTextField extends StatelessWidget {
   Widget? prefixIcon;
   TextEditingController?controller;
   int? maxLines;
+  TextInputType?keyboardType;
   TextStyle? hintStyle;
   TextStyle? labelStyle;
   TextStyle? style;
   bool obscureText;
+
   String? Function(String?)? validator;
   CustomTextField({
     super.key,
@@ -22,6 +25,7 @@ class CustomTextField extends StatelessWidget {
     this.hintStyle,
     this.controller,
     this.validator,
+    this.keyboardType,
     required this.hintText,
     this.labelText,
     this.prefixIcon,
@@ -42,6 +46,7 @@ class CustomTextField extends StatelessWidget {
       obscureText: obscureText,
       validator: validator,
       maxLines:maxLines ,
+      keyboardType: keyboardType,
       decoration: InputDecoration(
 
         hintText: hintText,
@@ -53,7 +58,7 @@ class CustomTextField extends StatelessWidget {
 
         // hintStyle: hintStyle ?? AppStyles.semi16grey,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16,),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLG,),
 
           borderSide: BorderSide(
             color: borderColor ?? AppColors.greyColor,
@@ -61,7 +66,7 @@ class CustomTextField extends StatelessWidget {
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16,
+          borderRadius: BorderRadius.circular(AppSizes.radiusLG,
 
           ),
 

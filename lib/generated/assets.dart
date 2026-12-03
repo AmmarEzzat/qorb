@@ -5,42 +5,25 @@ import 'package:flutter/widgets.dart';
 class Assets {
   Assets._();
 
+  static const $AssetsDataGen data = $AssetsDataGen();
   static const $AssetsImagesGen images = $AssetsImagesGen();
 }
 
 class $AssetsImagesGen {
   const $AssetsImagesGen();
 
-  final AssetGenImage a1777990880597 = const AssetGenImage(
-    'assets/images/1777990880597.png',
+  final AssetGenImage notificationIcon = const AssetGenImage(
+    'assets/images/notification icon.png',
   );
-  final AssetGenImage a1777991847493 = const AssetGenImage(
-    'assets/images/1777991847493.png',
+  final AssetGenImage qorbIcon = const AssetGenImage(
+    'assets/images/qorb icon.png',
   );
-  final AssetGenImage a1777991853285 = const AssetGenImage(
-    'assets/images/1777991853285.png',
-  );
-  final AssetGenImage a1777991858833 = const AssetGenImage(
-    'assets/images/1777991858833.png',
-  );
-  final AssetGenImage a1777991872122 = const AssetGenImage(
-    'assets/images/1777991872122.png',
-  );
-  final AssetGenImage iconHealth = const AssetGenImage(
-    'assets/images/icon_health.png',
-  );
-  final AssetGenImage iconShafy2 = const AssetGenImage(
-    'assets/images/icon_shafy (2).png',
-  );
-  final AssetGenImage unnamed1Jpg = const AssetGenImage(
-    'assets/images/unnamed (1).jpg.jpeg',
-  );
-  final AssetGenImage unnamed3Jpg = const AssetGenImage(
-    'assets/images/unnamed (3).jpg.jpeg',
-  );
-  final AssetGenImage unnamedJpg = const AssetGenImage(
-    'assets/images/unnamed.jpg.jpeg',
-  );
+}
+
+class $AssetsDataGen {
+  const $AssetsDataGen();
+
+  final String egyptianDrugs = 'assets/data/egyptian-drugs.json';
 }
 
 class AssetGenImage {

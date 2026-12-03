@@ -1,0 +1,15 @@
+- [x] Refactor `RecordsCubit` to use Firestore Streams
+    - [x] Add `StreamSubscription` management
+    - [x] Update `getPatientRecords` to real-time
+    - [x] Update `getPendingRecords` to real-time
+    - [x] Update `getDoctorRecords` to real-time
+- [x] Verify persistence of uploaded images after navigation
+
+- [x] Refactor `AppointmentCubit` to use Firestore Streams
+    - [x] Add `StreamSubscription` management to `AppointmentCubit`
+    - [x] Update `getDoctorAppointments` to real-time
+    - [x] Update `getDoctorAppointmentsForAssistant` to real-time
+    - [x] Update `getPatientAppointments` to real-time
+    - [x] Remove redundant manual refresh calls in actions
+- [x] Fix `Dismissible` crash in `DoctorAppointmentsScreen`
+- [x] Verify real-time updates for appointments

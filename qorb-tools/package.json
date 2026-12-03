@@ -1,0 +1,19 @@
+{
+  "name": "qorb-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Qorb: Firestore rules tests + secure admin provisioning",
+  "scripts": {
+    "test": "mocha rules.test.js --timeout 20000",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-qorb-rules \"npm test\"",
+    "create-admin": "node create-admin.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.0",
+    "mocha": "^10.7.3"
+  }
+}
