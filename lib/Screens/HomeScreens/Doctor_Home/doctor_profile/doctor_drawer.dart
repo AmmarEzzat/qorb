@@ -7,6 +7,7 @@ import 'package:shafy/Screens/SharedPrescriptions/SharedPrescriptionsScreen.dart
 import 'package:shafy/Screens/assistant/assistant_management_screen.dart';
 import 'package:shafy/Screens/assistant/today_queue_screen.dart';
 import 'package:shafy/Screens/clinics/manage_clinics_screen.dart';
+import 'package:shafy/Screens/legal_screen.dart';
 import 'package:shafy/features/auth/login/login_screen.dart';
 import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/auth_state.dart';
@@ -149,7 +150,14 @@ class _DoctorDrawerState extends State<DoctorDrawer> {
           //     Navigator.pushNamed(context, SharedPrescriptionsScreen.route);
           //   },
           // ),
-
+          ListTile(
+            leading: Icon(Icons.privacy_tip_outlined, color: AppColors.blueColor),
+            title: const Text('الخصوصية والشروط'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, LegalScreen.route);
+            },
+          ),
           ListTile(
             leading: Icon(Icons.logout, color: Colors.red),
             title: Text(

@@ -923,13 +923,13 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                             onTap: () => Navigator.pushNamed(
                                 context, MedicineReminderScreen.route),
                           ),
-                          HomeAction(
-                            icon: Icons.apartment_outlined,
-                            label: 'مؤسسات طبية',
-                            color: Colors.teal,
-                            onTap: () => Navigator.pushNamed(
-                                context, BrowseOrganizationsScreen.route),
-                          ),
+                          // HomeAction(
+                          //   icon: Icons.apartment_outlined,
+                          //   label: 'مؤسسات طبية',
+                          //   color: Colors.teal,
+                          //   onTap: () => Navigator.pushNamed(
+                          //       context, BrowseOrganizationsScreen.route),
+                          // ),
                         ]),
                       ),
 

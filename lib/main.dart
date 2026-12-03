@@ -57,14 +57,15 @@ Future<void> main() async {
 
     await FirebaseStartup.initialize();
 
-
     await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
 
     unawaited(
-      FirebaseAnalytics.instance.logEvent(
-        name: 'qorb_test',
-        parameters: {'test': 'analytics_working'},
-      ).catchError((e) => debugPrint('Analytics Error: $e')),
+      FirebaseAnalytics.instance
+          .logEvent(
+            name: 'qorb_test',
+            parameters: {'test': 'analytics_working'},
+          )
+          .catchError((e) => debugPrint('Analytics Error: $e')),
     );
 
     if (!_firebaseReady.isCompleted) {
@@ -78,7 +79,6 @@ Future<void> main() async {
     debugPrintStack(stackTrace: stackTrace);
   }
 
-
   runApp(
     ChangeNotifierProvider(
       create: (_) => LocaleProvider(),
@@ -90,7 +90,8 @@ Future<void> main() async {
 }
 
 void _setupBackgroundTasks() async {
-  if (kIsWeb) return; // تعطيل كامل لخدمات الإشعارات الخلفية على الويب لمنع أي خطأ أو استثناء
+  if (kIsWeb)
+    return; // تعطيل كامل لخدمات الإشعارات الخلفية على الويب لمنع أي خطأ أو استثناء
   try {
     await NotificationService.requestPermissions();
 
@@ -148,6 +149,7 @@ class _MyAppState extends State<MyApp> {
   bool _splashDone = false;
   bool _onboardingDone = false;
   bool _checkingOnboarding = true;
+
   @override
   void initState() {
     super.initState();
@@ -218,6 +220,7 @@ class _MyAppState extends State<MyApp> {
         }
 
         final user = snapshot.data;
+        final navKey = DeepLinkService.getKeyForUser(user?.uid);
 
         return KeyedSubtree(
           key: ValueKey(user?.uid ?? 'logged_out'),
@@ -237,7 +240,7 @@ class _MyAppState extends State<MyApp> {
               BlocProvider(create: (_) => DiabeticChartCubit()),
             ],
             child: MaterialApp(
-              navigatorKey: DeepLinkService.getKeyForUser(user?.uid),
+              navigatorKey: navKey,
               debugShowCheckedModeBanner: false,
               theme: AppTheme.theme,
               locale: localeProvider.locale,
@@ -248,8 +251,10 @@ class _MyAppState extends State<MyApp> {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: AppLocalizations.supportedLocales,
-              builder: (context, child) =>
-                  _buildResponsiveWrapper(context, child!),
+              builder: (context, child) => UpdateGate(
+                navigatorKey: navKey,
+                child: _buildResponsiveWrapper(context, child!),
+              ),
               routes: AppRoutes.routes,
               onGenerateRoute: (settings) {
                 if (settings.name == WritePrescriptionScreen.route) {
@@ -302,13 +307,9 @@ class _MyAppState extends State<MyApp> {
                 }
                 return null;
               },
-              home: UpdateGate(
-                child: user == null
-                    ? _onboardingDone
-                          ? LoginScreen()
-                          : OnboardingScreen()
-                    : HomeDecider(uid: user.uid),
-              ),
+              home: user == null
+                  ? (_onboardingDone ? LoginScreen() : OnboardingScreen())
+                  : HomeDecider(uid: user.uid),
             ),
           ),
         );

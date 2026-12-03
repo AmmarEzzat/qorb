@@ -220,6 +220,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     CustomTextField(
                       borderColor: AppColors.greyColor,
                       controller: phoneController,
+                      keyboardType: TextInputType.phone,
                       hintText: "01xxxxxxxxx",
                       labelText: "رقم الموبايل للتواصل (إجباري) 📞",
                       prefixIcon: const Icon(Icons.phone_outlined,

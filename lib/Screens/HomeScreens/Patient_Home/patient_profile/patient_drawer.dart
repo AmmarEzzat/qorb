@@ -6,6 +6,7 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_profile_screen.dart';
 import 'package:shafy/Screens/family/manage_family_screen.dart';
+import 'package:shafy/Screens/legal_screen.dart';
 import 'package:shafy/Screens/medical_profile/medical_profile_setup_screen.dart';
 import 'package:shafy/Screens/medicine_reminders/medicine_reminder_screen.dart';
 import 'package:shafy/Screens/vital_signs/vital_signs_screen.dart';
@@ -147,6 +148,15 @@ class _PatientDrawerState extends State<PatientDrawer> {
             onTap: () {
               Navigator.pop(context);
               Navigator.pushNamed(context, NotificationsScreen.route);
+            },
+          ),
+          Divider(),
+          ListTile(
+            leading: Icon(Icons.privacy_tip_outlined, color: AppColors.blueColor),
+            title: const Text('الخصوصية والشروط'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, LegalScreen.route);
             },
           ),
           Divider(),
