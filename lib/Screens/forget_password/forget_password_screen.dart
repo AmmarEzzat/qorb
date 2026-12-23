@@ -1,15 +1,13 @@
 import 'dart:async';
+
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:shafy/features/auth/widgets/auth_ui.dart';
 import 'package:shafy/l10n/app_localizations.dart';
-import 'package:shafy/utils/app_spacing.dart';
-import 'package:shafy/utils/app_sizes.dart';
+
 import '../../utils/Colors.dart';
-import '../../utils/app_Styles.dart';
 import '../../utils/dialog_utils.dart';
-
-
 
 class ForgetPasswordScreen extends StatefulWidget {
   static const String route = "ForgetPasswordScreen";
@@ -135,275 +133,252 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(
-          backgroundColor: AppColors.blueColor,
-          iconTheme: const IconThemeData(color: Colors.white),
-          centerTitle: true,
-          title: Text(l10n.forgetPassword, style: AppStyles.w800white),
-          elevation: 0,
-        ),
-        body: SingleChildScrollView(
-          padding: EdgeInsets.all(AppSizes.spaceXX),
-          child: _emailSent ? _buildSuccessView() : _buildFormView(),
-        ),
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+
+    return AuthShell(
+      showBackButton: true,
+      appName: l10n.appName,
+      title: _emailSent ? l10n.resetLinkSent : l10n.forgetPasswordTitle,
+      subtitle: _emailSent
+          ? (isAr
+              ? 'تفقد بريدك الإلكتروني واتبع التعليمات بالأسفل'
+              : 'Check your inbox and follow the steps below')
+          : l10n.enterEmailResetMessage,
+      cardChild: _emailSent ? _buildSuccessView(isAr) : _buildFormView(isAr),
+      footer: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            isAr ? 'تذكرت كلمة المرور؟ ' : 'Remembered your password? ',
+            style: const TextStyle(
+              color: Color(0xFF475569),
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          InkWell(
+            onTap: () => Navigator.pop(context),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text(
+                l10n.login,
+                style: const TextStyle(
+                  color: AppColors.blueColor,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildFormView() {
+  Widget _buildFormView(bool isAr) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: AppSizes.h(5)),
-
-        // Icon
         Center(
           child: Container(
-            width: 100,
-            height: 100,
+            width: 68,
+            height: 68,
             decoration: BoxDecoration(
-              color: AppColors.blueColor.withValues(alpha: 0.1),
+              color: AppColors.blueColor.withValues(alpha: 0.10),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.blueColor.withValues(alpha: 0.22),
+              ),
             ),
-            child: Icon(
-              Icons.lock_reset_outlined,
+            child: const Icon(
+              Icons.lock_reset_rounded,
               color: AppColors.blueColor,
-              size: 50,
+              size: 34,
             ),
           ),
         ),
-
-        AppSpacing.hXXL,
-
+        const SizedBox(height: 16),
         Text(
-          l10n.forgetPasswordTitle,
-          style: TextStyle(
-            fontSize: AppSizes.xl2,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-
-        AppSpacing.hSM,
-
-        Text(
-          l10n.enterEmailResetMessage,
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: AppSizes.md,
+          isAr
+              ? 'أدخل بريدك الإلكتروني المسجّل وسنرسل لك رابطاً آمناً لإعادة تعيين كلمة المرور.'
+              : 'Enter your registered email address and we will send you a secure reset link.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF64748B),
+            fontSize: 13.5,
             height: 1.6,
           ),
         ),
-
-        AppSpacing.hXXL,
-
-        // Email Field
-        TextField(
+        const SizedBox(height: 22),
+        AuthInputField(
           controller: emailController,
+          label: l10n.email,
+          hint: 'example@email.com',
+          icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(
-            labelText: l10n.email,
-            hintText: "example@email.com",
-            prefixIcon: const Icon(Icons.email_outlined),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-              borderSide: BorderSide(
-                color: AppColors.blueColor,
-                width: 2,
-              ),
-            ),
-          ),
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.email],
         ),
-
-        AppSpacing.hXX,
-
-        // Button
-        SizedBox(
-          width: double.infinity,
-          height: AppSizes.btnLG,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.blueColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-              ),
-              elevation: 0,
-            ),
-            onPressed: (_isLoading || _cooldownSeconds > 0)
-                ? null
-                : _resetPassword,
-            child: _isLoading
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2,
-                    ),
-                  )
-                : Text(
-                    _cooldownSeconds > 0
-                        ? "انتظر ($_cooldownSeconds) ثانية"
-                        : l10n.sendResetLink,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppSizes.lg,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-          ),
+        const SizedBox(height: 22),
+        AuthPrimaryButton(
+          text: _cooldownSeconds > 0
+              ? (isAr
+                  ? 'انتظر ($_cooldownSeconds) ثانية'
+                  : 'Wait (${_cooldownSeconds}s)')
+              : l10n.sendResetLink,
+          icon: Icons.send_rounded,
+          isLoading: _isLoading,
+          enabled: _cooldownSeconds == 0,
+          onPressed: _resetPassword,
         ),
       ],
     );
   }
 
-  Widget _buildSuccessView() {
+  Widget _buildSuccessView(bool isAr) {
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: AppSizes.h(5)),
-
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            color: Colors.green.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.mark_email_read_outlined,
-            color: Colors.green,
-            size: 50,
-          ),
-        ),
-
-        AppSpacing.hXXL,
-
-        Text(
-          l10n.resetLinkSent,
-          style: TextStyle(
-            fontSize: AppSizes.xl2,
-            fontWeight: FontWeight.bold,
+        Center(
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: AppColors.greenColor.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.greenColor.withValues(alpha: 0.30),
+              ),
+            ),
+            child: const Icon(
+              Icons.mark_email_read_rounded,
+              color: AppColors.greenColor,
+              size: 36,
+            ),
           ),
         ),
-
-        AppSpacing.hMD,
-
+        const SizedBox(height: 16),
         Text(
-          "تم إرسال رابط إعادة التعيين إلى:\n${emailController.text.trim()}",
-          style: TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.bold,
-            fontSize: AppSizes.md,
-          ),
+          isAr
+              ? 'تم إرسال رابط إعادة التعيين إلى:'
+              : 'A password reset link was sent to:',
           textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF475569),
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+          ),
         ),
+        const SizedBox(height: 8),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.blueColor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: AppColors.blueColor.withValues(alpha: 0.22),
+              ),
+            ),
+            child: Text(
+              emailController.text.trim(),
+              style: const TextStyle(
+                color: AppColors.blueColor,
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
 
-        AppSpacing.hLG,
-
-        // Warning Box
+        // Warning / Instructions Box
         Container(
-          padding: EdgeInsets.all(AppSizes.spaceMD),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.amber.shade50,
-            borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.amber.shade300),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.info_outline, color: Colors.amber.shade900),
-                  AppSpacing.wSM,
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: Colors.amber.shade900,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    "تعليمات هامة جداً",
+                    isAr ? "تعليمات هامة جداً" : "Important Instructions",
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
                       color: Colors.amber.shade900,
                     ),
                   ),
                 ],
               ),
-              AppSpacing.hSM,
+              const SizedBox(height: 8),
               Text(
-                "1. افتح أحدث رسالة وصلت بريدك فقط (الروابط القديمة تلغى تلقائياً).\n"
-                "2. افحص مجلد الـ Spam / Junk إذا لم تجد الرسالة في الـ Inbox.\n"
-                "3. افتح الرابط في المتصفح مباشرة للبدء في تغيير كلمة السر.",
-                style: TextStyle(
-                  fontSize: AppSizes.sm,
-                  color: AppColors.blackColor,
-                  height: 1.6,
+                isAr
+                    ? "1. افتح أحدث رسالة وصلت بريدك فقط (الروابط القديمة تلغى تلقائياً).\n"
+                        "2. افحص مجلد الـ Spam / Junk إذا لم تجد الرسالة في الـ Inbox.\n"
+                        "3. افتح الرابط في المتصفح مباشرة للبدء في تغيير كلمة السر."
+                    : "1. Open only the latest email received (older links expire automatically).\n"
+                        "2. Check your Spam / Junk folder if you don't see it in Inbox.\n"
+                        "3. Open the link directly in your browser to reset your password.",
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF334155),
+                  height: 1.65,
                 ),
-                textAlign: TextAlign.right,
               ),
             ],
           ),
         ),
+        const SizedBox(height: 20),
 
-        AppSpacing.hXXL,
-
-        // Primary Button: Resend
-        SizedBox(
-          width: double.infinity,
-          height: AppSizes.btnLG,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.blueColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-              ),
-              elevation: 0,
-            ),
-            onPressed: (_isLoading || _cooldownSeconds > 0)
-                ? null
-                : _resetPassword,
-            icon: _isLoading
-                ? const SizedBox.shrink()
-                : const Icon(Icons.refresh, color: Colors.white),
-            label: Text(
-              _cooldownSeconds > 0
+        AuthPrimaryButton(
+          text: _cooldownSeconds > 0
+              ? (isAr
                   ? "إعادة الإرسال بعد ($_cooldownSeconds) ثانية"
-                  : "إعادة إرسال الرابط",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: AppSizes.lg,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+                  : "Resend in (${_cooldownSeconds}s)")
+              : (isAr ? "إعادة إرسال الرابط" : "Resend Link"),
+          icon: Icons.refresh_rounded,
+          isLoading: _isLoading,
+          enabled: _cooldownSeconds == 0,
+          onPressed: _resetPassword,
         ),
+        const SizedBox(height: 12),
 
-        AppSpacing.hMD,
-
-        // Secondary Button: Back to login
         SizedBox(
-          width: double.infinity,
-          height: AppSizes.btnLG,
+          height: 50,
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
+              side: BorderSide(
+                color: AppColors.blueColor.withValues(alpha: 0.45),
+                width: 1.4,
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
             onPressed: () => Navigator.pop(context),
             child: Text(
-              "رجوع لتسجيل الدخول",
-              style: TextStyle(
+              isAr ? "رجوع لتسجيل الدخول" : "Back to Login",
+              style: const TextStyle(
                 color: AppColors.blueColor,
-                fontSize: AppSizes.md,
-                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
         ),
-
-        AppSpacing.hMD,
+        const SizedBox(height: 8),
 
         TextButton(
           onPressed: () {
@@ -413,8 +388,12 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
             });
           },
           child: Text(
-            "إرسال إلى إيميل مختلف",
-            style: TextStyle(color: AppColors.blueColor),
+            isAr ? "إرسال إلى إيميل مختلف" : "Send to a different email",
+            style: const TextStyle(
+              color: Color(0xFF64748B),
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+            ),
           ),
         ),
       ],

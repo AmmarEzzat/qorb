@@ -10,7 +10,6 @@ import 'package:shafy/features/view_model/auth_cubit.dart';
 import 'package:shafy/features/view_model/record_model.dart';
 import 'package:shafy/features/view_model/record_state.dart';
 import 'package:shafy/utils/Colors.dart';
-import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/dialog_utils.dart';
 import 'package:shafy/widget/empty_state_widget.dart';
@@ -30,10 +29,20 @@ class _ClinicFinancialDashboardScreenState
   String _selectedPeriod = 'week'; // 'today' | 'week' | 'month'
   List<DoctorClinicModel> _clinics = [];
   String? _clinicId; // null = كل العيادات
+  bool _argsInitialized = false;
 
-  String get _todayStr {
-    final now = DateTime.now();
-    return "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+  static const Set<String> _completedStatuses = {'completed', 'done'};
+
+  double _resolveFee(AppointmentModel apt, double doctorPrice) {
+    if (apt.consultationFee > 0) return apt.consultationFee;
+    if (apt.clinicId != null && apt.clinicId!.isNotEmpty) {
+      for (final c in _clinics) {
+        if (c.id == apt.clinicId && c.consultationFee > 0) {
+          return c.consultationFee;
+        }
+      }
+    }
+    return doctorPrice > 0 ? doctorPrice : 0.0;
   }
 
   @override
@@ -48,6 +57,25 @@ class _ClinicFinancialDashboardScreenState
       fetchDoctorClinics(uid, onlyActive: false).then((c) {
         if (mounted) setState(() => _clinics = c);
       });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_argsInitialized) {
+      _argsInitialized = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map) {
+        final period = args['period']?.toString();
+        if (period == 'today' || period == 'week' || period == 'month') {
+          _selectedPeriod = period!;
+        }
+        final clinicId = args['clinicId']?.toString();
+        if (clinicId != null && clinicId.isNotEmpty) {
+          _clinicId = clinicId;
+        }
+      }
     }
   }
 
@@ -72,26 +100,48 @@ class _ClinicFinancialDashboardScreenState
     return false;
   }
 
+  String get _periodTitle {
+    switch (_selectedPeriod) {
+      case 'today':
+        return 'أرباح اليوم';
+      case 'month':
+        return 'أرباح آخر 30 يوم';
+      default:
+        return 'أرباح آخر 7 أيام';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final deepBlue = Color.lerp(AppColors.blueColor, Colors.black, 0.24)!;
+
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
-        backgroundColor: AppColors.blueColor,
         elevation: 0,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.blueColor, deepBlue],
+            ),
+          ),
+        ),
         iconTheme: const IconThemeData(color: Colors.white),
         centerTitle: true,
         title: const Text(
-          "لوحة أرباح وتقارير العيادة 📊",
+          "لوحة أرباح وتقارير العيادة",
           style: TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            fontSize: 18.5,
           ),
         ),
       ),
       body: SingleChildScrollView(
-        padding: AppSpacing.cardPadding,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -99,21 +149,15 @@ class _ClinicFinancialDashboardScreenState
             _buildPeriodTabs(),
 
             if (_clinics.length > 1) ...[
-              AppSpacing.hSM,
+              const SizedBox(height: 12),
               _buildClinicChips(),
             ],
 
-            AppSpacing.hMD,
+            const SizedBox(height: 14),
 
             // Main KPI Cards
             BlocBuilder<AppointmentCubit, AppointmentState>(
               builder: (context, aptState) {
-                BlocBuilder<RecordsCubit, RecordsState>(
-                  builder: (context, recState) {
-                    return const SizedBox();
-                  },
-                );
-
                 List<AppointmentModel> allApts = [];
                 if (aptState is AppointmentSuccess) {
                   allApts = aptState.appointments;
@@ -131,8 +175,11 @@ class _ClinicFinancialDashboardScreenState
                 }
 
                 // سعر الكشف المحدد من بروفايل الدكتور
-                final doctorPrice =
-                    context.watch<AuthCubit>().currentUser?.consultationPrice ?? 0.0;
+                final doctorPrice = context
+                        .watch<AuthCubit>()
+                        .currentUser
+                        ?.consultationPrice ??
+                    0.0;
 
                 // Filter by period
                 final filteredApts = allApts
@@ -149,13 +196,9 @@ class _ClinicFinancialDashboardScreenState
                 int validVisits = 0;
 
                 for (var apt in filteredApts) {
-                  if (['completed', 'confirmed', 'in_consultation', 'done', 'pending']
-                      .contains(apt.status)) {
+                  if (_completedStatuses.contains(apt.status)) {
                     validVisits++;
-                    final fee = (apt.consultationFee > 0)
-                        ? apt.consultationFee
-                        : (doctorPrice > 0 ? doctorPrice : 150.0);
-                    totalRevenue += fee;
+                    totalRevenue += _resolveFee(apt, doctorPrice);
                   }
                 }
 
@@ -164,69 +207,59 @@ class _ClinicFinancialDashboardScreenState
 
                 return Column(
                   children: [
+                    // Hero Total Revenue Card
+                    _buildHeroRevenueCard(
+                      totalRevenue: totalRevenue,
+                      validVisits: validVisits,
+                      avgFee: avgFee.toDouble(),
+                    ),
+
+                    const SizedBox(height: 12),
+
                     // Summary KPI Cards Grid
                     Row(
                       children: [
-                        Expanded(
-                          child: _buildMetricCard(
-                            title: "إجمالي الدخل",
-                            value: "${totalRevenue.toStringAsFixed(0)} ج.م",
-                            icon: Icons.account_balance_wallet_outlined,
-                            color: Colors.teal,
-                            bgColor: Colors.teal.shade50,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: _buildMetricCard(
                             title: "عدد الكشوفات",
                             value: "$validVisits مريض",
                             icon: Icons.people_alt_outlined,
                             color: AppColors.blueColor,
-                            bgColor: Colors.blue.shade50,
                           ),
                         ),
-                      ],
-                    ),
-
-                    AppSpacing.hSM,
-
-                    Row(
-                      children: [
+                        const SizedBox(width: 10),
                         Expanded(
                           child: _buildMetricCard(
                             title: "الروشتات الصادرة",
                             value: "${filteredRecords.length} روشتة",
                             icon: Icons.description_outlined,
-                            color: Colors.indigo,
-                            bgColor: Colors.indigo.shade50,
+                            color: const Color(0xFF4F46E5),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: _buildMetricCard(
                             title: "متوسط الكشف",
                             value: "${avgFee.toStringAsFixed(0)} ج.م",
                             icon: Icons.insights_outlined,
-                            color: Colors.amber.shade800,
-                            bgColor: Colors.amber.shade50,
+                            color: const Color(0xFFD97706),
                           ),
                         ),
                       ],
                     ),
 
-                    AppSpacing.hLG,
+                    const SizedBox(height: 16),
 
                     // Interactive Financial Bar Chart (Weekly or Monthly)
                     _selectedPeriod == 'month'
                         ? _buildMonthlyChartCard(allApts)
                         : _buildWeeklyChartCard(allApts),
 
-                    AppSpacing.hLG,
+                    const SizedBox(height: 16),
 
                     if (_clinics.length > 1 && _clinicId == null) ...[
                       _buildClinicBreakdown(filteredApts, doctorPrice),
-                      AppSpacing.hLG,
+                      const SizedBox(height: 16),
                     ],
 
                     // Recent Completed Visits Breakdown
@@ -241,13 +274,107 @@ class _ClinicFinancialDashboardScreenState
     );
   }
 
+  Widget _buildHeroRevenueCard({
+    required double totalRevenue,
+    required int validVisits,
+    required double avgFee,
+  }) {
+    final deepTeal = Color.lerp(Colors.teal, Colors.black, 0.28)!;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Colors.teal.shade500, deepTeal],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.teal.withValues(alpha: 0.24),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _periodTitle,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  "إجمالي الدخل (الكشوفات المكتملة فقط)",
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  "${totalRevenue.toStringAsFixed(0)} ج.م",
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+            ),
+            child: const Icon(
+              Icons.account_balance_wallet_outlined,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPeriodTabs() {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -269,14 +396,14 @@ class _ClinicFinancialDashboardScreenState
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.blueColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+            borderRadius: BorderRadius.circular(12),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
               color: isSelected ? Colors.white : Colors.grey.shade700,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
               fontSize: 13,
             ),
           ),
@@ -290,55 +417,52 @@ class _ClinicFinancialDashboardScreenState
     required String value,
     required IconData icon,
     required Color color,
-    required Color bgColor,
   }) {
     return Container(
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-        border: Border.all(color: color.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.05),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusSM),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 18),
           ),
-          AppSpacing.hSM,
+          const SizedBox(height: 10),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
               color: color,
             ),
           ),
@@ -359,7 +483,8 @@ class _ClinicFinancialDashboardScreenState
 
     for (var i = 0; i < 30; i++) {
       final targetDate = todayStart.subtract(Duration(days: 29 - i));
-      dayDates[i] = "${targetDate.day.toString().padLeft(2, '0')}/${targetDate.month.toString().padLeft(2, '0')}";
+      dayDates[i] =
+          "${targetDate.day.toString().padLeft(2, '0')}/${targetDate.month.toString().padLeft(2, '0')}";
       dayRevenues[i] = 0;
       dayVisits[i] = 0;
 
@@ -370,12 +495,8 @@ class _ClinicFinancialDashboardScreenState
               aptDate.month == targetDate.month &&
               aptDate.day == targetDate.day;
 
-          if (isSameDay &&
-              ['completed', 'confirmed', 'in_consultation', 'done', 'pending']
-                  .contains(apt.status)) {
-            final fee = (apt.consultationFee > 0)
-                ? apt.consultationFee
-                : (doctorPrice > 0 ? doctorPrice : 150.0);
+          if (isSameDay && _completedStatuses.contains(apt.status)) {
+            final fee = _resolveFee(apt, doctorPrice);
 
             dayRevenues[i] = (dayRevenues[i] ?? 0) + fee;
             dayVisits[i] = (dayVisits[i] ?? 0) + 1;
@@ -390,62 +511,72 @@ class _ClinicFinancialDashboardScreenState
     }
 
     return Container(
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
-                child: Row(
-                  children: [
-                    Icon(Icons.calendar_month_outlined, color: AppColors.blueColor, size: 20),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        "أرباح وتواريخ الشهر (30 يوم) 📅",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.calendar_month_outlined,
+                  color: Color(0xFF4F46E5),
+                  size: 19,
                 ),
               ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.indigo.shade50,
-                  borderRadius: BorderRadius.circular(6),
-                ),
+              const SizedBox(width: 10),
+              const Expanded(
                 child: Text(
+                  "أرباح وتواريخ الشهر (30 يوم)",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: Color(0xFF0F172A),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
                   "تحليل شهري",
                   style: TextStyle(
-                    color: Colors.indigo.shade700,
+                    color: Color(0xFF4F46E5),
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-
-          const Divider(height: 24),
-
+          const Divider(height: 24, color: Color(0xFFF1F5F9)),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             reverse: true,
             child: SizedBox(
-              height: 170,
+              height: 174,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: List.generate(30, (index) {
@@ -462,9 +593,9 @@ class _ClinicFinancialDashboardScreenState
                         Text(
                           rev > 0 ? rev.toStringAsFixed(0) : "",
                           style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.teal,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF4F46E5),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -473,28 +604,44 @@ class _ClinicFinancialDashboardScreenState
                           width: 26,
                           height: 100 * heightFactor,
                           decoration: BoxDecoration(
-                            color: rev > 0 ? Colors.indigo.shade600 : Colors.grey.shade300,
+                            gradient: rev > 0
+                                ? const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFF6366F1),
+                                      Color(0xFF4338CA),
+                                    ],
+                                  )
+                                : null,
+                            color: rev > 0 ? null : const Color(0xFFE2E8F0),
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(6),
+                              top: Radius.circular(8),
                             ),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 2),
                           decoration: BoxDecoration(
-                            color: rev > 0 ? Colors.indigo.shade50 : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(4),
+                            color: rev > 0
+                                ? const Color(0xFFEEF2FF)
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             dateLabel,
                             style: TextStyle(
                               fontSize: 10,
-                              color: rev > 0 ? Colors.indigo.shade900 : Colors.grey.shade800,
-                              fontWeight: FontWeight.bold,
+                              color: rev > 0
+                                  ? const Color(0xFF312E81)
+                                  : Colors.grey.shade700,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           "$visits كشف",
                           style: TextStyle(
@@ -535,7 +682,15 @@ class _ClinicFinancialDashboardScreenState
         context.watch<AuthCubit>().currentUser?.consultationPrice ?? 0.0;
 
     // Calculate revenue for last 7 days
-    final Map<int, double> dayRevenues = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0};
+    final Map<int, double> dayRevenues = {
+      0: 0,
+      1: 0,
+      2: 0,
+      3: 0,
+      4: 0,
+      5: 0,
+      6: 0,
+    };
     final Map<int, int> dayVisits = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0};
     final Map<int, String> dayLabels = {};
 
@@ -550,12 +705,8 @@ class _ClinicFinancialDashboardScreenState
               aptDate.month == targetDate.month &&
               aptDate.day == targetDate.day;
 
-          if (isSameDay &&
-              ['completed', 'confirmed', 'in_consultation', 'done', 'pending']
-                  .contains(apt.status)) {
-            final fee = (apt.consultationFee > 0)
-                ? apt.consultationFee
-                : (doctorPrice > 0 ? doctorPrice : 150.0);
+          if (isSameDay && _completedStatuses.contains(apt.status)) {
+            final fee = _resolveFee(apt, doctorPrice);
 
             dayRevenues[i] = (dayRevenues[i] ?? 0) + fee;
             dayVisits[i] = (dayVisits[i] ?? 0) + 1;
@@ -570,62 +721,72 @@ class _ClinicFinancialDashboardScreenState
     }
 
     return Container(
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
-                child: Row(
-                  children: [
-                    Icon(Icons.bar_chart, color: AppColors.blueColor, size: 20),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        "أداء أرباح آخر 7 أيام 📈",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.blueColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.bar_chart_rounded,
+                  color: AppColors.blueColor,
+                  size: 20,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  "أداء أرباح آخر 7 أيام",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: Color(0xFF0F172A),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.blueColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   "تحليل أسبوعي",
                   style: TextStyle(
                     color: AppColors.blueColor,
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-
-          const Divider(height: 24),
-
+          const Divider(height: 24, color: Color(0xFFF1F5F9)),
           SizedBox(
-            height: 160,
+            height: 168,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: List.generate(7, (index) {
                 final rev = dayRevenues[index] ?? 0;
                 final visits = dayVisits[index] ?? 0;
@@ -636,41 +797,57 @@ class _ClinicFinancialDashboardScreenState
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Text(
-                      rev > 0 ? "${rev.toStringAsFixed(0)}" : "",
+                      rev > 0 ? rev.toStringAsFixed(0) : "",
                       style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
                         color: Colors.teal,
                       ),
                     ),
                     const SizedBox(height: 4),
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 300),
-                      width: 22,
+                      width: 24,
                       height: 100 * heightFactor,
                       decoration: BoxDecoration(
-                        color: rev > 0 ? Colors.teal : Colors.grey.shade300,
+                        gradient: rev > 0
+                            ? LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.teal.shade400,
+                                  Colors.teal.shade700,
+                                ],
+                              )
+                            : null,
+                        color: rev > 0 ? null : const Color(0xFFE2E8F0),
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(6),
+                          top: Radius.circular(8),
                         ),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
-                        color: rev > 0 ? Colors.teal.shade50 : Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(4),
+                        color: rev > 0
+                            ? Colors.teal.shade50
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         dayLabel,
                         style: TextStyle(
-                          fontSize: 11,
-                          color: rev > 0 ? Colors.teal.shade900 : Colors.grey.shade800,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 10.5,
+                          color: rev > 0
+                              ? Colors.teal.shade900
+                              : Colors.grey.shade700,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       "$visits كشف",
                       style: TextStyle(
@@ -694,7 +871,7 @@ class _ClinicFinancialDashboardScreenState
         context.watch<AuthCubit>().currentUser?.consultationPrice ?? 0.0;
 
     final validApts = apts
-        .where((a) => ['completed', 'confirmed', 'in_consultation', 'done', 'pending'].contains(a.status))
+        .where((a) => _completedStatuses.contains(a.status))
         .toList();
 
     return Column(
@@ -704,24 +881,32 @@ class _ClinicFinancialDashboardScreenState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              "سجل التحصيلات الحالية 💳",
+              "سجل التحصيلات الحالية",
               style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                fontSize: 15.5,
+                color: Color(0xFF0F172A),
               ),
             ),
-            Text(
-              "${validApts.length} معاملة",
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 12,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE8EEF5)),
+              ),
+              child: Text(
+                "${validApts.length} معاملة",
+                style: TextStyle(
+                  color: Colors.grey.shade700,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
         ),
-
         AppSpacing.hSM,
-
         if (validApts.isEmpty)
           const EmptyStateWidget(
             icon: Icons.receipt_long_outlined,
@@ -735,23 +920,37 @@ class _ClinicFinancialDashboardScreenState
             itemCount: validApts.length,
             itemBuilder: (context, i) {
               final apt = validApts[i];
-              final fee = (apt.consultationFee > 0)
-                  ? apt.consultationFee
-                  : (doctorPrice > 0 ? doctorPrice : 150.0);
+              final fee = _resolveFee(apt, doctorPrice);
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusMD),
-                  border: Border.all(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE8EEF5)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      backgroundColor: Colors.teal.shade50,
-                      child: const Icon(Icons.person_outline, color: Colors.teal, size: 20),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.teal.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(
+                        Icons.person_outline_rounded,
+                        color: Colors.teal,
+                        size: 21,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -760,16 +959,20 @@ class _ClinicFinancialDashboardScreenState
                         children: [
                           Text(
                             apt.patientName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
+                          const SizedBox(height: 3),
                           Text(
                             "${apt.date} • ${apt.time}",
                             style: TextStyle(
                               color: Colors.grey.shade600,
-                              fontSize: 11,
+                              fontSize: 11.5,
                             ),
                           ),
                         ],
@@ -781,23 +984,25 @@ class _ClinicFinancialDashboardScreenState
                         Text(
                           "${fee.toStringAsFixed(0)} ج.م",
                           style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
                             color: Colors.teal,
                           ),
                         ),
+                        const SizedBox(height: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: apt.statusColor.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(4),
+                            color: apt.statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             apt.statusAr,
                             style: TextStyle(
                               color: apt.statusColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -805,15 +1010,25 @@ class _ClinicFinancialDashboardScreenState
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.red.withValues(alpha: 0.08),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          color: Colors.red, size: 18),
                       onPressed: () {
                         DialogUtils.showDeleteConfirm(
                           context: context,
-                          message: "مسح هذه المعاملة \"${apt.patientName}\" من تقرير العيادة المالي؟",
+                          message:
+                              "مسح هذه المعاملة \"${apt.patientName}\" من تقرير العيادة المالي؟",
                           onConfirm: () {
-                            context.read<AppointmentCubit>().deleteAppointment(apt.id);
+                            context
+                                .read<AppointmentCubit>()
+                                .deleteAppointment(apt.id);
                           },
                         );
                       },
@@ -835,19 +1050,33 @@ class _ClinicFinancialDashboardScreenState
         child: GestureDetector(
           onTap: () => setState(() => _clinicId = id),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: selected ? AppColors.blueColor : Colors.white,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                  color: selected ? AppColors.blueColor : Colors.grey.shade300),
+                color: selected
+                    ? AppColors.blueColor
+                    : const Color(0xFFE2E8F0),
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: AppColors.blueColor.withValues(alpha: 0.2),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : null,
             ),
-            child: Text(label,
-                style: TextStyle(
-                  color: selected ? Colors.white : Colors.grey.shade700,
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                )),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : Colors.grey.shade700,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
           ),
         ),
       );
@@ -867,17 +1096,14 @@ class _ClinicFinancialDashboardScreenState
 
   Widget _buildClinicBreakdown(
       List<AppointmentModel> apts, double doctorPrice) {
-    const valid = ['completed', 'confirmed', 'in_consultation', 'done', 'pending'];
     final rows = <String, List<double>>{}; // [إيراد، عدد]
 
     for (final a in apts) {
-      if (!valid.contains(a.status)) continue;
+      if (!_completedStatuses.contains(a.status)) continue;
       final name = (a.clinicName ?? '').trim().isEmpty
           ? 'بدون عيادة'
           : a.clinicName!.trim();
-      final fee = a.consultationFee > 0
-          ? a.consultationFee
-          : (doctorPrice > 0 ? doctorPrice : 150.0);
+      final fee = _resolveFee(a, doctorPrice);
       final cur = rows.putIfAbsent(name, () => [0, 0]);
       cur[0] += fee;
       cur[1] += 1;
@@ -889,34 +1115,84 @@ class _ClinicFinancialDashboardScreenState
 
     return Container(
       width: double.infinity,
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('الإيرادات حسب العيادة 🏥',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          const Divider(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.teal.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.local_hospital_outlined,
+                    color: Colors.teal, size: 18),
+              ),
+              const SizedBox(width: 10),
+              const Text(
+                'الإيرادات حسب العيادة',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 22, color: Color(0xFFF1F5F9)),
           for (final e in entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE8EEF5)),
+              ),
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(e.key,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                  Text('${e.value[1].toInt()} كشف',
-                      style: TextStyle(
-                          color: Colors.grey.shade600, fontSize: 12)),
-                  const SizedBox(width: 12),
-                  Text('${e.value[0].toStringAsFixed(0)} ج.م',
+                    child: Text(
+                      e.key,
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, color: Colors.teal)),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${e.value[1].toInt()} كشف',
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${e.value[0].toStringAsFixed(0)} ج.م',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: Colors.teal,
+                      fontSize: 13.5,
+                    ),
+                  ),
                 ],
               ),
             ),

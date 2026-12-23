@@ -548,6 +548,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
           organizationId: aptData['organizationId'] as String?,
         );
       }
+      await _updateQueueStatusForAppointment(id, 'waiting');
       // لا نحتاج لعمل refresh لأن الـ Stream سيحدث البيانات تلقائياً
     } catch (e) {
       emit(AppointmentError(e.toString()));
@@ -587,6 +588,7 @@ class AppointmentCubit extends Cubit<AppointmentState> {
       await _cleanupAppointmentEffects(id);
       await _db.collection('appointments')
           .doc(id).update({'status': 'cancelled'});
+      await _updateQueueStatusForAppointment(id, 'absent');
     } catch (e) {
       emit(AppointmentError(e.toString()));
     }
@@ -596,8 +598,40 @@ class AppointmentCubit extends Cubit<AppointmentState> {
     try {
       await _db.collection('appointments')
           .doc(id).update({'status': 'completed'});
+      await _updateQueueStatusForAppointment(id, 'done');
     } catch (e) {
       emit(AppointmentError(e.toString()));
+    }
+  }
+
+  Future<void> _updateQueueStatusForAppointment(
+    String appointmentId,
+    String status,
+  ) async {
+    try {
+      final appointmentDoc =
+          await _db.collection('appointments').doc(appointmentId).get();
+      final doctorId = appointmentDoc.data()?['doctorId'] as String?;
+      if (doctorId == null || doctorId.isEmpty) return;
+
+      // Include doctorId so Firestore rules can prove the caller owns this queue.
+      final queueDocs = await _db
+          .collection('queue')
+          .where('doctorId', isEqualTo: doctorId)
+          .get();
+      final matchingQueueDocs = queueDocs.docs.where(
+        (doc) => doc.data()['appointmentId'] == appointmentId,
+      );
+      final batch = _db.batch();
+      var hasUpdates = false;
+      for (final queueDoc in matchingQueueDocs) {
+        batch.update(queueDoc.reference, {'status': status});
+        hasUpdates = true;
+      }
+      if (hasUpdates) await batch.commit();
+    } catch (_) {
+      // Appointment status is the source of truth; queue sync is best-effort
+      // for callers who may not have queue-management permission.
     }
   }
 

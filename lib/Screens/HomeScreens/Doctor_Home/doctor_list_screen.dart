@@ -7,7 +7,6 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_card.dart';
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/Colors.dart';
-import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/specializations.dart';
 
 enum DoctorSort { topRated, lowestPrice, highestPrice }
@@ -15,6 +14,18 @@ enum DoctorSort { topRated, lowestPrice, highestPrice }
 class DoctorsListScreen extends StatefulWidget {
   static const String route = "DoctorsListScreen";
   const DoctorsListScreen({super.key});
+
+  // كاش على مستوى التطبيق: من غيره كل فتحة للشاشة = لحد 100 قراءة Firestore.
+  // الـ refresh (سحب لتحت / زرار) بيتخطاه.
+  static List<UserModel>? _cache;
+  static DateTime? _cacheAt;
+  static const Duration _cacheTtl = Duration(minutes: 5);
+
+  /// بعد تحديث عيادة الدكتور — نفرّغ الكاش عشان العنوان/السعر يتحدثوا.
+  static void invalidateCache() {
+    _cache = null;
+    _cacheAt = null;
+  }
 
   @override
   State<DoctorsListScreen> createState() => _DoctorsListScreenState();
@@ -24,12 +35,6 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   // بنحمّل دفعة واحدة ونرتّب/نفلتر على الجهاز، عشان الترتيب بالسعر والتقييم
   // يشتغل على كل الدكاترة مش على أول صفحة بس.
   static const int _fetchLimit = 100;
-
-  // كاش على مستوى التطبيق: من غيره كل فتحة للشاشة = لحد 100 قراءة Firestore.
-  // الـ refresh (سحب لتحت / زرار) بيتخطاه.
-  static List<UserModel>? _cache;
-  static DateTime? _cacheAt;
-  static const Duration _cacheTtl = Duration(minutes: 5);
 
   final _searchController = TextEditingController();
 
@@ -105,16 +110,35 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
     return out;
   }
 
-  List<String> get _governorates => _distinct(_all.map((d) => d.governorate));
+  List<String> get _governorates => _distinct([
+        for (final d in _all) ...[
+          d.governorate,
+          ...d.clinicGovernorates,
+        ],
+      ]);
 
   List<String> _areasFor(String? governorate) {
     final key = governorate == null ? null : _normalizeText(governorate);
-    return _distinct(
-      _all
-          .where((d) =>
-      key == null || _normalizeText(d.governorate ?? '') == key)
-          .map((d) => d.area),
-    );
+    return _distinct([
+      for (final d in _all)
+        if (key == null ||
+            _normalizeText(d.governorate ?? '') == key ||
+            d.clinicGovernorates
+                .any((g) => _normalizeText(g) == key)) ...[
+          d.area,
+          ...d.clinicAreas,
+        ],
+    ]);
+  }
+
+  bool _doctorInGovernorate(UserModel d, String govKey) {
+    if (_normalizeText(d.governorate ?? '') == govKey) return true;
+    return d.clinicGovernorates.any((g) => _normalizeText(g) == govKey);
+  }
+
+  bool _doctorInArea(UserModel d, String areaKey) {
+    if (_normalizeText(d.area ?? '') == areaKey) return true;
+    return d.clinicAreas.any((a) => _normalizeText(a) == areaKey);
   }
 
   // ───────────────────────── Data ─────────────────────────
@@ -155,15 +179,17 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   }
 
   Future<void> _loadDoctors({bool force = false}) async {
-    final cached = _cache;
-    final at = _cacheAt;
+    final cached = DoctorsListScreen._cache;
+    final at = DoctorsListScreen._cacheAt;
     if (!force &&
         cached != null &&
         at != null &&
-        DateTime.now().difference(at) < _cacheTtl) {
+        DateTime.now().difference(at) < DoctorsListScreen._cacheTtl) {
       _setDoctors(cached);
       return;
     }
+
+    if (force) DoctorCard.invalidateLocationCache();
 
     setState(() => _loading = true);
     try {
@@ -189,8 +215,8 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
           d.subscriptionActive != false)
           .toList();
 
-      _cache = doctors;
-      _cacheAt = DateTime.now();
+      DoctorsListScreen._cache = doctors;
+      DoctorsListScreen._cacheAt = DateTime.now();
       _setDoctors(doctors);
     } catch (e) {
       if (!mounted) return;
@@ -233,6 +259,10 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
             _normalizeText(d.specialization ?? '').contains(query) ||
             _normalizeText(d.area ?? '').contains(query) ||
             _normalizeText(d.governorate ?? '').contains(query) ||
+            d.clinicLocations.any((l) => _normalizeText(l).contains(query)) ||
+            d.clinicAreas.any((a) => _normalizeText(a).contains(query)) ||
+            d.clinicGovernorates
+                .any((g) => _normalizeText(g).contains(query)) ||
             (d.phone ?? '').contains(query);
         if (!hit) return false;
       }
@@ -240,10 +270,10 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
       if (_minRating > 0 && d.rating < _minRating) return false;
       if (_verifiedOnly && d.isVerified != true) return false;
 
-      if (govKey != null && _normalizeText(d.governorate ?? '') != govKey) {
+      if (govKey != null && !_doctorInGovernorate(d, govKey)) {
         return false;
       }
-      if (areaKey != null && _normalizeText(d.area ?? '') != areaKey) {
+      if (areaKey != null && !_doctorInArea(d, areaKey)) {
         return false;
       }
 
@@ -315,84 +345,197 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
   }
 
   Widget _buildHeader(AppLocalizations l10n) {
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final deepGreen = Color.lerp(AppColors.greenColor, Colors.black, 0.25)!;
+
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          16, MediaQuery.of(context).padding.top + 8, 16, 18),
       decoration: BoxDecoration(
-        color: AppColors.greenColor,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.greenColor,
+            Color.lerp(AppColors.greenColor, deepGreen, 0.5)!,
+            deepGreen,
+          ],
+        ),
         borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
+          bottomLeft: Radius.circular(30),
+          bottomRight: Radius.circular(30),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              InkWell(
-                onTap: () => Navigator.pop(context),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
+      child: ClipRRect(
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(30),
+          bottomRight: Radius.circular(30),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -35,
+              right: -30,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -25,
+              left: -30,
+              child: Container(
+                width: 105,
+                height: 105,
+                decoration: BoxDecoration(
+                  color: AppColors.blueColor.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                MediaQuery.of(context).padding.top + 10,
+                16,
+                18,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: () => Navigator.pop(context),
+                          customBorder: const CircleBorder(),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.28),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.qorbdoctors,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              isAr
+                                  ? 'ابحث عن طبيبك واحجز بسهولة'
+                                  : 'Find your doctor & book easily',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.88),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(11),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Image.asset(
+                          'assets/images/qorb icon.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.health_and_safety_rounded,
+                            size: 18,
+                            color: AppColors.greenColor,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: const Icon(Icons.arrow_back,
-                      color: Colors.white, size: 20),
-                ),
+                  const SizedBox(height: 16),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (_) => _applyFilters(),
+                      decoration: InputDecoration(
+                        hintText: 'ابحث بالاسم أو التخصص أو المنطقة...',
+                        hintStyle: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 13.5,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: AppColors.greenColor,
+                        ),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: Color(0xFF64748B),
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _applyFilters();
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.qorbdoctors, style: AppStyles.semi20white),
-                    Text('ابحث عن طبيبك', style: AppStyles.w800white),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (_) => _applyFilters(),
-              decoration: InputDecoration(
-                hintText: 'ابحث بالاسم أو التخصص أو المنطقة...',
-                hintStyle: TextStyle(color: Colors.grey.shade500),
-                prefixIcon: Icon(Icons.search_rounded,
-                    color: AppColors.greenColor),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                  icon: const Icon(Icons.close_rounded,
-                      color: Colors.grey, size: 20),
-                  onPressed: () {
-                    _searchController.clear();
-                    _applyFilters();
-                  },
-                )
-                    : null,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 15),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

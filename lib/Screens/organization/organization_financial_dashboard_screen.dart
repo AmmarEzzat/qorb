@@ -57,7 +57,13 @@ class _OrganizationFinancialDashboardScreenState
 
   String _arDay(DateTime d) {
     const days = [
-      'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+      'الاثنين',
+      'الثلاثاء',
+      'الأربعاء',
+      'الخميس',
+      'الجمعة',
+      'السبت',
+      'الأحد',
     ];
     return days[d.weekday - 1];
   }
@@ -76,6 +82,33 @@ class _OrganizationFinancialDashboardScreenState
     return 0;
   }
 
+  AppBar _buildAppBar(String title) {
+    final deepBlue = Color.lerp(AppColors.blueColor, Colors.black, 0.24)!;
+    return AppBar(
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      flexibleSpace: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.blueColor, deepBlue],
+          ),
+        ),
+      ),
+      iconTheme: const IconThemeData(color: Colors.white),
+      centerTitle: true,
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: 18.5,
+        ),
+      ),
+    );
+  }
+
   // ───────────────────────── Build ─────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -84,31 +117,20 @@ class _OrganizationFinancialDashboardScreenState
 
     if (orgId == null || orgId.isEmpty) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text("لوحة أرباح المؤسسة 📊"),
-          backgroundColor: AppColors.blueColor,
-        ),
+        backgroundColor: const Color(0xFFF4F7FB),
+        appBar: _buildAppBar("لوحة أرباح المؤسسة"),
         body: const EmptyStateWidget(
           icon: Icons.domain_disabled_outlined,
           title: "غير مرتبط بمؤسسة طبية",
-          message: "حسابك غير مرتبط بمؤسسة طبية حالياً لمتابعة تقاريرها المالية.",
+          message:
+          "حسابك غير مرتبط بمؤسسة طبية حالياً لمتابعة تقاريرها المالية.",
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
-      appBar: AppBar(
-        backgroundColor: AppColors.blueColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        centerTitle: true,
-        title: const Text(
-          "لوحة أرباح وتقارير المؤسسة 📊",
-          style: TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-      ),
+      backgroundColor: const Color(0xFFF4F7FB),
+      appBar: _buildAppBar("لوحة أرباح وتقارير المؤسسة"),
       body: StreamBuilder<QuerySnapshot>(
         // أسعار الدكاترة/العيادات الحالية (احتياطي للحجوزات القديمة من غير سعر)
         stream: FirebaseFirestore.instance
@@ -174,7 +196,7 @@ class _OrganizationFinancialDashboardScreenState
               }
 
               return SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -201,7 +223,7 @@ class _OrganizationFinancialDashboardScreenState
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     _note(
                       "الدخل بيتحسب للكشوفات اللي خلصت بنجاح بس. الحجوزات "
                           "الملغية أو اللي المريض ماجاش فيها مش داخلة.",
@@ -235,13 +257,13 @@ class _OrganizationFinancialDashboardScreenState
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? AppColors.blueColor : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               label,
               style: TextStyle(
                 color: selected ? Colors.white : Colors.grey.shade700,
-                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 fontSize: 13,
               ),
             ),
@@ -251,11 +273,18 @@ class _OrganizationFinancialDashboardScreenState
     }
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -277,13 +306,13 @@ class _OrganizationFinancialDashboardScreenState
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
         boxShadow: [
           BoxShadow(
-            color: color.withValues(alpha: 0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -296,25 +325,33 @@ class _OrganizationFinancialDashboardScreenState
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(icon, color: color, size: 20),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.bold, color: color)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -325,17 +362,24 @@ class _OrganizationFinancialDashboardScreenState
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.blueGrey.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.blueColor.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.blueColor.withValues(alpha: 0.16)),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, size: 18, color: Colors.blueGrey.shade600),
+          Icon(Icons.info_outline_rounded, size: 18, color: AppColors.blueColor),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text,
-                style: TextStyle(
-                    color: Colors.blueGrey.shade700, fontSize: 12.5, height: 1.4)),
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF1E3A8A),
+                fontSize: 12,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -372,7 +416,7 @@ class _OrganizationFinancialDashboardScreenState
       if (r > maxRevenue) maxRevenue = r;
     }
 
-    final color = isMonth ? Colors.indigo.shade600 : Colors.teal;
+    final color = isMonth ? const Color(0xFF4F46E5) : Colors.teal;
 
     final bars = List.generate(days, (i) {
       final rev = revenue[i];
@@ -386,69 +430,103 @@ class _OrganizationFinancialDashboardScreenState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text(rev > 0 ? rev.toStringAsFixed(0) : '',
-                style: TextStyle(
-                    fontSize: 9, fontWeight: FontWeight.bold, color: color)),
+            Text(
+              rev > 0 ? rev.toStringAsFixed(0) : '',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
             const SizedBox(height: 4),
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              width: isMonth ? 26 : 22,
+              width: isMonth ? 26 : 24,
               height: 100 * factor,
               decoration: BoxDecoration(
-                color: rev > 0 ? color : Colors.grey.shade300,
+                color: rev > 0 ? color : const Color(0xFFE2E8F0),
                 borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(6)),
+                const BorderRadius.vertical(top: Radius.circular(8)),
               ),
             ),
             const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 color: rev > 0
                     ? color.withValues(alpha: 0.1)
-                    : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(4),
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(6),
               ),
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: isMonth ? 10 : 11,
-                      color: rev > 0 ? color : Colors.grey.shade700,
-                      fontWeight: FontWeight.bold)),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: isMonth ? 10 : 10.5,
+                  color: rev > 0 ? color : Colors.grey.shade700,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-            Text('${visits[i]} كشف',
-                style: TextStyle(fontSize: 9, color: Colors.grey.shade600)),
+            const SizedBox(height: 2),
+            Text(
+              '${visits[i]} كشف',
+              style: TextStyle(fontSize: 9, color: Colors.grey.shade600),
+            ),
           ],
         ),
       );
     });
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(isMonth ? Icons.calendar_month_outlined : Icons.bar_chart,
-                  color: AppColors.blueColor, size: 20),
-              const SizedBox(width: 6),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.blueColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isMonth
+                      ? Icons.calendar_month_outlined
+                      : Icons.bar_chart_rounded,
+                  color: AppColors.blueColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   isMonth
-                      ? "دخل المؤسسة آخر 30 يوم 📅"
-                      : "دخل المؤسسة آخر 7 أيام 📈",
+                      ? "دخل المؤسسة آخر 30 يوم"
+                      : "دخل المؤسسة آخر 7 أيام",
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 14),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: Color(0xFF0F172A),
+                  ),
                 ),
               ),
             ],
           ),
-          const Divider(height: 24),
+          const Divider(height: 24, color: Color(0xFFF1F5F9)),
           SizedBox(
             height: 175,
             child: isMonth
@@ -456,8 +534,9 @@ class _OrganizationFinancialDashboardScreenState
               scrollDirection: Axis.horizontal,
               reverse: true,
               child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: bars),
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: bars,
+              ),
             )
                 : Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -477,41 +556,66 @@ class _OrganizationFinancialDashboardScreenState
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.store_outlined, color: AppColors.blueColor, size: 20),
-              const SizedBox(width: 8),
-              const Text("أداء العيادات والفروع 🏥",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.blueColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.store_outlined,
+                    color: AppColors.blueColor, size: 19),
+              ),
+              const SizedBox(width: 10),
+              const Text(
+                "أداء العيادات والفروع",
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
             ],
           ),
-          const Divider(height: 20),
+          const Divider(height: 22, color: Color(0xFFF1F5F9)),
           if (entries.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Center(
-                child: Text("لا توجد كشوفات منتهية في الفترة دي",
-                    style: TextStyle(color: Colors.grey, fontSize: 13)),
+                child: Text(
+                  "لا توجد كشوفات منتهية في الفترة دي",
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                ),
               ),
             )
           else
             for (final e in entries)
               Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
+                padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade200),
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE8EEF5)),
                 ),
                 child: Row(
                   children: [
@@ -519,19 +623,29 @@ class _OrganizationFinancialDashboardScreenState
                         size: 18, color: Colors.teal),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(e.key,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 13)),
-                    ),
-                    Text("${visits[e.key] ?? 0} كشف",
-                        style: TextStyle(
-                            color: Colors.grey.shade600, fontSize: 12)),
-                    const SizedBox(width: 12),
-                    Text("${e.value.toStringAsFixed(0)} ج.م",
+                      child: Text(
+                        e.key,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.teal,
-                            fontSize: 13)),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      "${visits[e.key] ?? 0} كشف",
+                      style:
+                      TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      "${e.value.toStringAsFixed(0)} ج.م",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.teal,
+                        fontSize: 13.5,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -557,10 +671,30 @@ class _OrganizationFinancialDashboardScreenState
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text("تحصيلات فروع المؤسسة 💳",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-            Text("${sorted.length} كشف",
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+            const Text(
+              "تحصيلات فروع المؤسسة",
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15.5,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE8EEF5)),
+              ),
+              child: Text(
+                "${sorted.length} كشف",
+                style: TextStyle(
+                  color: Colors.grey.shade700,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -571,12 +705,15 @@ class _OrganizationFinancialDashboardScreenState
             message: "الدخل بيتسجل أول ما الدكتور ينهي الكشف.",
           )
         else
-          for (final apt in sorted.take(maxShown)) _tile(apt, clinicFee, doctorFee),
+          for (final apt in sorted.take(maxShown))
+            _tile(apt, clinicFee, doctorFee),
         if (sorted.length > maxShown)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('عرض أحدث $maxShown من ${sorted.length}',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+            child: Text(
+              'عرض أحدث $maxShown من ${sorted.length}',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+            ),
           ),
       ],
     );
@@ -590,35 +727,56 @@ class _OrganizationFinancialDashboardScreenState
     final fee = _feeOf(apt, clinicFee, doctorFee);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            backgroundColor: Colors.teal.shade50,
-            child:
-            const Icon(Icons.person_outline, color: Colors.teal, size: 20),
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.teal.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(Icons.person_outline_rounded,
+                color: Colors.teal, size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(apt.patientName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  apt.patientName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 2),
                 Text(
                   "د. ${apt.doctorName} • ${apt.clinicName ?? apt.branchName ?? 'الفرع الرئيسي'}\n"
                       "${formatDateAr(apt.date)} • ${formatTimeAr(apt.time)}",
                   style: TextStyle(
-                      color: Colors.grey.shade600, fontSize: 11, height: 1.4),
+                    color: Colors.grey.shade600,
+                    fontSize: 11.5,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -626,24 +784,29 @@ class _OrganizationFinancialDashboardScreenState
           Text(
             fee > 0 ? "${fee.toStringAsFixed(0)} ج.م" : "السعر غير محدد",
             style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: fee > 0 ? 14 : 11.5,
+              fontWeight: FontWeight.w800,
+              fontSize: fee > 0 ? 14.5 : 11.5,
               color: fee > 0 ? Colors.teal : Colors.grey,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           // إخفاء من التقرير فقط (مش حذف الحجز)
           IconButton(
             tooltip: 'إخفاء من التقرير',
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.all(6),
             constraints: const BoxConstraints(),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.grey.withValues(alpha: 0.1),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             icon: const Icon(Icons.visibility_off_outlined,
                 color: Colors.grey, size: 18),
             onPressed: () {
               DialogUtils.showDeleteConfirm(
                 context: context,
-                message:
-                "إخفاء كشف \"${apt.patientName}\" من تقرير المؤسسة؟ "
+                message: "إخفاء كشف \"${apt.patientName}\" من تقرير المؤسسة؟ "
                     "الحجز نفسه هيفضل موجود عند الدكتور والمريض.",
                 onConfirm: () => context
                     .read<AppointmentCubit>()

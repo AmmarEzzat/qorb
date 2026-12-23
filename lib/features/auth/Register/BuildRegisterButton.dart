@@ -4,10 +4,10 @@ import 'package:shafy/Screens/Selected_Role/selected_role_screen.dart';
 import 'package:shafy/Screens/legal_screen.dart';
 import 'package:shafy/l10n/app_localizations.dart';
 import 'package:shafy/utils/dialog_utils.dart';
-import '../../../utils/Colors.dart';
-import '../../../widget/custom_elevated_button.dart';
+
 import '../../view_model/auth_cubit.dart';
 import '../../view_model/auth_state.dart';
+import '../widgets/auth_ui.dart';
 
 class BuildRegisterButton extends StatelessWidget {
   final TextEditingController nameController;
@@ -45,14 +45,10 @@ class BuildRegisterButton extends StatelessWidget {
           );
         }
       },
-      child: CustomElevatedButton(
+      child: AuthPrimaryButton(
         text: l10n.register,
-        backgroundColor: AppColors.blueColor,
-        stylebutton: const TextStyle(
-          fontSize: 20,
-          color: AppColors.whiteColor,
-        ),
-        onbuttonClicked: () async {
+        icon: Icons.arrow_forward_rounded,
+        onPressed: () async {
           if (nameController.text.trim().isEmpty ||
               emailController.text.trim().isEmpty ||
               passwordController.text.trim().isEmpty) {
@@ -63,8 +59,7 @@ class BuildRegisterButton extends StatelessWidget {
             );
             return;
           }
-          if (passwordController.text !=
-              confirmPasswordController.text) {
+          if (passwordController.text != confirmPasswordController.text) {
             DialogUtils.showErrorDialog(
               context: context,
               error: "كلمتا المرور غير متطابقتين، يرجى التأكد منهما. 🔒",

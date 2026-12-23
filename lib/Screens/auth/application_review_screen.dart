@@ -22,7 +22,8 @@ class _Plan {
   final String name;
   final double price;
   final String tag;
-  const _Plan(this.name, this.price, this.tag);
+  final String periodLabel;
+  const _Plan(this.name, this.price, this.tag, [this.periodLabel = '']);
 }
 
 class ApplicationReviewScreen extends StatefulWidget {
@@ -402,6 +403,42 @@ class _ApplicationReviewScreenState extends State<ApplicationReviewScreen> {
     final audienceKey = _isOrgAdmin ? 'organization' : 'doctor';
     final plans = <_Plan>[];
 
+    double? readPrice(Map values, List<String> keys) {
+      for (final key in keys) {
+        final value = values[key];
+        if (value is num) return value.toDouble();
+        final parsed = num.tryParse('${value ?? ''}')?.toDouble();
+        if (parsed != null) return parsed;
+      }
+      return null;
+    }
+
+    String periodLabel(Object? raw, String name) {
+      final value = _str(raw).toLowerCase();
+      final rawNumber = num.tryParse(value);
+      final normalized = '$value $name'.toLowerCase();
+      if ((rawNumber != null && rawNumber >= 12) ||
+          RegExp(r'year|annual|yearly|سنوي|سنوية|سنه|سنة|12\s*(month|شهر)')
+              .hasMatch(normalized)) {
+        return 'سنوي';
+      }
+      if (RegExp(r'month|monthly|شهري|شهرية|شهر').hasMatch(normalized)) {
+        return 'شهري';
+      }
+      return '';
+    }
+
+    String withPeriod(String name, String period) {
+      if (period.isEmpty || name.contains(period)) return name;
+      return '$name - $period';
+    }
+
+    void addPlan(String name, double? price, String tag, String period) {
+      if (price == null) return;
+      final displayName = period == 'سنوي' ? withPeriod(name, period) : name;
+      plans.add(_Plan(displayName, price, tag, period));
+    }
+
     final raw = data['plans'];
     if (raw is List) {
       for (final item in raw) {
@@ -409,50 +446,102 @@ class _ApplicationReviewScreenState extends State<ApplicationReviewScreen> {
         final audience = _str(item['audience'] ?? 'all');
         if (audience != 'all' && audience != audienceKey) continue;
 
-        final price =
-        num.tryParse('${item['price'] ?? item['monthlyPrice'] ?? ''}')
-            ?.toDouble();
-        if (price == null) continue;
+        final name = _str(item['name'] ?? item['title'] ?? 'باقة جديدة');
+        final tag = _str(item['tag'] ?? item['description']);
+        final nestedPrices = item['prices'] is Map
+            ? item['prices'] as Map
+            : (item['pricing'] is Map ? item['pricing'] as Map : const {});
 
-        plans.add(_Plan(
-          _str(item['name'] ?? item['title'] ?? 'باقة جديدة'),
-          price,
-          _str(item['tag'] ?? item['description']),
-        ));
+        final monthlyPrice = readPrice(item, [
+              'monthlyPrice', 'monthPrice', 'monthly_price', 'priceMonthly',
+              'monthly', 'month',
+            ]) ??
+            readPrice(nestedPrices, ['monthly', 'month']);
+        final yearlyPrice = readPrice(item, [
+              'yearlyPrice', 'annualPrice', 'yearPrice', 'yearly_price',
+              'annual_price', 'priceYearly', 'yearly', 'annual', 'year',
+            ]) ??
+            readPrice(nestedPrices, ['yearly', 'annual', 'year']);
+        final genericPrice = readPrice(item, ['price', 'amount', 'value']);
+        final genericPeriod = periodLabel(
+          item['billingPeriod'] ??
+              item['billingCycle'] ??
+              item['period'] ??
+              item['duration'] ??
+              item['durationMonths'] ??
+              item['durationType'] ??
+              item['interval'] ??
+              item['type'],
+          name,
+        );
+
+        if (monthlyPrice != null || yearlyPrice != null) {
+          var effectiveMonthlyPrice = monthlyPrice;
+          var effectiveYearlyPrice = yearlyPrice;
+          if (genericPrice != null && genericPeriod == 'شهري') {
+            effectiveMonthlyPrice ??= genericPrice;
+          } else if (genericPrice != null && genericPeriod == 'سنوي') {
+            effectiveYearlyPrice ??= genericPrice;
+          } else if (genericPrice != null && genericPeriod.isEmpty &&
+              yearlyPrice != null && monthlyPrice == null) {
+            // Older dashboard documents may keep the monthly amount in `price`
+            // and add the annual amount beside it.
+            effectiveMonthlyPrice = genericPrice;
+          }
+          addPlan(name, effectiveMonthlyPrice, tag, 'شهري');
+          addPlan(name, effectiveYearlyPrice, tag, 'سنوي');
+          continue;
+        }
+
+        addPlan(name, genericPrice, tag, genericPeriod);
       }
     }
 
     if (plans.isEmpty) {
-      // صيغة قديمة للوثيقة (لو لسه مستخدمة عندك)، من غير أي أسعار افتراضية
+      // صيغة قديمة للوثيقة، مع دعم أسعارها الشهرية والسنوية.
       Object? firstOf(List<String> keys) {
-        for (final k in keys) {
-          if (data[k] != null) return data[k];
+        for (final key in keys) {
+          if (data[key] != null) return data[key];
         }
         return null;
       }
 
-      void legacy(List<String> nameKeys, List<String> priceKeys,
-          String fallbackName, String audience) {
+      void legacy(
+        List<String> nameKeys,
+        List<String> monthlyPriceKeys,
+        List<String> yearlyPriceKeys,
+        String fallbackName,
+        String audience,
+      ) {
         if (audience != audienceKey) return;
-        final price = num.tryParse('${firstOf(priceKeys) ?? ''}')?.toDouble();
-        if (price == null) return;
-        plans.add(_Plan(
-          _str(firstOf(nameKeys) ?? fallbackName),
-          price,
-          '',
-        ));
+        final name = _str(firstOf(nameKeys) ?? fallbackName);
+        final monthlyPrice = readPrice(data, monthlyPriceKeys);
+        final yearlyPrice = readPrice(data, yearlyPriceKeys);
+        addPlan(name, monthlyPrice, '', 'شهري');
+        addPlan(name, yearlyPrice, '', 'سنوي');
       }
 
-      legacy(['basicName', 'basic_name'],
-          ['basicPrice', 'basicMonthlyPrice', 'basic'], 'الباقة الأساسية',
-          'doctor');
-      legacy(['proName', 'pro_name'], ['proPrice', 'proMonthlyPrice', 'pro'],
-          'الباقة الاحترافية', 'doctor');
       legacy(
-          ['enterpriseName', 'enterprise_name'],
-          ['enterprisePrice', 'enterpriseMonthlyPrice', 'enterprise'],
-          'باقة المجمعات والمؤسسات',
-          'organization');
+        ['basicName', 'basic_name'],
+        ['basicMonthlyPrice', 'basicPrice', 'basic'],
+        ['basicYearlyPrice', 'basicAnnualPrice', 'basicYearPrice'],
+        'الباقة الأساسية',
+        'doctor',
+      );
+      legacy(
+        ['proName', 'pro_name'],
+        ['proMonthlyPrice', 'proPrice', 'pro'],
+        ['proYearlyPrice', 'proAnnualPrice', 'proYearPrice'],
+        'الباقة الاحترافية',
+        'doctor',
+      );
+      legacy(
+        ['enterpriseName', 'enterprise_name'],
+        ['enterpriseMonthlyPrice', 'enterprisePrice', 'enterprise'],
+        ['enterpriseYearlyPrice', 'enterpriseAnnualPrice'],
+        'باقة المجمعات والمؤسسات',
+        'organization',
+      );
     }
 
     return plans;
@@ -780,7 +869,7 @@ class _ApplicationReviewScreenState extends State<ApplicationReviewScreen> {
                           ),
                         ),
                         Text(
-                          "${_fmtPrice(p.price)} ج.م",
+                          "${_fmtPrice(p.price)} ج.م${p.periodLabel.isEmpty ? '' : ' / ${p.periodLabel}'}",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,

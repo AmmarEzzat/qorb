@@ -11,7 +11,6 @@ import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_home_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_list_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_profile/doctor_profile_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/patient_record_list_screen.dart';
-import 'package:shafy/Screens/HomeScreens/Doctor_Home/search_patient_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/visit_notes_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_home_screen.dart';
 import 'package:shafy/Screens/HomeScreens/Patient_Home/patient_profile/patient_appointment_screen.dart';
@@ -77,7 +76,6 @@ abstract final class AppRoutes {
     AssistantHomeScreen.route: (_) => AssistantHomeScreen(),
     TerminatedScreen.route: (_) => TerminatedScreen(),
     CompleteProfileScreen.route: (_) => CompleteProfileScreen(),
-    SearchPatientScreen.route: (_) => SearchPatientScreen(),
     ForgetPasswordScreen.route: (_) => ForgetPasswordScreen(),
     SplashScreen.route: (_) => const SplashScreen(navigateAfter: true),
     NotificationsScreen.route: (_) => NotificationsScreen(),

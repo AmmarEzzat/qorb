@@ -10,7 +10,6 @@ import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/app_spacing.dart';
 import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/utils/Colors.dart';
-import 'package:shafy/utils/app_Styles.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SearchPatientScreen extends StatefulWidget {
@@ -91,160 +90,302 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var height = MediaQuery.of(context).size.height;
-    var width = MediaQuery.of(context).size.width;
+    final deepBlue = Color.lerp(AppColors.blueColor, Colors.black, 0.25)!;
 
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.grey.shade100,
-        body: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.only(
-                top: AppSizes.h(2),
-                bottom: AppSizes.h(2.5),
-                left: AppSizes.w(4),
-                right: AppSizes.w(4),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F7FB),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.blueColor, deepBlue],
               ),
-              decoration: BoxDecoration(
-                color: AppColors.blueColor,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(AppSizes.radiusXXL),
-                  bottomRight: Radius.circular(AppSizes.radiusXXL),
-                ),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
+              ),
+              child: Stack(
                 children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    child: Icon(Icons.arrow_back, color: Colors.white, size: AppSizes.iconMD),
-                  ),
-                  SizedBox(height: AppSizes.h(1.5)),
-                  Text("Search Patient", style: AppStyles.semi20white),
-                  Text("ابحث عن مريض", style: AppStyles.w800white),
-                  SizedBox(height: AppSizes.h(1.5)),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppSizes.radiusXL),
-                    ),
-                    child: TextField(
-                      controller: searchController,
-                      keyboardType: TextInputType.text,
-                      onChanged: (value) {
-                        setState(() {});
-                        context.read<SearchCubit>().searchPatient(value);
-                      },
-                      decoration: InputDecoration(
-                        hintText: "ابحث بالاسم أو الـ username...",
-                        prefixIcon: Icon(Icons.search, color: Colors.grey, size: AppSizes.iconMD),
-                        suffixIcon: searchController.text.isNotEmpty
-                            ? IconButton(
-                          icon: Icon(Icons.clear, color: Colors.grey, size: AppSizes.iconMD),
-                          onPressed: () {
-                            searchController.clear();
-                            setState(() {});
-                            context.read<SearchCubit>().searchPatient('');
-                          },
-                        )
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: AppSizes.spaceLG),
+                  Positioned(
+                    top: -35,
+                    right: -30,
+                    child: Container(
+                      width: 130,
+                      height: 130,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
                       ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      MediaQuery.of(context).padding.top + 10,
+                      16,
+                      20,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Material(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                onTap: () => Navigator.pop(context),
+                                customBorder: const CircleBorder(),
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.28),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "ابحث عن مريض",
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  Text(
+                                    "بالاسم أو اسم المستخدم لإصدار روشتة",
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.10),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: TextField(
+                            controller: searchController,
+                            keyboardType: TextInputType.text,
+                            onChanged: (value) {
+                              setState(() {});
+                              context.read<SearchCubit>().searchPatient(value);
+                            },
+                            decoration: InputDecoration(
+                              hintText: "ابحث بالاسم أو الـ username...",
+                              hintStyle: const TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 13.5,
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                color: AppColors.blueColor,
+                              ),
+                              suffixIcon: searchController.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        color: Color(0xFF64748B),
+                                        size: 20,
+                                      ),
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setState(() {});
+                                        context
+                                            .read<SearchCubit>()
+                                            .searchPatient('');
+                                      },
+                                    )
+                                  : null,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 15),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
+          ),
 
-            AppSpacing.hMD,
+          const SizedBox(height: 12),
 
-            Expanded(
-              child: BlocBuilder<SearchCubit, SearchState>(
-                builder: (context, state) {
-                  if (state is SearchInitial) {
-                    if (recentSearches.isEmpty) {
-                      return Center(
+          Expanded(
+            child: BlocBuilder<SearchCubit, SearchState>(
+              builder: (context, state) {
+                if (state is SearchInitial) {
+                  if (recentSearches.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.search,
-                                size: 60, color: Colors.grey.shade300),
-                            AppSpacing.hLG,
-                            Text("ابحث عن مريض بالاسم أو الـ username",
-                                style: AppStyles.w800grey,
-                                textAlign: TextAlign.center),
+                            Container(
+                              width: 76,
+                              height: 76,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFE2E8F0),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.person_search_rounded,
+                                size: 38,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text(
+                              "ابحث عن مريض بالاسم أو الـ username",
+                              style: TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
                           ],
                         ),
-                      );
-                    }
-                    return _buildRecentSearches();
-                  }
-
-                  if (state is SearchLoading) {
-                    return Center(child: CircularProgressIndicator());
-                  }
-
-                  if (state is SearchEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.search_off,
-                              size: 60, color: Colors.grey),
-                          AppSpacing.hLG,
-                          Text("لا يوجد مريض بهذا الاسم",
-                              style: AppStyles.w800grey),
-                        ],
                       ),
                     );
                   }
+                  return _buildRecentSearches();
+                }
 
-                  if (state is SearchSuccess) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(
-                              "وجدنا ${state.patients.length} مريض",
-                              style: AppStyles.w800grey),
-                        ),
-                        AppSpacing.hSM,
-                        Expanded(
-                          child: ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            itemCount: state.patients.length,
-                            itemBuilder: (context, index) {
-                              final patient = state.patients[index];
-                              return SearchPatientCard(
-                                name: patient.name ?? '',
-                                username: patient.username ?? '',
-                                age: patient.age.toString(),
-                                photoUrl: patient.photoUrl,
-                                onSelect: () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    WritePrescriptionScreen.route,
-                                    arguments: patient, // ← UserModel كامل
-                                  );
-                                },
-                              );
-                            },
+                if (state is SearchLoading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (state is SearchEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 76,
+                            height: 76,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFE2E8F0),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.search_off_rounded,
+                              size: 38,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            "لا يوجد مريض بهذا الاسم",
+                            style: TextStyle(
+                              color: Color(0xFF0F172A),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                if (state is SearchSuccess) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          "وجدنا ${state.patients.length} مريض",
+                          style: const TextStyle(
+                            color: Color(0xFF475569),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
                           ),
                         ),
-                      ],
-                    );
-                  }
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          itemCount: state.patients.length,
+                          itemBuilder: (context, index) {
+                            final patient = state.patients[index];
+                            return SearchPatientCard(
+                              name: patient.name ?? '',
+                              username: patient.username ?? '',
+                              age: patient.age.toString(),
+                              photoUrl: patient.photoUrl,
+                              onSelect: () {
+                                _saveRecentSearch(patient);
+                                Navigator.pushNamed(
+                                  context,
+                                  WritePrescriptionScreen.route,
+                                  arguments: patient,
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+                }
 
-                  return SizedBox();
-                },
-              ),
+                return const SizedBox.shrink();
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -294,7 +435,7 @@ class _SearchPatientScreenState extends State<SearchPatientScreen> {
                         CircleAvatar(
                           radius: AppSizes.avatarSM / 2,
                           backgroundColor:
-                          AppColors.blueColor.withOpacity(0.1),
+                              AppColors.blueColor.withValues(alpha: 0.1),
                           child: Icon(Icons.person,
                               color: AppColors.blueColor, size: AppSizes.sm),
                         ),

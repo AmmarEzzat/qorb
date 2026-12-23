@@ -39,7 +39,6 @@ import 'core/notifications/notification_service.dart';
 import 'features/auth/login/login_screen.dart';
 import 'features/view_model/auth_cubit.dart';
 import 'features/view_model/record_state.dart';
-import 'features/view_model/search_cupit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shafy/core/services/deep_link_service.dart';
@@ -82,11 +81,12 @@ Future<void> main() async {
   runApp(
     ChangeNotifierProvider(
       create: (_) => LocaleProvider(),
+
       child: const MyApp(),
     ),
   );
 
-  _setupBackgroundTasks();
+  FirebaseStartup.setupBackgroundTasks();
 }
 
 void _setupBackgroundTasks() async {
@@ -100,7 +100,7 @@ void _setupBackgroundTasks() async {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       if (message.notification != null) {
         NotificationService.showInstantNotification(
-          title: message.notification!.title ?? 'Shafy',
+          title: message.notification!.title ?? 'qorb',
           body: message.notification!.body ?? '',
         );
       }
@@ -160,7 +160,7 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _waitForSplash() async {
     await Future.wait([
-      Future.delayed(const Duration(seconds: 6)),
+      Future.delayed(const Duration(seconds: 5)),
       _firebaseReady.future.catchError((_) {}),
     ]);
     if (mounted) setState(() => _splashDone = true);
@@ -227,7 +227,6 @@ class _MyAppState extends State<MyApp> {
           child: MultiBlocProvider(
             providers: [
               BlocProvider(create: (_) => AuthCubit()),
-              BlocProvider(create: (_) => SearchCubit()),
               BlocProvider(create: (_) => RecordsCubit()),
               BlocProvider(create: (_) => PrescriptionCubit()),
               BlocProvider(create: (_) => MedicalProfileCubit()),
@@ -320,9 +319,10 @@ class _MyAppState extends State<MyApp> {
   Widget _buildResponsiveWrapper(BuildContext context, Widget child) {
     AppSizes.init(context);
 
+    final mediaQuery = MediaQuery.of(context);
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaleFactor: MediaQuery.of(context).textScaleFactor.clamp(0.8, 1.2),
+      data: mediaQuery.copyWith(
+        textScaleFactor: mediaQuery.textScaleFactor.clamp(0.8, 1.2),
       ),
       child: child,
     );

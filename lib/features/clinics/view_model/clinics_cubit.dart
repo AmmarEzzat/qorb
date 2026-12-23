@@ -41,6 +41,8 @@ const Map<String, String> kDayNamesAr = {
 };
 
 class ClinicsCubit extends Cubit<ClinicsState> {
+  static const int maxClinics = 2;
+
   ClinicsCubit() : super(ClinicsInitial());
 
   final _db = FirebaseFirestore.instance;
@@ -93,6 +95,13 @@ class ClinicsCubit extends Cubit<ClinicsState> {
 
     try {
       final current = await _fetch(uid);
+      final loadedCount =
+          state is ClinicsLoaded ? (state as ClinicsLoaded).clinics.length : 0;
+
+      if (clinic.id.isEmpty &&
+          (current.length >= maxClinics || loadedCount >= maxClinics)) {
+        return 'الحد الأقصى المسموح به هو عيادتين فقط لكل دكتور';
+      }
 
       if (clinic.isActive) {
         final clash = _findOverlap(
@@ -111,7 +120,7 @@ class ClinicsCubit extends Cubit<ClinicsState> {
         await _col.doc(clinic.id).update(data);
       }
 
-      await _syncMinFee(uid);
+      await _syncUserFromClinics(uid);
       await load();
       return null;
     } catch (e) {
@@ -201,15 +210,44 @@ class ClinicsCubit extends Cubit<ClinicsState> {
     return null;
   }
 
-  /// بنخزن أقل سعر على users/{uid} عشان البحث والفلترة بالسعر.
-  /// بنحدّث consultationPrice كمان عشان أي شاشة لسه بتقراه تفضل شغالة.
-  Future<void> _syncMinFee(String uid) async {
+  /// بنزامن بيانات العيادات النشطة على users/{uid}:
+  /// - أقل سعر (minFee + consultationPrice) للبحث والكارت
+  /// - العنوان (area/governorate/clinicAddress) من أول عيادة نشطة
+  /// - كل المواقع (clinicLocations) لو عنده أكتر من عيادة
+  Future<void> _syncUserFromClinics(String uid) async {
     final all = await _fetch(uid);
+    final active = all.where((c) => c.isActive).toList();
     final fee = DoctorClinicModel.minFeeOf(all);
-    await _db.collection('users').doc(uid).update({
+
+    final locations = <String>[];
+    final areas = <String>{};
+    final govs = <String>{};
+    for (final c in active) {
+      final short = c.shortLocation;
+      if (short.isNotEmpty) {
+        locations.add(short);
+      } else if (c.address.trim().isNotEmpty) {
+        locations.add(c.address.trim());
+      }
+      if (c.area.trim().isNotEmpty) areas.add(c.area.trim());
+      if (c.governorate.trim().isNotEmpty) govs.add(c.governorate.trim());
+    }
+
+    final primary = active.isNotEmpty ? active.first : null;
+    final data = <String, dynamic>{
       'minFee': fee ?? FieldValue.delete(),
       'consultationPrice': fee ?? 0,
-    });
+      'clinicLocations': locations,
+      'clinicAreas': areas.toList(),
+      'clinicGovernorates': govs.toList(),
+    };
+    if (primary != null) {
+      data['governorate'] = primary.governorate;
+      data['area'] = primary.area;
+      data['clinicAddress'] = primary.address;
+    }
+
+    await _db.collection('users').doc(uid).update(data);
   }
 }
 

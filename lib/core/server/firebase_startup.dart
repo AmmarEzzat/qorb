@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shafy/core/notifications/notification_service.dart';
 import 'package:shafy/core/server/server_configuration.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Owns the Firebase and notification setup used during application startup.
 ///
@@ -38,6 +39,7 @@ abstract final class FirebaseStartup {
     await NotificationService.initBasicOnly();
   }
 
+
   static void setupBackgroundTasks() async {
     try {
       await NotificationService.requestPermissions();
@@ -46,7 +48,7 @@ abstract final class FirebaseStartup {
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         if (message.notification != null) {
           NotificationService.showInstantNotification(
-            title: message.notification!.title ?? 'Shafy',
+            title: message.notification!.title ?? 'qorb',
             body: message.notification!.body ?? '',
           );
         }
@@ -54,6 +56,7 @@ abstract final class FirebaseStartup {
 
       FirebaseAuth.instance.authStateChanges().listen((user) async {
         if (user != null) {
+          await migrateNotificationsV2(user.uid);
           final token = await FirebaseMessaging.instance.getToken();
 
           if (token != null) {
@@ -78,4 +81,65 @@ abstract final class FirebaseStartup {
       debugPrint('Notification setup error: $e');
     }
   }
+
+  // ⬇️ هنا على مستوى الكلاس، بعد قفلة setupBackgroundTasks
+  static bool _migrating = false;
+
+  static Future<void> migrateNotificationsV2(String uid) async {
+    if (_migrating) return;
+    _migrating = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'notif_migrated_v2_$uid';
+      if (prefs.getBool(key) == true) return;
+
+      final snap = await FirebaseFirestore.instance
+          .collection('reminders')
+          .where('patientId', isEqualTo: uid)
+          .get();
+
+      await NotificationService.cancelAllNotifications();
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      int block = (now.millisecondsSinceEpoch ~/ 1000) % 10000000;
+
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final end = data['endDate'];
+        if (end is! Timestamp) continue;
+
+        final e = end.toDate();
+        final remaining =
+            DateTime(e.year, e.month, e.day).difference(today).inDays;
+        if (remaining <= 0) continue;
+
+        final times = List<String>.from(data['times'] ?? const []);
+        final newIds = <int>[];
+        block++;
+
+        for (int i = 0; i < times.length; i++) {
+          final parts = times[i].split(':');
+          final ids = await NotificationService.scheduleMedicineForDuration(
+            baseId: block * 200 + (i * remaining),
+            medicineName: data['medicineName'] ?? '',
+            dose: data['dose'] ?? '',
+            hour: int.tryParse(parts[0]) ?? 8,
+            minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
+            durationDays: remaining,
+            startDate: now,
+          );
+          newIds.addAll(ids);
+        }
+        await doc.reference.update({'notificationIds': newIds});
+      }
+
+      await prefs.setBool(key, true);
+    } catch (e) {
+      debugPrint('Migration error: $e');
+    } finally {
+      _migrating = false;
+    }
+  }
 }
+

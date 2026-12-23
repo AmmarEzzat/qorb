@@ -16,15 +16,13 @@ import 'package:shafy/widget/custom_elevated_button.dart';
 import 'package:shafy/widget/custom_text_field.dart';
 import 'package:shafy/widget/generic_search_field.dart';
 import '../../utils/Colors.dart';
-import '../../utils/app_Styles.dart';
 
 class TodayQueueScreen extends StatefulWidget {
   static const String route = "TodayQueueScreen";
   const TodayQueueScreen({super.key});
 
   @override
-  State<TodayQueueScreen> createState() =>
-      _TodayQueueScreenState();
+  State<TodayQueueScreen> createState() => _TodayQueueScreenState();
 }
 
 class _TodayQueueScreenState extends State<TodayQueueScreen> {
@@ -39,22 +37,84 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
 
   late String doctorId;
   bool _initialized = false;
+  List<DoctorClinicModel> _clinics = [];
+  String? _selectedClinicId;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      doctorId =
-      ModalRoute.of(context)!.settings.arguments as String;
+      final args = ModalRoute.of(context)!.settings.arguments;
+      if (args is Map) {
+        doctorId = args['doctorId'].toString();
+        final cId = args['clinicId']?.toString();
+        if (cId != null && cId.isNotEmpty) {
+          _selectedClinicId = cId;
+        }
+      } else {
+        doctorId = args as String;
+      }
       context.read<AssistantCubit>().getTodayQueue(doctorId);
+      _loadClinics();
     }
   }
 
-  String get _today {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString()
-        .padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  Future<void> _loadClinics() async {
+    try {
+      final scope = await fetchMyClinicScope();
+      var clinics = await fetchDoctorClinics(doctorId);
+      if (scope.isNotEmpty) {
+        clinics = clinics.where((c) => scope.contains(c.id)).toList();
+      }
+      if (!mounted) return;
+      setState(() => _clinics = clinics);
+    } catch (_) {}
+  }
+
+  Widget _buildClinicChips() {
+    Widget chip(String label, String? id) {
+      final selected = _selectedClinicId == id;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: GestureDetector(
+          onTap: () => setState(() => _selectedClinicId = id),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.blueColor : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: selected ? AppColors.blueColor : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : const Color(0xFF475569),
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        children: [
+          chip('كل العيادات', null),
+          for (final c in _clinics) chip(c.name, c.id),
+        ],
+      ),
+    );
   }
 
   Future<void> _showAddPatientDialog() async {
@@ -73,17 +133,59 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: Text("إضافة مريض يدوياً", textAlign: TextAlign.right),
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+          contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          title: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.blueColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.person_add_alt_1_rounded,
+                  color: AppColors.blueColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  "إضافة مريض يدوياً",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            ],
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (clinics.length > 1) ...[
                 DropdownButtonFormField<DoctorClinicModel>(
-                  value: selected,
+                  initialValue: selected,
                   decoration: InputDecoration(
                     labelText: "العيادة",
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
                   ),
                   items: clinics
                       .map((c) => DropdownMenuItem(value: c, child: Text(c.name)))
@@ -98,9 +200,17 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                 textAlign: TextAlign.right,
                 decoration: InputDecoration(
                   labelText: "اسم المريض",
-                  prefixIcon: Icon(Icons.person_outline),
+                  prefixIcon: Icon(Icons.person_outline, color: AppColors.blueColor),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
                 ),
               ),
               AppSpacing.hMD,
@@ -110,19 +220,41 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                 textAlign: TextAlign.right,
                 decoration: InputDecoration(
                   labelText: "رقم المحمول",
-                  prefixIcon: Icon(Icons.phone_outlined),
+                  prefixIcon: Icon(Icons.phone_outlined, color: AppColors.blueColor),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
                 ),
               ),
             ],
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx), child: Text("إلغاء")),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                "إلغاء",
+                style: TextStyle(
+                  color: Colors.grey.shade600,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.blueColor),
+                backgroundColor: AppColors.blueColor,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               onPressed: () {
                 if (nameController.text.isEmpty) return;
                 context.read<AssistantCubit>().addToQueue(
@@ -133,7 +265,13 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
                     );
                 Navigator.pop(ctx);
               },
-              child: Text("إضافة", style: TextStyle(color: Colors.white)),
+              child: const Text(
+                "إضافة",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -143,198 +281,332 @@ class _TodayQueueScreenState extends State<TodayQueueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.grey.shade100,
-        appBar: AppBar(
-          backgroundColor: AppColors.blueColor,
-          iconTheme: IconThemeData(color: Colors.white),
-          centerTitle: true,
-          title: Column(
-            children: [
-              Text("Today's Queue",
-                  style: AppStyles.semi20white),
-              Text("قائمة الانتظار اليوم",
-                  style: AppStyles.w800white),
-            ],
-          ),
-          actions: [
-            IconButton(
-              onPressed: () => context
-                  .read<AssistantCubit>()
-                  .getTodayQueue(doctorId),
-              icon: Icon(Icons.refresh, color: Colors.white),
-            ),
-          ],
-        ),
-        body: BlocBuilder<AssistantCubit, AssistantState>(
-          builder: (context, state) {
-            if (state is AssistantLoading) {
-              return Center(child: CircularProgressIndicator());
-            }
+    final deepBlue = Color.lerp(AppColors.blueColor, Colors.black, 0.24)!;
 
-            if (state is AssistantError) {
-              return Center(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F7FB),
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.blueColor, deepBlue],
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
+        centerTitle: true,
+        title: const Text(
+          "قائمة الانتظار اليوم",
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: 19,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: IconButton(
+              onPressed: () =>
+                  context.read<AssistantCubit>().getTodayQueue(doctorId),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              tooltip: 'تحديث القائمة',
+            ),
+          ),
+        ],
+      ),
+      body: BlocBuilder<AssistantCubit, AssistantState>(
+        builder: (context, state) {
+          if (state is AssistantLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (state is AssistantError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.error_outline,
-                        size: 48, color: Colors.red.shade300),
-                    SizedBox(height: 16),
-                    Text(state.message,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey)),
-                    SizedBox(height: 16),
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.error_outline_rounded,
+                        size: 36,
+                        color: Colors.red.shade400,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      state.message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.blueColor),
-                      onPressed: () => context
-                          .read<AssistantCubit>()
-                          .getTodayQueue(doctorId),
-                      icon: Icon(Icons.refresh,
-                          color: Colors.white),
-                      label: Text("إعادة المحاولة",
-                          style: TextStyle(color: Colors.white)),
+                        backgroundColor: AppColors.blueColor,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () =>
+                          context.read<AssistantCubit>().getTodayQueue(doctorId),
+                      icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                      label: const Text(
+                        "إعادة المحاولة",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-              );
-            }
+              ),
+            );
+          }
 
-            if (state is QueueLoaded) {
-              final waiting = state.queue
-                  .where((q) => q.status == 'waiting').length;
-              final inConsult = state.queue
-                  .where((q) =>
-              q.status == 'in_consultation').length;
-              final done = state.queue
-                  .where((q) => q.status == 'done').length;
+          if (state is QueueLoaded) {
+            final filteredQueue = _selectedClinicId == null
+                ? state.queue
+                : state.queue
+                    .where((q) => q.clinicId == _selectedClinicId)
+                    .toList();
+            final waiting =
+                filteredQueue.where((q) => q.status == 'waiting').length;
+            final inConsult = filteredQueue
+                .where((q) => q.status == 'in_consultation')
+                .length;
+            final done = filteredQueue.where((q) => q.status == 'done').length;
 
-              return Column(
-                children: [
-                  // Stats Bar
-                  Container(
+            return Column(
+              children: [
+                if (_clinics.length > 1) _buildClinicChips(),
+                // Stats Summary Card
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
                     color: Colors.white,
-                    padding: EdgeInsets.symmetric(
-                        horizontal: AppSizes.spaceLG, vertical: AppSizes.spaceMD),
-                    child: Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.spaceAround,
-                      children: [
-                        _statChip("في الانتظار",
-                            waiting, Colors.orange),
-                        _statChip("يُكشف عليه",
-                            inConsult, AppColors.blueColor),
-                        _statChip("انتهى",
-                            done, Colors.green),
-                        _statChip("الإجمالي",
-                            state.queue.length, Colors.grey),
-                      ],
-                    ),
-                  ),
-
-                  Expanded(
-                    child: state.queue.isEmpty
-                        ? Center(
-                      child: Column(
-                        mainAxisAlignment:
-                        MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.queue_outlined,
-                              size: 60,
-                              color: Colors.grey.shade300),
-                          AppSpacing.hLG,
-                          Text("لا يوجد مرضى اليوم",
-                              style: TextStyle(
-                                  color: Colors.grey)),
-                          AppSpacing.hSM,
-                          Text("اضغط + لإضافة مريض",
-                              style: TextStyle(
-                                  color: Colors.grey)),
-                        ],
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE8EEF5)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
                       ),
-                    )
-                        : ListView.builder(
-                      padding: AppSpacing.cardPadding,
-                      itemCount: state.queue.length,
-                      itemBuilder: (_, i) {
-                        final patient = state.queue[i];
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _statChip(
+                          "في الانتظار",
+                          waiting,
+                          const Color(0xFFF59E0B),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _statChip(
+                          "يُكشف عليه",
+                          inConsult,
+                          AppColors.blueColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _statChip(
+                          "انتهى",
+                          done,
+                          AppColors.greenColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _statChip(
+                          "الإجمالي",
+                          filteredQueue.length,
+                          const Color(0xFF475569),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
 
-                        final card = _QueueCard(
-                          patient: patient,
-                          doctorId: doctorId,
-                        );
-
-                        // ← Dismissible للمحذوفين
-                        return Dismissible(
-                          key: Key(patient.id),
-                          direction:
-                          DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: EdgeInsets.only(
-                                right: AppSizes.spaceLG),
-                            margin: EdgeInsets.only(
-                                bottom: AppSizes.spaceMD),
-                            decoration: BoxDecoration(
-                                color: Colors.red,
-                                borderRadius:
-                                BorderRadius.circular(AppSizes.radiusLG)),
+                Expanded(
+                  child: filteredQueue.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
                             child: Column(
-                              mainAxisAlignment:
-                              MainAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.delete,
-                                    color: Colors.white),
-                                Text("حذف",
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: AppSizes.xs)),
+                                Container(
+                                  width: 74,
+                                  height: 74,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.blueColor.withValues(alpha: 0.08),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.groups_outlined,
+                                    size: 38,
+                                    color: AppColors.blueColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                const Text(
+                                  "لا يوجد مرضى في قائمة اليوم",
+                                  style: TextStyle(
+                                    color: Color(0xFF0F172A),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  "اضغط على \"إضافة مريض\" لتسجيل مريض جديد",
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          onDismissed: (_) {
-                            context.read<AssistantCubit>()
-                                .removeFromQueue(
-                                patient.id, doctorId);
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+                          itemCount: filteredQueue.length,
+                          itemBuilder: (_, i) {
+                            final patient = filteredQueue[i];
+
+                            final card = _QueueCard(
+                              patient: patient,
+                              doctorId: doctorId,
+                            );
+
+                            // ← Dismissible للمحذوفين
+                            return Dismissible(
+                              key: Key(patient.id),
+                              direction: DismissDirection.endToStart,
+                              background: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 22),
+                                margin: const EdgeInsets.only(bottom: 12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEF4444),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.delete_outline_rounded,
+                                        color: Colors.white),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      "حذف",
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              onDismissed: (_) {
+                                context
+                                    .read<AssistantCubit>()
+                                    .removeFromQueue(patient.id, doctorId);
+                              },
+                              child: card,
+                            );
                           },
-                          child: card,
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              );
-            }
-            return SizedBox();
-          },
+                        ),
+                ),
+              ],
+            );
+          }
+          return const SizedBox();
+        },
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: "queue_fab",
+        backgroundColor: AppColors.blueColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: "queue_fab",
-          backgroundColor: AppColors.blueColor,
-          onPressed: _showAddPatientDialog,
-          icon: Icon(Icons.person_add_outlined,
-              color: Colors.white),
-          label: Text("إضافة مريض",
-              style: TextStyle(color: Colors.white)),
+        onPressed: _showAddPatientDialog,
+        icon: const Icon(Icons.person_add_outlined, color: Colors.white),
+        label: const Text(
+          "إضافة مريض",
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
   }
 
   Widget _statChip(String label, int count, Color color) {
-    return Column(
-      children: [
-        Text('$count',
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '$count',
             style: TextStyle(
-              fontSize: AppSizes.xl2,
-              fontWeight: FontWeight.bold,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
               color: color,
-            )),
-        Text(label,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                color: Colors.grey, fontSize: AppSizes.xs)),
-      ],
+              color: Colors.grey.shade700,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -350,95 +622,173 @@ class _QueueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.only(bottom: AppSizes.spaceMD),
-      padding: AppSpacing.cardPaddingSM,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-            color: patient.statusColor.withOpacity(0.4),
-            width: 1.5),
+          color: patient.statusColor.withValues(alpha: 0.25),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            width: AppSizes.avatarMD, height: AppSizes.avatarMD,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              color: patient.statusColor.withOpacity(0.1),
-              shape: BoxShape.circle,
+              color: patient.statusColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Center(
-              child: Text('${patient.orderNumber}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: AppSizes.lg,
-                    color: patient.statusColor,
-                  )),
+              child: Text(
+                '${patient.orderNumber}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                  color: patient.statusColor,
+                ),
+              ),
             ),
           ),
-          AppSpacing.wMD,
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                    patient.patientName,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: AppSizes.md,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                ),
-                if (patient.patientPhone.isNotEmpty)
-                  Text(
-                      patient.patientPhone,
-                      style: TextStyle(
-                          color: Colors.grey, fontSize: AppSizes.sm),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  patient.patientName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    color: Color(0xFF0F172A),
                   ),
-                if (patient.clinicName != null && patient.clinicName!.isNotEmpty)
-                  Text(patient.clinicName!,
-                      style: TextStyle(
-                          color: Colors.grey.shade600, fontSize: AppSizes.xs)),
-                Row(
-                  children: [
-                    Icon(patient.statusIcon,
-                        size: AppSizes.sm,
-                        color: patient.statusColor),
-                    AppSpacing.wXS,
-                    Text(patient.statusAr,
-                        style: TextStyle(
-                          color: patient.statusColor,
-                          fontSize: AppSizes.xs,
-                          fontWeight: FontWeight.bold,
-                        )),
-                    if (patient.isManual) ...[
-                      AppSpacing.wSM,
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppSizes.spaceXS, vertical: 1),
-                        decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
-                            borderRadius:
-                            BorderRadius.circular(AppSizes.radiusSM)),
-                        child: Text("يدوي",
-                            style: TextStyle(
-                              color: Colors.orange,
-                              fontSize: AppSizes.xs,
-                            )),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (patient.patientPhone.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.phone_outlined,
+                        size: 13,
+                        color: Colors.grey.shade500,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          patient.patientPhone,
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 12.5,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
+                  ),
+                ],
+                if (patient.clinicName != null &&
+                    patient.clinicName!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.local_hospital_outlined,
+                        size: 13,
+                        color: Colors.grey.shade500,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          patient.clinicName!,
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: patient.statusColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            patient.statusIcon,
+                            size: 13,
+                            color: patient.statusColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            patient.statusAr,
+                            style: TextStyle(
+                              color: patient.statusColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (patient.isManual)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFFFED7AA),
+                          ),
+                        ),
+                        child: const Text(
+                          "يدوي",
+                          style: TextStyle(
+                            color: Color(0xFFEA580C),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ],
             ),
           ),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 90),
+            constraints: const BoxConstraints(maxWidth: 96),
             child: Wrap(
-              spacing: 0,
+              spacing: 4,
               runSpacing: 0,
               alignment: WrapAlignment.end,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -452,25 +802,39 @@ class _QueueCard extends StatelessWidget {
                       if (user?.role == 'doctor') {
                         return IconButton(
                           visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(6),
                           constraints: const BoxConstraints(),
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                AppColors.greenColor.withValues(alpha: 0.1),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                           tooltip: 'كتابة وطباعة روشتة',
-                          icon: const Icon(Icons.medical_services_outlined, color: AppColors.greenColor, size: 20),
+                          icon: Icon(
+                            Icons.medical_services_outlined,
+                            color: AppColors.greenColor,
+                            size: 19,
+                          ),
                           onPressed: () {
                             Future.delayed(const Duration(milliseconds: 150), () {
                               if (context.mounted) {
                                 showModalBottomSheet(
                                   context: context,
                                   isScrollControlled: true,
-                                  backgroundColor: Colors.grey.shade100,
+                                  backgroundColor: const Color(0xFFF4F7FB),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.radiusXL)),
+                                    borderRadius: BorderRadius.vertical(
+                                      top: Radius.circular(AppSizes.radiusXL),
+                                    ),
                                   ),
                                   builder: (_) => _QueuePrescriptionBottomSheet(
                                     patientName: patient.patientName,
                                     doctorId: doctorId,
                                     doctorName: user?.name ?? '',
-                                    doctorSpecialization: user?.specialization ?? '',
+                                    doctorSpecialization:
+                                        user?.specialization ?? '',
                                   ),
                                 );
                               }
@@ -490,31 +854,34 @@ class _QueueCard extends StatelessWidget {
     );
   }
 
-
-
   Widget _buildActionButton(BuildContext context) {
-    if (patient.status == 'done' ||
-        patient.status == 'absent') {
-      return Row(
-        children: [
-          Icon(Icons.swipe_left,
-              color: Colors.grey.shade300, size: 16),
-          SizedBox(width: 2),
-          Text("سحب للحذف",
-              style: TextStyle(
-                  color: Colors.grey.shade300, fontSize: 9)),
-        ],
+    if (patient.status == 'done' || patient.status == 'absent') {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.swipe_left_rounded,
+                color: Colors.grey.shade400, size: 15),
+            const SizedBox(width: 2),
+            Text(
+              "سحب للحذف",
+              style: TextStyle(color: Colors.grey.shade400, fontSize: 9.5),
+            ),
+          ],
+        ),
       );
     }
 
     return PopupMenuButton<String>(
-      icon: Icon(Icons.more_vert, color: Colors.grey),
+      icon: Icon(Icons.more_vert_rounded, color: Colors.grey.shade600),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (value) {
         context.read<AssistantCubit>().updateQueueStatus(
-          queueId: patient.id,
-          status: value,
-          doctorId: doctorId,
-        );
+              queueId: patient.id,
+              status: value,
+              doctorId: doctorId,
+            );
       },
       itemBuilder: (_) {
         final items = <PopupMenuItem<String>>[];
@@ -524,26 +891,24 @@ class _QueueCard extends StatelessWidget {
             child: Row(children: [
               Icon(Icons.medical_services_outlined,
                   color: AppColors.blueColor, size: 18),
-              SizedBox(width: 8),
-              Text("بدأ الكشف"),
+              const SizedBox(width: 8),
+              const Text("بدأ الكشف"),
             ]),
           ));
-          items.add(PopupMenuItem(
+          items.add(const PopupMenuItem(
             value: 'absent',
             child: Row(children: [
-              Icon(Icons.cancel_outlined,
-                  color: Colors.red, size: 18),
+              Icon(Icons.cancel_outlined, color: Colors.red, size: 18),
               SizedBox(width: 8),
               Text("لم يحضر"),
             ]),
           ));
         }
         if (patient.status == 'in_consultation') {
-          items.add(PopupMenuItem(
+          items.add(const PopupMenuItem(
             value: 'done',
             child: Row(children: [
-              Icon(Icons.check_circle_outline,
-                  color: Colors.green, size: 18),
+              Icon(Icons.check_circle_outline, color: Colors.green, size: 18),
               SizedBox(width: 8),
               Text("انتهى الكشف"),
             ]),
@@ -569,10 +934,12 @@ class _QueuePrescriptionBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<_QueuePrescriptionBottomSheet> createState() => _QueuePrescriptionBottomSheetState();
+  State<_QueuePrescriptionBottomSheet> createState() =>
+      _QueuePrescriptionBottomSheetState();
 }
 
-class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomSheet> {
+class _QueuePrescriptionBottomSheetState
+    extends State<_QueuePrescriptionBottomSheet> {
   late final TextEditingController patientNameController;
   final diagnosisController = TextEditingController();
   final notesController = TextEditingController();
@@ -611,7 +978,9 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
     _followUpController.dispose();
     _woundCareInstructionsController.dispose();
     for (var m in medicines) {
-      m.values.forEach((c) => c.dispose());
+      for (final c in m.values) {
+        c.dispose();
+      }
     }
     for (var c in _testControllers) {
       c.dispose();
@@ -638,7 +1007,8 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
     setState(() => medicines.removeAt(index));
   }
 
-  Widget _sectionTitle(String title, IconData icon, Color color, VoidCallback onAdd) {
+  Widget _sectionTitle(
+      String title, IconData icon, Color color, VoidCallback onAdd) {
     return Row(
       children: [
         Expanded(
@@ -646,7 +1016,9 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
             children: [
               Icon(icon, color: color, size: AppSizes.iconSM),
               AppSpacing.wSM,
-              Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+              Text(title,
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
             ],
           ),
         ),
@@ -659,11 +1031,11 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
   }
 
   Widget _dynamicSearchField(
-    TextEditingController controller, 
-    String hint, 
+    TextEditingController controller,
+    String hint,
     IconData icon,
     Future<List<Map<String, dynamic>>> Function(String) searchFn,
-    VoidCallback onRemove
+    VoidCallback onRemove,
   ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -681,8 +1053,11 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
               },
               itemBuilder: (item) => ListTile(
                 dense: true,
-                title: Text(item['name'] ?? item['name_en'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: item['category'] != null ? Text(item['category'], style: const TextStyle(fontSize: 11)) : null,
+                title: Text(item['name'] ?? item['name_en'] ?? '',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: item['category'] != null
+                    ? Text(item['category'], style: const TextStyle(fontSize: 11))
+                    : null,
               ),
             ),
           ),
@@ -698,14 +1073,15 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
   Widget _emptyPlaceholder(String text) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
       ),
       child: Center(
-        child: Text(text, style: TextStyle(color: Colors.grey, fontSize: AppSizes.sm)),
+        child: Text(text,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: AppSizes.sm)),
       ),
     );
   }
@@ -717,22 +1093,18 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
       child: Container(
         margin: EdgeInsets.only(right: AppSizes.spaceXS),
         padding: EdgeInsets.symmetric(
-            horizontal: AppSizes.spaceMD,
-            vertical: AppSizes.spaceXS),
+            horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.blueColor : Colors.grey.shade100,
+          color: selected ? AppColors.blueColor : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(AppSizes.radiusXXL),
           border: Border.all(
-              color: selected
-                  ? AppColors.blueColor : Colors.grey.shade300),
+              color: selected ? AppColors.blueColor : Colors.grey.shade300),
         ),
         child: Text(label,
             style: TextStyle(
               color: selected ? Colors.white : Colors.grey,
               fontSize: AppSizes.sm,
-              fontWeight: selected
-                  ? FontWeight.bold : FontWeight.normal,
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             )),
       ),
     );
@@ -745,22 +1117,18 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
       child: Container(
         margin: EdgeInsets.only(right: AppSizes.spaceXS),
         padding: EdgeInsets.symmetric(
-            horizontal: AppSizes.spaceMD,
-            vertical: AppSizes.spaceXS),
+            horizontal: AppSizes.spaceMD, vertical: AppSizes.spaceXS),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.greenColor : Colors.grey.shade100,
+          color: selected ? AppColors.greenColor : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(AppSizes.radiusXXL),
           border: Border.all(
-              color: selected
-                  ? AppColors.greenColor : Colors.grey.shade300),
+              color: selected ? AppColors.greenColor : Colors.grey.shade300),
         ),
         child: Text(label,
             style: TextStyle(
               color: selected ? Colors.white : Colors.grey,
               fontSize: AppSizes.sm,
-              fontWeight: selected
-                  ? FontWeight.bold : FontWeight.normal,
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             )),
       ),
     );
@@ -777,8 +1145,10 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
         children: [
           Center(
             child: Container(
-              margin: EdgeInsets.only(top: AppSizes.spaceMD, bottom: AppSizes.spaceSM),
-              width: 40, height: 4,
+              margin: EdgeInsets.only(
+                  top: AppSizes.spaceMD, bottom: AppSizes.spaceSM),
+              width: 40,
+              height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.shade300,
                 borderRadius: BorderRadius.circular(2),
@@ -790,15 +1160,22 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text("كتابة وطباعة روشتة", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const Text(
+                  "كتابة وطباعة روشتة",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: Icon(Icons.close),
+                  icon: const Icon(Icons.close),
                 ),
               ],
             ),
           ),
-          Divider(),
+          const Divider(height: 1),
           Expanded(
             child: ListView(
               controller: controller,
@@ -813,7 +1190,8 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                   controller: patientNameController,
                   labelText: "اسم المريض",
                   hintText: "اسم المريض...",
-                  prefixIcon: Icon(Icons.person_outline, color: AppColors.greyColor),
+                  prefixIcon:
+                      Icon(Icons.person_outline, color: AppColors.greyColor),
                   labelStyle: TextStyle(color: AppColors.greyColor),
                 ),
                 AppSpacing.hMD,
@@ -822,7 +1200,8 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                   labelText: "التشخيص (Diagnosis)",
                   hintText: "أدخل التشخيص...",
                   maxLines: 3,
-                  prefixIcon: Icon(Icons.description_outlined, color: AppColors.greyColor),
+                  prefixIcon: Icon(Icons.description_outlined,
+                      color: AppColors.greyColor),
                   labelStyle: TextStyle(color: AppColors.greyColor),
                 ),
                 AppSpacing.hMD,
@@ -830,14 +1209,25 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      child: Text("الأدوية (Medications)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
+                      child: Text("الأدوية (Medications)",
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: AppSizes.md)),
                     ),
                     Flexible(
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenColor),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.greenColor,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                         onPressed: addMedicine,
-                        icon: Icon(Icons.add, color: Colors.white, size: AppSizes.iconSM),
-                        label: Text("إضافة دواء", style: TextStyle(color: Colors.white, fontSize: 12)),
+                        icon: Icon(Icons.add,
+                            color: Colors.white, size: AppSizes.iconSM),
+                        label: const Text("إضافة دواء",
+                            style: TextStyle(color: Colors.white, fontSize: 12)),
                       ),
                     ),
                   ],
@@ -847,12 +1237,12 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                   final index = entry.key;
                   final med = entry.value;
                   return Container(
-                    margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE8EEF5)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -860,11 +1250,15 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text("دواء ${index + 1}", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                            Text("دواء ${index + 1}",
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.grey)),
                             if (medicines.length > 1)
                               InkWell(
                                 onTap: () => removeMedicine(index),
-                                child: Icon(Icons.delete_outline, color: Colors.red, size: AppSizes.iconMD),
+                                child: Icon(Icons.delete_outline,
+                                    color: Colors.red, size: AppSizes.iconMD),
                               ),
                           ],
                         ),
@@ -882,9 +1276,15 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                           },
                           itemBuilder: (drug) => ListTile(
                             dense: true,
-                            title: Text(drug['name_en'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text("${drug['scientific_name']} | ${drug['manufacturer']}", 
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                            title: Text(drug['name_en'],
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            subtitle: Text(
+                              "${drug['scientific_name']} | ${drug['manufacturer']}",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12),
+                            ),
                           ),
                         ),
                         AppSpacing.hSM,
@@ -895,7 +1295,8 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                                 controller: med['dose'],
                                 hintText: "500mg",
                                 labelText: "الجرعة",
-                                labelStyle: TextStyle(color: AppColors.greyColor),
+                                labelStyle:
+                                    TextStyle(color: AppColors.greyColor),
                               ),
                             ),
                             AppSpacing.wSM,
@@ -904,7 +1305,8 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                                 controller: med['timing'],
                                 hintText: "3 مرات",
                                 labelText: "عدد المرات",
-                                labelStyle: TextStyle(color: AppColors.greyColor),
+                                labelStyle:
+                                    TextStyle(color: AppColors.greyColor),
                               ),
                             ),
                           ],
@@ -930,43 +1332,60 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                 AppSpacing.hMD,
 
                 // Required Tests
-                _sectionTitle("Required Tests / تحاليل مطلوبة", Icons.biotech_outlined, AppColors.blueColor, () {
+                _sectionTitle(
+                    "Required Tests / تحاليل مطلوبة",
+                    Icons.biotech_outlined,
+                    AppColors.blueColor, () {
                   setState(() => _testControllers.add(TextEditingController()));
                 }),
                 AppSpacing.hSM,
-                ...List.generate(_testControllers.length, (index) => _dynamicSearchField(
-                    _testControllers[index], 
-                    "اسم التحليل (مثال: CBC)", 
+                ...List.generate(
+                  _testControllers.length,
+                  (index) => _dynamicSearchField(
+                    _testControllers[index],
+                    "اسم التحليل (مثال: CBC)",
                     Icons.biotech_outlined,
                     DrugDatabaseHelper.searchLabs,
                     () {
                       setState(() => _testControllers.removeAt(index));
-                    })),
-                if (_testControllers.isEmpty) _emptyPlaceholder("لا يوجد تحاليل مطلوبة"),
+                    },
+                  ),
+                ),
+                if (_testControllers.isEmpty)
+                  _emptyPlaceholder("لا يوجد تحاليل مطلوبة"),
                 AppSpacing.hLG,
 
                 // Required Scans
-                _sectionTitle("Required Scans / أشعة مطلوبة", Icons.image_search_outlined, AppColors.blueColor, () {
+                _sectionTitle(
+                    "Required Scans / أشعة مطلوبة",
+                    Icons.image_search_outlined,
+                    AppColors.blueColor, () {
                   setState(() => _scanControllers.add(TextEditingController()));
                 }),
                 AppSpacing.hSM,
-                ...List.generate(_scanControllers.length, (index) => _dynamicSearchField(
-                    _scanControllers[index], 
+                ...List.generate(
+                  _scanControllers.length,
+                  (index) => _dynamicSearchField(
+                    _scanControllers[index],
                     "اسم الأشعة (مثال: أشعة مقطعية على العظام)",
                     Icons.image_search_outlined,
                     DrugDatabaseHelper.searchRadiology,
                     () {
                       setState(() => _scanControllers.removeAt(index));
-                    })),
-                if (_scanControllers.isEmpty) _emptyPlaceholder("لا يوجد أشعة مطلوبة"),
+                    },
+                  ),
+                ),
+                if (_scanControllers.isEmpty)
+                  _emptyPlaceholder("لا يوجد أشعة مطلوبة"),
                 AppSpacing.hLG,
 
                 // Wound Care
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE8EEF5)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -976,21 +1395,25 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.healing_outlined, color: AppColors.greenColor, size: AppSizes.iconSM),
+                              Icon(Icons.healing_outlined,
+                                  color: AppColors.greenColor,
+                                  size: AppSizes.iconSM),
                               AppSpacing.wSM,
-                              Text("Wound Care / العناية بالجرح", style: TextStyle(fontWeight: FontWeight.bold)),
+                              const Text("Wound Care / العناية بالجرح",
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
                             ],
                           ),
                           Switch(
                             value: _hasWoundCare,
-                            activeColor: AppColors.greenColor,
+                            activeThumbColor: AppColors.greenColor,
                             onChanged: (v) => setState(() => _hasWoundCare = v),
                           ),
                         ],
                       ),
                       if (_hasWoundCare) ...[
                         AppSpacing.hMD,
-                        Text("تغيير الضمادة كل:", style: TextStyle(fontSize: 13, color: Colors.grey)),
+                        const Text("تغيير الضمادة كل:",
+                            style: TextStyle(fontSize: 13, color: Colors.grey)),
                         AppSpacing.hSM,
                         Row(
                           children: [
@@ -1019,7 +1442,8 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                   padding: EdgeInsets.all(AppSizes.spaceLG),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE8EEF5)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1027,17 +1451,20 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text("موعد المراجعة", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          const Text("موعد المراجعة",
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16)),
                           Switch(
                             value: _hasFollowUp,
-                            activeColor: AppColors.blueColor,
+                            activeThumbColor: AppColors.blueColor,
                             onChanged: (v) => setState(() => _hasFollowUp = v),
                           ),
                         ],
                       ),
                       if (_hasFollowUp) ...[
                         AppSpacing.hMD,
-                        Text("راجعني بعد:", style: TextStyle(fontSize: 13, color: Colors.grey)),
+                        const Text("راجعني بعد:",
+                            style: TextStyle(fontSize: 13, color: Colors.grey)),
                         AppSpacing.hSM,
                         Row(
                           children: [
@@ -1053,7 +1480,9 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                           keyboardType: TextInputType.text,
                           decoration: InputDecoration(
                             hintText: "ملاحظات للمراجعة...",
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
+                            border: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppSizes.radiusMD)),
                           ),
                         ),
                       ],
@@ -1077,27 +1506,39 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                   onbuttonClicked: () {
                     if (patientNameController.text.trim().isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("من فضلك ادخل اسم المريض"), backgroundColor: Colors.red),
+                        const SnackBar(
+                            content: Text("من فضلك ادخل اسم المريض"),
+                            backgroundColor: Colors.red),
                       );
                       return;
                     }
                     if (diagnosisController.text.trim().isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("من فضلك ادخل التشخيص"), backgroundColor: Colors.red),
+                        const SnackBar(
+                            content: Text("من فضلك ادخل التشخيص"),
+                            backgroundColor: Colors.red),
                       );
                       return;
                     }
 
-                    final medicinesList = medicines.map((m) => {
-                      'name': m['name']!.text,
-                      'dose': m['dose']!.text,
-                      'timing': m['timing']!.text,
-                      'duration': m['duration']!.text,
-                      'instructions': m['instructions']!.text,
-                    }).toList();
+                    final medicinesList = medicines
+                        .map((m) => {
+                              'name': m['name']!.text,
+                              'dose': m['dose']!.text,
+                              'timing': m['timing']!.text,
+                              'duration': m['duration']!.text,
+                              'instructions': m['instructions']!.text,
+                            })
+                        .toList();
 
-                    final tests = _testControllers.map((c) => c.text).where((t) => t.isNotEmpty).toList();
-                    final scans = _scanControllers.map((c) => c.text).where((s) => s.isNotEmpty).toList();
+                    final tests = _testControllers
+                        .map((c) => c.text)
+                        .where((t) => t.isNotEmpty)
+                        .toList();
+                    final scans = _scanControllers
+                        .map((c) => c.text)
+                        .where((s) => s.isNotEmpty)
+                        .toList();
 
                     final tempRecord = RecordModel(
                       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -1115,14 +1556,16 @@ class _QueuePrescriptionBottomSheetState extends State<_QueuePrescriptionBottomS
                       requiredScans: scans,
                       hasWoundCare: _hasWoundCare,
                       woundChangeDays: _woundChangeDays,
-                      woundCareInstructions: _woundCareInstructionsController.text,
+                      woundCareInstructions:
+                          _woundCareInstructionsController.text,
                       hasFollowUp: _hasFollowUp,
                       followUpDays: _followUpDays,
                       followUpNotes: _followUpController.text,
                     );
 
                     Navigator.pop(context);
-                    PrescriptionPrintHelper.printPrescription(context, tempRecord);
+                    PrescriptionPrintHelper.printPrescription(
+                        context, tempRecord);
                   },
                 ),
               ],

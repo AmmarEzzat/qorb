@@ -146,7 +146,7 @@ class DoctorClinicsSection extends StatelessWidget {
             ),
           ],
         ),
-        for (final c in clinics.take(3)) ...[
+        for (final c in clinics.take(2)) ...[
           const SizedBox(height: 6),
           Row(
             children: [
@@ -178,12 +178,6 @@ class DoctorClinicsSection extends StatelessWidget {
             ],
           ),
         ],
-        if (clinics.length > 3)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('+ ${clinics.length - 3} عيادات أخرى',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-          ),
       ],
     );
   }

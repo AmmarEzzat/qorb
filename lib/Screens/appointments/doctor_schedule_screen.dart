@@ -29,6 +29,7 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
   final durations = [15, 20, 30, 45, 60];
 
   Map<String, Map<String, dynamic>> schedule = {};
+  final Map<String, TextEditingController> durationControllers = {};
   bool isLoading = true;
 
   @override
@@ -50,7 +51,16 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
         'endTime': '17:00',
         'duration': 30,
       };
+      durationControllers[day] = TextEditingController(text: '30');
     }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in durationControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _loadExistingSchedule() async {
@@ -69,6 +79,8 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                 'endTime': entry.value['endTime'] ?? '17:00',
                 'duration': entry.value['appointmentDuration'] ?? 30,
               };
+              durationControllers[entry.key]!.text =
+                  '${entry.value['appointmentDuration'] ?? 30}';
             }
           }
         });
@@ -253,14 +265,35 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                                         ),
                                         onSelected: (sel) {
                                           if (sel) {
-                                            setState(() =>
-                                            schedule[day]!['duration'] = d);
+                                            setState(() {
+                                              schedule[day]!['duration'] = d;
+                                              durationControllers[day]!.text = '$d';
+                                            });
                                           }
                                         },
                                       )).toList(),
                                 ),
                               ),
                             ],
+                          ),
+                          AppSpacing.hSM,
+                          TextField(
+                            controller: durationControllers[day],
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            decoration: InputDecoration(
+                              labelText: 'أو اكتب المدة بالدقائق',
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(AppSizes.radiusSM),
+                              ),
+                            ),
+                            onChanged: (value) {
+                              final minutes = int.tryParse(value.trim());
+                              if (minutes != null && minutes > 0) {
+                                schedule[day]!['duration'] = minutes;
+                              }
+                            },
                           ),
                         ],
                       ],
@@ -283,6 +316,17 @@ class _DoctorScheduleScreenState extends State<DoctorScheduleScreen> {
                         borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
                   ),
                   onPressed: () async {
+                    final hasInvalidDuration = days.any((day) {
+                      if (schedule[day]!['isWorking'] != true) return false;
+                      final minutes = int.tryParse(durationControllers[day]!.text.trim());
+                      return minutes == null || minutes <= 0;
+                    });
+                    if (hasInvalidDuration) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('اكتب مدة كشف صحيحة بالدقائق')),
+                      );
+                      return;
+                    }
                     setState(() => isLoading = true);
                     for (final entry in schedule.entries) {
                       await context.read<AppointmentCubit>()

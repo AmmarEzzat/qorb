@@ -231,10 +231,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 "Dr. ${user?.name ?? ''}",
                                 style: AppStyles.semi20white,
                               ),
-                              Text(
-                                "د. ${user?.name ?? ''}",
-                                style: AppStyles.w800white,
-                              ),
+                              // Text(
+                              //   "د. ${user?.name ?? ''}",
+                              //   style: AppStyles.w800white,
+                              // ),
                               SizedBox(height: AppSizes.h(1)),
                               Container(
                                 padding: EdgeInsets.symmetric(

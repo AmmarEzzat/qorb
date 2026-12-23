@@ -60,6 +60,8 @@ class AuthCubit extends Cubit<AuthState> {
           emit(AuthError('كلمة المرور غلط'));
         } else if (errCode == 'invalid-credential' || errMessage.contains('INVALID-CREDENTIAL') || errMessage.contains('INVALID_LOGIN_CREDENTIALS')) {
           emit(AuthError('البريد أو كلمة المرور غلط'));
+        } else if (errCode == 'too-many-requests' || errMessage.contains('TOO_MANY_ATTEMPTS')) {
+          emit(AuthError('تم تجاوز عدد المحاولات المسموح به، يرجى الانتظار قليلاً ثم المحاولة مرة أخرى. ⏳'));
         } else if (errCode.contains('request') || errMessage.contains('REQUEST') || errMessage.contains('BLOCKED')) {
           emit(AuthError('يرجى التحقق من اتصال الإنترنت أو إغلاق تطبيقات منع الإعلانات. 📶'));
         } else {

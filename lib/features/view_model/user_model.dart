@@ -33,6 +33,11 @@ class UserModel {
   final String? rejectionReason;
   final String? governorate;
   final String? area;
+  /// مواقع العيادات النشطة للعرض في كارت البحث ("المعادي، القاهرة").
+  final List<String> clinicLocations;
+  /// مناطق/محافظات كل العيادات النشطة — للفلترة لما يكون عنده أكتر من عيادة.
+  final List<String> clinicAreas;
+  final List<String> clinicGovernorates;
   final String? clinicName;
   final String? verificationDocUrl;
   final String? selectedPlanName;
@@ -88,6 +93,9 @@ class UserModel {
     this.rejectionReason,
     this.governorate,
     this.area,
+    this.clinicLocations = const [],
+    this.clinicAreas = const [],
+    this.clinicGovernorates = const [],
     this.clinicName,
     this.verificationDocUrl,
     this.selectedPlanName,
@@ -130,6 +138,10 @@ class UserModel {
       rejectionReason: json['rejectionReason'],
       governorate: json['governorate'],
       area: json['area'],
+      clinicLocations: List<String>.from(json['clinicLocations'] ?? const []),
+      clinicAreas: List<String>.from(json['clinicAreas'] ?? const []),
+      clinicGovernorates:
+          List<String>.from(json['clinicGovernorates'] ?? const []),
       clinicName: json['clinicName'],
       verificationDocUrl: json['verificationDocUrl'],
       selectedPlanName: json['selectedPlanName'],
@@ -172,6 +184,9 @@ class UserModel {
       'rejectionReason': rejectionReason,
       'governorate': governorate,
       'area': area,
+      'clinicLocations': clinicLocations,
+      'clinicAreas': clinicAreas,
+      'clinicGovernorates': clinicGovernorates,
       'clinicName': clinicName,
       'verificationDocUrl': verificationDocUrl,
       'selectedPlanName': selectedPlanName,
@@ -210,6 +225,9 @@ class UserModel {
     String? rejectionReason,
     String? governorate,
     String? area,
+    List<String>? clinicLocations,
+    List<String>? clinicAreas,
+    List<String>? clinicGovernorates,
     String? clinicName,
     String? verificationDocUrl,
     String? selectedPlanName,
@@ -246,6 +264,9 @@ class UserModel {
       rejectionReason: rejectionReason ?? this.rejectionReason,
       governorate: governorate ?? this.governorate,
       area: area ?? this.area,
+      clinicLocations: clinicLocations ?? this.clinicLocations,
+      clinicAreas: clinicAreas ?? this.clinicAreas,
+      clinicGovernorates: clinicGovernorates ?? this.clinicGovernorates,
       clinicName: clinicName ?? this.clinicName,
       verificationDocUrl: verificationDocUrl ?? this.verificationDocUrl,
       selectedPlanName: selectedPlanName ?? this.selectedPlanName,

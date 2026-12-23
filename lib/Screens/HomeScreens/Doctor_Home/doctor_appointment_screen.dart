@@ -9,7 +9,6 @@ import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
 import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
     show fetchDoctorClinics, fetchMyClinicScope;
 import 'package:shafy/utils/Colors.dart';
-import 'package:shafy/utils/app_Styles.dart';
 import 'package:shafy/utils/appoinment_format.dart';
 
 import '../../../WritePrescription/WritePrescriptionScreen.dart';
@@ -35,7 +34,11 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
   List<DoctorClinicModel> _clinics = [];
   List<String> _scope = []; // فاضي = كل العيادات
   String? _selectedClinicId; // null = كل العيادات (جوه النطاق)
+  bool _onlyToday = false;
+  bool _appOnly = false;
   bool _filtersReady = false;
+
+  String get _today => DateTime.now().toString().substring(0, 10);
 
   @override
   void initState() {
@@ -56,7 +59,13 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
 
       if (args is Map) {
         _doctorId = args['doctorId']?.toString();
-        _canManage = args['canManage'] ?? false;
+        _canManage = args['canManage'] ?? (_doctorId == null);
+        _onlyToday = args['onlyToday'] == true;
+        _appOnly = args['appOnly'] == true;
+        final clinicId = args['clinicId']?.toString();
+        if (clinicId != null && clinicId.isNotEmpty) {
+          _selectedClinicId = clinicId;
+        }
       } else if (args is String) {
         _doctorId = args;
         _canManage = false; // جاي String = أسيستنت
@@ -107,7 +116,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
     super.dispose();
   }
 
-  /// نطاق المساعد + العيادة المختارة من الشيبس.
+  /// نطاق المساعد + العيادة المختارة من الشيبس + فلتر حجوزات اليوم/التطبيق.
   List<AppointmentModel> _visibleFrom(List<AppointmentModel> all) {
     return all.where((a) {
       if (_scope.isNotEmpty &&
@@ -117,64 +126,93 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
       if (_selectedClinicId != null && a.clinicId != _selectedClinicId) {
         return false;
       }
+      if (_onlyToday && a.date != _today) {
+        return false;
+      }
+      if (_appOnly &&
+          (a.patientId.trim().startsWith('walk-in') ||
+              a.time.trim() == 'حجز يدوي')) {
+        return false;
+      }
       return true;
     }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF4F6F8),
-        appBar: AppBar(
-          backgroundColor: AppColors.blueColor,
-          iconTheme: const IconThemeData(color: Colors.white),
-          centerTitle: true,
-          title: Column(
-            children: [
-              Text("Appointments", style: AppStyles.semi20white),
-              Text("المواعيد", style: AppStyles.w800white),
-            ],
-          ),
-          bottom: TabBar(
-            controller: _tabController,
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            isScrollable: true,
-            tabs: const [
-              Tab(text: "الكل"),
-              Tab(text: "انتظار"),
-              Tab(text: "مؤكد"),
-              Tab(text: "مكتمل"),
-            ],
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final deepBlue = Color.lerp(AppColors.blueColor, Colors.black, 0.24)!;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F7FB),
+      appBar: AppBar(
+        backgroundColor: AppColors.blueColor,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        centerTitle: true,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.blueColor, deepBlue],
+            ),
           ),
         ),
-        body: Column(
-          children: [
-            if (_clinics.length > 1) _buildClinicChips(),
-            Expanded(
-              child: BlocBuilder<AppointmentCubit, AppointmentState>(
-                builder: (context, state) {
-                  if (!_filtersReady) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (state is AppointmentLoading) {
-                    if (_lastAppointments.isNotEmpty) {
-                      return _buildTabBarView(_lastAppointments);
-                    }
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (state is AppointmentSuccess) {
-                    _lastAppointments = state.appointments;
-                    return _buildTabBarView(state.appointments);
-                  }
-                  return _emptyState();
-                },
-              ),
-            ),
+        title: Text(
+          _onlyToday
+              ? (isAr ? "جدول اليوم" : "Today's Schedule")
+              : (isAr ? "المواعيد" : "Appointments"),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13.5,
+          ),
+          isScrollable: true,
+          tabs: const [
+            Tab(text: "الكل"),
+            Tab(text: "انتظار"),
+            Tab(text: "مؤكد"),
+            Tab(text: "مكتمل"),
           ],
         ),
+      ),
+      body: Column(
+        children: [
+          if (_clinics.length > 1) _buildClinicChips(),
+          if (_onlyToday || _appOnly) _buildActiveFilterBanner(),
+          Expanded(
+            child: BlocBuilder<AppointmentCubit, AppointmentState>(
+              builder: (context, state) {
+                if (!_filtersReady) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (state is AppointmentLoading) {
+                  if (_lastAppointments.isNotEmpty) {
+                    return _buildTabBarView(_lastAppointments);
+                  }
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (state is AppointmentSuccess) {
+                  _lastAppointments = state.appointments;
+                  return _buildTabBarView(state.appointments);
+                }
+                return _emptyState();
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -194,13 +232,23 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
               color: selected ? AppColors.blueColor : Colors.white,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                  color: selected ? AppColors.blueColor : Colors.grey.shade300),
+                color: selected ? AppColors.blueColor : const Color(0xFFE2E8F0),
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: AppColors.blueColor.withValues(alpha: 0.22),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : [],
             ),
             child: Center(
               child: Text(
                 label,
                 style: TextStyle(
-                  color: selected ? Colors.white : Colors.grey.shade700,
+                  color: selected ? Colors.white : const Color(0xFF475569),
                   fontSize: 13,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -224,15 +272,90 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
     );
   }
 
+  Widget _buildActiveFilterBanner() {
+    final label = _onlyToday && _appOnly
+        ? 'حجوزات اليوم من التطبيق فقط'
+        : (_onlyToday ? 'حجوزات اليوم فقط' : 'حجوزات التطبيق فقط');
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.blueColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.blueColor.withValues(alpha: 0.22),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.filter_alt_outlined, size: 18, color: AppColors.blueColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: AppColors.blueColor,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              _onlyToday = false;
+              _appOnly = false;
+            }),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'عرض الكل',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _emptyState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.event_busy, size: 60, color: Colors.grey.shade300),
-          const SizedBox(height: 12),
-          const Text("لا يوجد مواعيد", style: TextStyle(color: Colors.grey)),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 76,
+              height: 76,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE2E8F0),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.event_busy_rounded,
+                size: 38,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              "لا يوجد مواعيد",
+              style: TextStyle(
+                color: Color(0xFF0F172A),
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              "ستظهر المواعيد هنا فور حجز المرضى",
+              style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+            ),
+          ],
+        ),
       ),
     );
   }

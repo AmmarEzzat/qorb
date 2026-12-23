@@ -244,7 +244,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   // ───────────────────────── UI helpers ─────────────────────────
   Widget _surface({
     required Widget child,
-    EdgeInsets padding = const EdgeInsets.all(14),
+    EdgeInsets padding = const EdgeInsets.all(15),
   }) {
     return Container(
       width: double.infinity,
@@ -252,12 +252,13 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -292,25 +293,34 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
             decoration: BoxDecoration(
               color: AppColors.blueColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: AppColors.blueColor.withValues(alpha: 0.16),
+                width: 1.5,
+              ),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(20.5),
               child: photo != null && photo.isNotEmpty
                   ? Image.network(
-                photo,
-                fit: BoxFit.cover,
-                loadingBuilder: (_, child, progress) {
-                  if (progress == null) return child;
-                  return const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2));
-                },
-                errorBuilder: (_, __, ___) => Icon(
-                    Icons.medical_services_outlined,
-                    color: AppColors.blueColor,
-                    size: 40),
-              )
-                  : Icon(Icons.medical_services_outlined,
-                  color: AppColors.blueColor, size: 40),
+                      photo,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (_, child, progress) {
+                        if (progress == null) return child;
+                        return const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        );
+                      },
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.medical_services_outlined,
+                        color: AppColors.blueColor,
+                        size: 40,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.medical_services_outlined,
+                      color: AppColors.blueColor,
+                      size: 40,
+                    ),
             ),
           ),
           const SizedBox(width: 14),
@@ -466,13 +476,22 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
               decoration: BoxDecoration(
                 color: isSelected
                     ? AppColors.blueColor
-                    : (closed ? Colors.grey.shade200 : Colors.white),
+                    : (closed ? const Color(0xFFF1F5F9) : Colors.white),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isSelected
                       ? AppColors.blueColor
-                      : Colors.grey.shade300,
+                      : const Color(0xFFE2E8F0),
                 ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: AppColors.blueColor.withValues(alpha: 0.28),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : [],
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -599,23 +618,30 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
               spacing: 8,
               runSpacing: 8,
               children: state.availableSlots.map((slot) {
-                return GestureDetector(
-                  onTap: () => _onSlotTap(slot),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: AppColors.blueColor.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: AppColors.blueColor.withValues(alpha: 0.35)),
-                    ),
-                    child: Text(
-                      formatTimeAr(slot),
-                      style: TextStyle(
-                        color: AppColors.blueColor,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                return Material(
+                  color: AppColors.blueColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    onTap: () => _onSlotTap(slot),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.blueColor.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        formatTimeAr(slot),
+                        style: const TextStyle(
+                          color: AppColors.blueColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
                       ),
                     ),
                   ),

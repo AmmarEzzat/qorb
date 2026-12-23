@@ -39,10 +39,8 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
 
   bool _isActive(Map<String, dynamic> r) {
     final end = r['endDate'];
-    if (end is! Timestamp) return true; // من غير تاريخ نهاية = نشط
-    return end
-        .toDate()
-        .isAfter(DateTime.now().subtract(const Duration(days: 1)));
+    if (end is! Timestamp) return true;
+    return end.toDate().isAfter(DateTime.now());
   }
 
   bool _takenToday(Map<String, dynamic> r) {
@@ -53,7 +51,11 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
   int? _daysLeft(Map<String, dynamic> r) {
     final end = r['endDate'];
     if (end is! Timestamp) return null;
-    final left = end.toDate().difference(DateTime.now()).inDays + 1;
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final e = end.toDate();
+    final endDay = DateTime.utc(e.year, e.month, e.day);
+    final left = endDay.difference(today).inDays;
     return left < 0 ? 0 : left;
   }
 
@@ -288,9 +290,18 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
           centerTitle: true,
           title: Text(l10n.medicineReminders, style: AppStyles.semi20white),
         ),
-        body: BlocConsumer<ReminderCubit, ReminderState>(
+        body:
+        BlocConsumer<ReminderCubit, ReminderState>(
           listener: (context, state) {
+            if (state is ReminderError) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(state.message), backgroundColor: Colors.red),
+              );
+              return;
+            }
+
             if (state is! ReminderSuccess) return;
+
             final active = state.reminders.where(_isActive).toList();
             if (active.isEmpty) return;
 
@@ -306,6 +317,23 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
             if (state is ReminderLoading) {
               return const Center(child: CircularProgressIndicator());
             }
+
+            if (state is ReminderError) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(state.message, style: const TextStyle(color: Colors.red)),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () => context.read<ReminderCubit>().getReminders(),
+                      child: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
             if (state is! ReminderSuccess) return const SizedBox();
 
             if (state.reminders.isEmpty) {
@@ -317,20 +345,17 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                         size: 80, color: Colors.grey.shade300),
                     const SizedBox(height: 14),
                     Text(l10n.noreminders,
-                        style:
-                        const TextStyle(color: Colors.grey, fontSize: 17)),
+                        style: const TextStyle(color: Colors.grey, fontSize: 17)),
                     const SizedBox(height: 6),
                     Text(l10n.taptoaddamedicationreminder,
-                        style:
-                        const TextStyle(color: Colors.grey, fontSize: 14)),
+                        style: const TextStyle(color: Colors.grey, fontSize: 14)),
                   ],
                 ),
               );
             }
 
             final active = state.reminders.where(_isActive).toList();
-            final expired =
-            state.reminders.where((r) => !_isActive(r)).toList();
+            final expired = state.reminders.where((r) => !_isActive(r)).toList();
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
@@ -351,6 +376,8 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
             );
           },
         ),
+
+
         floatingActionButton: FloatingActionButton.extended(
           heroTag: "reminder_fab",
           backgroundColor: AppColors.greenColor,

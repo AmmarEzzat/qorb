@@ -6,14 +6,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_appointment_screen.dart';
 import 'package:shafy/Screens/assistant/terminated_screen.dart';
 import 'package:shafy/features/assistant/view_model/assistant_cupit.dart';
+import 'package:shafy/l10n/app_localizations.dart';
+import 'package:shafy/utils/app_sizes.dart';
 import 'package:shafy/widget/once_stream_builder.dart';
+
 import '../../features/appointments/view_model/appointments_cupit.dart';
 import '../../features/auth/login/login_screen.dart';
 import '../../features/view_model/auth_cubit.dart';
-import 'package:shafy/utils/app_spacing.dart';
-import 'package:shafy/utils/app_sizes.dart';
 import '../../utils/Colors.dart';
-import '../../utils/app_Styles.dart';
 import 'today_queue_screen.dart';
 
 class AssistantHomeScreen extends StatefulWidget {
@@ -21,8 +21,7 @@ class AssistantHomeScreen extends StatefulWidget {
   const AssistantHomeScreen({super.key});
 
   @override
-  State<AssistantHomeScreen> createState() =>
-      _AssistantHomeScreenState();
+  State<AssistantHomeScreen> createState() => _AssistantHomeScreenState();
 }
 
 class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
@@ -63,33 +62,32 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     _syncedForDoctorId = doctorId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<AssistantCubit>()
-          .syncTodayAppointmentsToQueue(doctorId);
+      context.read<AssistantCubit>().syncTodayAppointmentsToQueue(doctorId);
     });
   }
 
   String get _today {
     final now = DateTime.now();
-    return '${now.year}-${now.month.toString()
-        .padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text("تسجيل الخروج"),
-        content: Text("هل تريد تسجيل الخروج؟"),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text("تسجيل الخروج"),
+        content: const Text("هل تريد تسجيل الخروج؟"),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text("إلغاء")),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("إلغاء"),
+          ),
           ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red),
-              onPressed: () => Navigator.pop(context, true),
-              child: Text("خروج",
-                  style: TextStyle(color: Colors.white))),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("خروج", style: TextStyle(color: Colors.white)),
+          ),
         ],
       ),
     );
@@ -97,7 +95,10 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
       await context.read<AuthCubit>().logout();
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(
-            context, LoginScreen.route, (r) => false);
+          context,
+          LoginScreen.route,
+          (r) => false,
+        );
       }
     }
   }
@@ -107,18 +108,16 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     // ← StreamBuilder بيسمع لأي تغيير في بيانات الأسيستنت
     return OnceStreamBuilder<DocumentSnapshot>(
       identity: _uid,
-      createStream: () => FirebaseFirestore.instance
-          .collection('users')
-          .doc(_uid)
-          .snapshots(),
+      createStream: () =>
+          FirebaseFirestore.instance.collection('users').doc(_uid).snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
 
-        final data = snapshot.data?.data()
-        as Map<String, dynamic>?;
+        final data = snapshot.data?.data() as Map<String, dynamic>?;
 
         final role = (data?['role'] ?? '').toString().trim();
         final doctorId = (data?['linkedDoctorId'] ?? '').toString();
@@ -130,157 +129,368 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
               Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  TerminatedScreen.route,
-                      (r) => false);
+                context,
+                TerminatedScreen.route,
+                (r) => false,
+              );
             }
           });
-          return Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
 
         // ← الصلاحيات بتيجي real-time من Firestore
         final permissions = Map<String, dynamic>.from(
-            data?['permissions'] ?? {});
+          data?['permissions'] ?? {},
+        );
 
-        final canViewAppointments =
-            permissions['viewAppointments'] == true;
+        final canViewAppointments = permissions['viewAppointments'] == true;
         final canManageAppointments =
             permissions['manageAppointments'] == true;
-        final canManageQueue =
-            permissions['manageWaitingList'] == true;
+        final canManageQueue = permissions['manageWaitingList'] == true;
 
-        final clinicScope =
-            List<String>.from(data?['assignedClinicIds'] ?? const []);
+        final clinicScope = List<String>.from(
+          data?['assignedClinicIds'] ?? const [],
+        );
 
         if (doctorId.isNotEmpty) {
           _ensureQueueSynced(doctorId);
         }
 
-        return SafeArea(
-          child: Scaffold(
-            backgroundColor: Colors.grey.shade100,
-            body: Column(
+        final l10n = AppLocalizations.of(context)!;
+        final topPad = MediaQuery.of(context).padding.top;
+        final bottomPad = MediaQuery.of(context).padding.bottom;
+        const tealLight = Color(0xFF0D9488);
+        const tealDark = Color(0xFF0F766E);
+        final headerHeight = topPad + 216.0;
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF4F7FB),
+          body: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(AppSizes.spaceXL, AppSizes.spaceXL, AppSizes.spaceXL, AppSizes.spaceXX),
-                  decoration: BoxDecoration(
-                    color: Colors.teal,
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(AppSizes.radiusXXL),
-                      bottomRight: Radius.circular(AppSizes.radiusXXL),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                // ━━━ Header + Floating Today Summary Card ━━━
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      height: headerHeight,
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [tealLight, tealDark],
+                        ),
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(36),
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(36),
+                        ),
+                        child: Stack(
                           children: [
-                            Text("مرحباً،",
-                                style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: AppSizes.md)),
-                            Text(assistantName,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: AppSizes.xl2,
-                                  fontWeight: FontWeight.bold,
-                                )),
-                            AppSpacing.hXS,
-                            Text(
-                                "أسيستنت د. $doctorName",
-                                style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: AppSizes.md)),
+                            Positioned(
+                              top: -40,
+                              right: -35,
+                              child: _DecorCircle(
+                                size: 155,
+                                color: Colors.white.withValues(alpha: 0.08),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: -35,
+                              left: -40,
+                              child: _DecorCircle(
+                                size: 135,
+                                color: Colors.white.withValues(alpha: 0.06),
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        onPressed: _logout,
-                        icon: Icon(Icons.logout,
-                            color: Colors.white70, size: AppSizes.iconMD),
-                        tooltip: "تسجيل الخروج",
+                    ),
+
+                    SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 8),
+
+                            // Top Bar: Brand pill + Logout
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 22,
+                                        height: 22,
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(7),
+                                        ),
+                                        child: Image.asset(
+                                          'assets/images/qorb icon.png',
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, _, _) => const Icon(
+                                            Icons.health_and_safety_rounded,
+                                            size: 14,
+                                            color: tealDark,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        l10n.appName,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Tooltip(
+                                  message: "تسجيل الخروج",
+                                  child: Material(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      onTap: _logout,
+                                      customBorder: const CircleBorder(),
+                                      child: Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.25),
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.logout_rounded,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 18),
+
+                            // Assistant Greeting Row
+                            Row(
+                              children: [
+                                Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.14),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.support_agent_rounded,
+                                    color: tealDark,
+                                    size: 28,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "مرحباً، $assistantName",
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.16),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.24),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.medical_services_outlined,
+                                              color: Colors.white,
+                                              size: 13,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Flexible(
+                                              child: Text(
+                                                "أسيستنت د. $doctorName",
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 22),
+
+                            // ━━━ ملخص اليوم العائم ━━━
+                            if (canViewAppointments ||
+                                canManageQueue ||
+                                canManageAppointments)
+                              _todaySummaryCard(doctorId, clinicScope),
+                          ],
+                        ),
                       ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // ━━━ المحتوى الرئيسي ━━━
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ← لو مفيش صلاحيات خالص
+                      if (!canViewAppointments &&
+                          !canManageQueue &&
+                          !canManageAppointments)
+                        _noPermissionsWidget()
+                      else ...[
+                        const Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            start: 2,
+                            bottom: 10,
+                          ),
+                          child: Text(
+                            "الإجراءات المتاحة",
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+
+                        // Queue Card
+                        if (canManageQueue) ...[
+                          _actionCard(
+                            icon: Icons.queue_rounded,
+                            title: "قائمة الانتظار اليوم",
+                            subtitle: "إدارة مرضى اليوم",
+                            color: tealDark,
+                            badge: _queueBadge(doctorId, clinicScope),
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              TodayQueueScreen.route,
+                              arguments: doctorId,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+
+                        // Appointments Card
+                        if (canViewAppointments) ...[
+                          _actionCard(
+                            icon: Icons.calendar_month_rounded,
+                            title: "المواعيد",
+                            subtitle: canManageAppointments
+                                ? "عرض وإدارة الحجوزات"
+                                : "عرض الحجوزات فقط",
+                            color: AppColors.blueColor,
+                            onTap: () {
+                              context
+                                  .read<AppointmentCubit>()
+                                  .getDoctorAppointmentsForAssistant(doctorId);
+                              Navigator.pushNamed(
+                                context,
+                                DoctorAppointmentsScreen.route,
+                                arguments: {
+                                  'doctorId': doctorId,
+                                  'canManage': canManageAppointments,
+                                },
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // ← عرض الصلاحيات الحالية
+                        _permissionsCard(
+                          canViewAppointments,
+                          canManageAppointments,
+                          canManageQueue,
+                        ),
+                      ],
                     ],
                   ),
                 ),
 
-                AppSpacing.hXL,
-
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: AppSpacing.screenPadding,
-                    child: Column(
-                      children: [
-                        // ← لو مفيش صلاحيات خالص
-                        if (!canViewAppointments &&
-                            !canManageQueue &&
-                            !canManageAppointments)
-                          _noPermissionsWidget()
-                        else ...[
-
-                          // Queue Card
-                          if (canManageQueue) ...[
-                            _actionCard(
-                              icon: Icons.queue_outlined,
-                              title: "قائمة الانتظار اليوم",
-                              subtitle: "إدارة مرضى اليوم",
-                              color: Colors.teal,
-                              badge: _queueBadge(doctorId, clinicScope),
-                              onTap: () => Navigator.pushNamed(
-                                  context,
-                                  TodayQueueScreen.route,
-                                  arguments: doctorId),
-                            ),
-                            AppSpacing.hMD,
-                          ],
-
-                          // Appointments Card
-                          if (canViewAppointments) ...[
-                            _actionCard(
-                              icon: Icons.calendar_today_outlined,
-                              title: "المواعيد",
-                              subtitle: canManageAppointments
-                                  ? "عرض وإدارة الحجوزات"
-                                  : "عرض الحجوزات فقط",
-                              color: AppColors.blueColor,
-                              onTap: () {
-                                context.read<AppointmentCubit>()
-                                    .getDoctorAppointmentsForAssistant(doctorId);
-                                Navigator.pushNamed(
-                                    context,
-                                    DoctorAppointmentsScreen.route,
-                                    arguments: {
-                                      'doctorId': doctorId,
-                                      'canManage': canManageAppointments, // ← مهم
-                                    });
-                              },
-                            ),
-                            AppSpacing.hMD,
-                          ],
-
-                          // Today Summary
-                          _todaySummaryCard(doctorId, clinicScope),
-
-                          AppSpacing.hMD,
-
-                          // ← عرض الصلاحيات الحالية
-                          _permissionsCard(
-                            canViewAppointments,
-                            canManageAppointments,
-                            canManageQueue,
-                          ),
-                        ],
-
-                        AppSpacing.hXL,
-                      ],
-                    ),
-                  ),
-                ),
+                SizedBox(height: bottomPad + AppSizes.h(3)),
               ],
             ),
           ),
@@ -290,45 +500,100 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
   }
 
   // ← كارد بيعرض الصلاحيات الحالية للأسيستنت
-  Widget _permissionsCard(
-      bool viewApt, bool manageApt, bool manageQueue) {
+  Widget _permissionsCard(bool viewApt, bool manageApt, bool manageQueue) {
     return Container(
-      padding: AppSpacing.cardPadding,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("صلاحياتي الحالية",
-              style: TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: AppSizes.md)),
-          AppSpacing.hMD,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F766E).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.verified_user_outlined,
+                  color: Color(0xFF0F766E),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 9),
+              const Text(
+                "صلاحياتي الحالية",
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           _permRow("عرض المواعيد", viewApt),
           _permRow("إدارة المواعيد", manageApt),
-          _permRow("إدارة قائمة الانتظار", manageQueue),
+          _permRow("إدارة قائمة الانتظار", manageQueue, isLast: true),
         ],
       ),
     );
   }
 
-  Widget _permRow(String label, bool enabled) {
+  Widget _permRow(String label, bool enabled, {bool isLast = false}) {
     return Padding(
-      padding: EdgeInsets.only(bottom: AppSizes.spaceSM),
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
       child: Row(
         children: [
           Icon(
-            enabled ? Icons.check_circle : Icons.cancel,
-            size: AppSizes.iconSM,
-            color: enabled ? Colors.green : Colors.red.shade300,
+            enabled ? Icons.check_circle_rounded : Icons.cancel_rounded,
+            size: 20,
+            color: enabled ? AppColors.greenColor : Colors.red.shade300,
           ),
-          AppSpacing.wSM,
-          Text(label,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
               style: TextStyle(
-                fontSize: AppSizes.md,
-                color: enabled ? Colors.black87 : Colors.grey,
-              )),
+                fontSize: 13.5,
+                fontWeight: enabled ? FontWeight.w700 : FontWeight.w500,
+                color: enabled
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFF94A3B8),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: enabled
+                  ? AppColors.greenColor.withValues(alpha: 0.10)
+                  : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              enabled ? "مفعّلة" : "غير مفعّلة",
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: enabled
+                    ? AppColors.greenColor
+                    : const Color(0xFF64748B),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -340,21 +605,24 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
       createStream: () => _todayQueueStream(doctorId),
       builder: (_, snap) {
         final count = snap.data?.docs
-            .where((d) => d['status'] == 'waiting' && _inScope(d, scope))
-            .length ?? 0;
-        if (count == 0) return SizedBox();
+                .where((d) => d['status'] == 'waiting' && _inScope(d, scope))
+                .length ??
+            0;
+        if (count == 0) return const SizedBox.shrink();
         return Container(
-          padding: EdgeInsets.symmetric(
-              horizontal: AppSizes.spaceSM, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           decoration: BoxDecoration(
-              color: Colors.red,
-              borderRadius: BorderRadius.circular(AppSizes.radiusMD)),
-          child: Text('$count',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: AppSizes.xs,
-                fontWeight: FontWeight.bold,
-              )),
+            color: AppColors.redColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            '$count',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         );
       },
     );
@@ -362,19 +630,53 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
 
   Widget _noPermissionsWidget() {
     return Container(
-      padding: EdgeInsets.all(AppSizes.spaceXXL),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Column(
         children: [
-          Icon(Icons.lock_outline,
-              size: 60, color: Colors.grey.shade300),
-          AppSpacing.hLG,
-          Text("لا توجد صلاحيات مفعّلة",
-              style: TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: AppSizes.lg)),
-          AppSpacing.hSM,
-          Text(
-              "تواصل مع الطبيب لتفعيل الصلاحيات",
-              style: TextStyle(color: Colors.grey, fontSize: AppSizes.md)),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.lock_outline_rounded,
+              size: 36,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            "لا توجد صلاحيات مفعّلة",
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            "تواصل مع الطبيب لتفعيل الصلاحيات المطلوبة لمتابعة العمل",
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 13.5,
+              height: 1.5,
+            ),
+          ),
         ],
       ),
     );
@@ -388,49 +690,80 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     required VoidCallback onTap,
     Widget? badge,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: AppSpacing.cardPadding,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLG),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 8, offset: Offset(0, 2)),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: AppSpacing.cardPaddingSM,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppSizes.radiusMD),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE8EEF5)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
               ),
-              child: Icon(icon, color: color, size: AppSizes.iconLG),
-            ),
-            AppSpacing.wLG,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: AppSizes.lg)),
-                  Text(subtitle,
-                      style: TextStyle(
-                          color: Colors.grey, fontSize: AppSizes.sm)),
-                ],
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: color, size: 24),
               ),
-            ),
-            if (badge != null) badge,
-            AppSpacing.wSM,
-            Icon(Icons.arrow_forward_ios,
-                color: Colors.grey, size: AppSizes.sm),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (badge != null) ...[
+                badge,
+                const SizedBox(width: 8),
+              ],
+              Container(
+                width: 30,
+                height: 30,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF1F5F9),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: Color(0xFF64748B),
+                  size: 13,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -444,18 +777,24 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
         final docs = (snapshot.data?.docs ?? [])
             .where((d) => _inScope(d, scope))
             .toList();
-        final waiting = docs
-            .where((d) => d['status'] == 'waiting').length;
-        final inConsult = docs
-            .where((d) => d['status'] == 'in_consultation').length;
-        final done = docs
-            .where((d) => d['status'] == 'done').length;
+        final waiting = docs.where((d) => d['status'] == 'waiting').length;
+        final inConsult =
+            docs.where((d) => d['status'] == 'in_consultation').length;
+        final done = docs.where((d) => d['status'] == 'done').length;
 
         return Container(
-          padding: AppSpacing.cardPadding,
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(AppSizes.radiusLG),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFE8EEF5)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -463,27 +802,72 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text("ملخص اليوم",
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: AppSizes.lg)),
-                  Text(_today,
-                      style: TextStyle(
-                          color: Colors.grey, fontSize: AppSizes.xs)),
+                  const Text(
+                    "ملخص اليوم",
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _today,
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              AppSpacing.hLG,
+              const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _summaryItem("انتظار", waiting,
-                      Colors.orange, Icons.access_time),
-                  _summaryItem("يُكشف", inConsult,
+                  Expanded(
+                    child: _summaryItem(
+                      "انتظار",
+                      waiting,
+                      Colors.orange.shade700,
+                      Icons.access_time_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _summaryItem(
+                      "يُكشف",
+                      inConsult,
                       AppColors.blueColor,
-                      Icons.medical_services_outlined),
-                  _summaryItem("انتهى", done,
-                      Colors.green, Icons.check_circle_outline),
-                  _summaryItem("الكل", docs.length,
-                      Colors.teal, Icons.people_outline),
+                      Icons.medical_services_outlined,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _summaryItem(
+                      "انتهى",
+                      done,
+                      AppColors.greenColor,
+                      Icons.check_circle_outline_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _summaryItem(
+                      "الكل",
+                      docs.length,
+                      const Color(0xFF0F766E),
+                      Icons.people_outline_rounded,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -493,21 +877,55 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
     );
   }
 
-  Widget _summaryItem(
-      String label, int count, Color color, IconData icon) {
-    return Column(
-      children: [
-        Icon(icon, color: color, size: AppSizes.iconMD),
-        AppSpacing.hXS,
-        Text('$count',
+  Widget _summaryItem(String label, int count, Color color, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 19),
+          const SizedBox(height: 5),
+          Text(
+            '$count',
             style: TextStyle(
-              fontSize: AppSizes.xl2,
-              fontWeight: FontWeight.bold,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
               color: color,
-            )),
-        Text(label,
-            style: TextStyle(color: Colors.grey, fontSize: AppSizes.xs)),
-      ],
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Color(0xFF475569),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DecorCircle extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _DecorCircle({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }

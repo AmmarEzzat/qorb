@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shafy/Screens/HomeScreens/Doctor_Home/doctor_details_screen.dart';
 import 'package:shafy/features/appointments/view_model/appointments_cupit.dart';
+import 'package:shafy/features/clinics/model/doctor_clinic_model.dart';
+import 'package:shafy/features/clinics/view_model/clinics_cubit.dart'
+    show fetchDoctorClinics;
 import 'package:shafy/features/view_model/user_model.dart';
 import 'package:shafy/utils/Colors.dart';
 
@@ -32,6 +35,18 @@ class DoctorCard extends StatelessWidget {
     this.selectMode = false,
     this.onSelect,
   });
+
+  /// كاش قصير لمواقع العيادات من doctorClinics (مصدر الحقيقة).
+  static final Map<String, _LocCacheEntry> _locCache = {};
+  static const Duration _locTtl = Duration(seconds: 30);
+
+  static void invalidateLocationCache([String? doctorId]) {
+    if (doctorId == null) {
+      _locCache.clear();
+    } else {
+      _locCache.remove(doctorId);
+    }
+  }
 
   // [ORG-DISABLED] كاش استعلامات المؤسسات (كان بيتقري مع كل كارت)
   // static final Map<String, Future<QuerySnapshot>> _assignmentFutures = {};
@@ -67,20 +82,21 @@ class DoctorCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE8EEF5)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           onTap: selectMode ? null : () => _openDetails(context),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -120,15 +136,18 @@ class DoctorCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.blueColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.blueColor.withValues(alpha: 0.14),
+              ),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(17),
               child: doctor.photoUrl != null && doctor.photoUrl!.isNotEmpty
                   ? Image.network(
-                doctor.photoUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _avatarFallback(),
-              )
+                      doctor.photoUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _avatarFallback(),
+                    )
                   : _avatarFallback(),
             ),
           ),
@@ -163,11 +182,47 @@ class DoctorCard extends StatelessWidget {
   );
 
   // ───────────────────────── Info ─────────────────────────
-  Widget _buildInfo() {
-    final location = [doctor.area, doctor.governorate]
+  /// Fallback من users لو مفيش عيادات / لسه التحميل.
+  String get _fallbackLocation {
+    if (doctor.clinicLocations.isNotEmpty) {
+      return doctor.clinicLocations.join(' · ');
+    }
+    return [doctor.area, doctor.governorate]
         .whereType<String>()
         .where((s) => s.trim().isNotEmpty)
         .join('، ');
+  }
+
+  String _locationsFromClinics(List<DoctorClinicModel> clinics) {
+    final locations = <String>[];
+    for (final c in clinics) {
+      final short = c.shortLocation;
+      if (short.isNotEmpty) {
+        locations.add(short);
+      } else if (c.address.trim().isNotEmpty) {
+        locations.add(c.address.trim());
+      }
+    }
+    return locations.join(' · ');
+  }
+
+  Future<String> _loadLocationText() async {
+    final uid = doctor.uid;
+    final hit = _locCache[uid];
+    if (hit != null && DateTime.now().difference(hit.at) < _locTtl) {
+      return hit.text.isNotEmpty ? hit.text : _fallbackLocation;
+    }
+    try {
+      final clinics = await fetchDoctorClinics(uid, onlyActive: true);
+      final text = _locationsFromClinics(clinics);
+      _locCache[uid] = _LocCacheEntry(text, DateTime.now());
+      return text.isNotEmpty ? text : _fallbackLocation;
+    } catch (_) {
+      return _fallbackLocation;
+    }
+  }
+
+  Widget _buildInfo() {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,22 +313,10 @@ class DoctorCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _ratingPill(),
-            if (location.isNotEmpty) ...[
-              const SizedBox(width: 10),
-              Icon(Icons.location_on_outlined,
-                  size: 14, color: Colors.grey.shade500),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Text(
-                  location,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                ),
-              ),
-            ],
+            Expanded(child: _buildLocationLabel()),
           ],
         ),
         if (doctor.summary?.isNotEmpty == true) ...[
@@ -290,6 +333,36 @@ class DoctorCard extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildLocationLabel() {
+    return FutureBuilder<String>(
+      future: _loadLocationText(),
+      builder: (context, snap) {
+        final text = (snap.data ?? _fallbackLocation).trim();
+        if (text.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(start: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.location_on_outlined,
+                  size: 14, color: Colors.grey.shade500),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -400,4 +473,10 @@ class DoctorCard extends StatelessWidget {
       ],
     );
   }
+}
+
+class _LocCacheEntry {
+  final String text;
+  final DateTime at;
+  _LocCacheEntry(this.text, this.at);
 }
